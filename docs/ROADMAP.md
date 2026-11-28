@@ -7,7 +7,7 @@ then updates **Status** and the **Log** before stopping.
 
 ## Pick up here
 
-- **Ticket inbox and analytics (2026-11-28), built, not deployed.** Launch prep: Tickets now
+- **Ticket inbox and analytics (2026-11-28), deployed (run 46198956614, `80ba5a0`).** Launch prep: Tickets now
   work like a support inbox. The owner's choices: basic analytics free, deeper analytics Pro;
   dashboard replies post as the staff member (webhook); ratings are a setting, off by default.
   - Inbox (`/parley`, one address per ticket `/parley/42`): list grouped Waiting on your team
@@ -29,7 +29,9 @@ then updates **Status** and the **Log** before stopping.
     (opened, closed, still open), compared with the window before when the plan still keeps it.
     Free: 7 and 30 days. Pro (`tickets.stats`, re-described): 90 days and a year, busiest hours
     heat grid, each staff member. Ranges reach back only as far as closed tickets are kept.
-  - **Deploying:** apply **migration 0104** (`ticket_inbox`: ticket timings, hold, ratings,
+  - **Deployed** 2026-11-28: migration 0104 applied to production (Supabase, recorded in
+    `drizzle.__drizzle_migrations`), then everything with register_commands. Was:
+    apply **migration 0104** (`ticket_inbox`: ticket timings, hold, ratings,
     two settings, `ticket_reply`, backfill from transcripts), then deploy **everything with
     register_commands** (`/ticket hold`, `/ticket resume`). The invite now asks for Manage
     Webhooks: update the Developer Portal's Guild Install permissions to `1547114508022`
@@ -305,7 +307,7 @@ then updates **Status** and the **Log** before stopping.
 | 11 | Giveaways and starboard | **Code done**, not deployed: needs migrations 0030 and 0031 |
 | — | Depth for current modules (backlog below), slotted between phases | Not started |
 | — | Final polish (2026-11-23): critique fixes, Pro yearly $89.99, selling points, drafts that build up until applied, bulk actions | **Deployed** 2026-11-23 (migration 0089 applied); the owner swaps the Stripe yearly price (`docs/RELEASE.md`) |
-| — | Ticket inbox and analytics (2026-11-28): inbox, hold, dashboard replies, ratings, analytics | **Built**, not deployed: needs migration 0104 and register_commands |
+| — | Ticket inbox and analytics (2026-11-28): inbox, hold, dashboard replies, ratings, analytics | **Deployed** 2026-11-28 (migration 0104 applied); the owner updates the Guild Install permissions to `1547114508022` |
 | — | Security review (2026-11-23): who can reach each page, action and route, and whether plans can be skipped | **Done**: no gaps found; a test now guards every entry point (not deployed: test only) |
 
 ## How plans work
@@ -1950,3 +1952,8 @@ Decided (2026-11-12, owner):
   the dashboard through a webhook, Manage Webhooks added to the invite. Type-check, all tests
   and Biome pass; checked in a local preview (desktop and phone) against a throwaway Postgres 17
   with all 105 migrations applied.
+- 2026-11-28: Deployed the ticket inbox and analytics: migration 0104 applied to production
+  (backfill ran on the 4 kept tickets), then everything with register_commands (run
+  46198956614, `80ba5a0`). Still to do by the owner: Guild Install permissions to
+  `1547114508022` (Manage Webhooks). Not yet tried in a real server: a dashboard reply, a hold
+  and a rating.
