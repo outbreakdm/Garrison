@@ -30,6 +30,7 @@ import {
   type StartGiveawayPayload,
   type TestAlertPayload,
   type TicketActionPayload,
+  type TicketReplyPayload,
   type VerifyPanelPayload,
 } from "../schema";
 
@@ -75,6 +76,7 @@ export type QueueInput =
   | { kind: "post_message"; payload: PostMessagePayload }
   | { kind: "post_ticket_panel"; payload: PostTicketPanelPayload }
   | { kind: "ticket_action"; payload: TicketActionPayload }
+  | { kind: "ticket_reply"; payload: TicketReplyPayload }
   | { kind: "start_giveaway"; payload: StartGiveawayPayload }
   | { kind: "giveaway_action"; payload: GiveawayActionPayload }
   | { kind: "test_alert"; payload: TestAlertPayload }
@@ -125,6 +127,18 @@ export const MAX_PER_USER_PER_MINUTE = 5;
  */
 export const HAND_EDITS_PENDING = 20;
 export const HAND_EDITS_PER_MINUTE = 30;
+/**
+ * Ticket replies from the dashboard are a conversation: staff answer several tickets in a
+ * row. They get their own allowance too, so replying doesn't use up the one for actions.
+ */
+export const TICKET_REPLIES_PENDING = 20;
+export const TICKET_REPLIES_PER_MINUTE = 15;
+
+/** Request kinds with their own allowance; every other kind shares the default one. */
+const LANES = {
+  qm_edit: { pending: HAND_EDITS_PENDING, perMinute: HAND_EDITS_PER_MINUTE },
+  ticket_reply: { pending: TICKET_REPLIES_PENDING, perMinute: TICKET_REPLIES_PER_MINUTE },
+} as const;
 /** One call for signups per raid per hour, so the dashboard can't be used to spam a channel. */
 export const CALL_SIGNUPS_COOLDOWN_MS = 60 * 60_000;
 /** A request nobody picked up in this long is dropped rather than done late. */
@@ -144,11 +158,14 @@ export async function queueDashboardAction(
 ): Promise<QueueResult> {
   return db.transaction(async (tx) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`garrison:actions:${guildId}`}))`);
-    // Hand edits count among themselves; every other request among the others.
-    const hand = input.kind === "qm_edit";
-    const sameClass = hand
-      ? eq(dashboardActions.kind, "qm_edit")
-      : sql`${dashboardActions.kind} <> 'qm_edit'`;
+    // Hand edits and ticket replies count among themselves; every other request among the others.
+    const laneKind = input.kind in LANES ? (input.kind as keyof typeof LANES) : null;
+    const limits = laneKind
+      ? LANES[laneKind]
+      : { pending: MAX_PENDING_PER_GUILD, perMinute: MAX_PER_USER_PER_MINUTE };
+    const sameClass = laneKind
+      ? eq(dashboardActions.kind, laneKind)
+      : sql`${dashboardActions.kind} NOT IN ('qm_edit', 'ticket_reply')`;
     const [pending] = await tx
       .select({ n: count() })
       .from(dashboardActions)
@@ -159,8 +176,7 @@ export async function queueDashboardAction(
           sameClass,
         ),
       );
-    if ((pending?.n ?? 0) >= (hand ? HAND_EDITS_PENDING : MAX_PENDING_PER_GUILD))
-      return { ok: false, reason: "busy" };
+    if ((pending?.n ?? 0) >= limits.pending) return { ok: false, reason: "busy" };
     const [recent] = await tx
       .select({ n: count() })
       .from(dashboardActions)
@@ -172,8 +188,7 @@ export async function queueDashboardAction(
           sameClass,
         ),
       );
-    if ((recent?.n ?? 0) >= (hand ? HAND_EDITS_PER_MINUTE : MAX_PER_USER_PER_MINUTE))
-      return { ok: false, reason: "too_fast" };
+    if ((recent?.n ?? 0) >= limits.perMinute) return { ok: false, reason: "too_fast" };
     if (input.kind === "call_signups") {
       const [call] = await tx
         .select({ n: count() })

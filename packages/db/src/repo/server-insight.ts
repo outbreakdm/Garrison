@@ -5,7 +5,8 @@ import { giveawayEntryCounts } from "./giveaways";
 import { getInsights } from "./insights";
 import { getActivity, getHealthSnapshot } from "./metrics";
 import { getLeaderboard, getRanksSettings } from "./ranks";
-import { ticketQueueCounts, ticketStats } from "./tickets";
+import { ticketPeriod } from "./ticket-analytics";
+import { getTicketConfig, ticketQueueCounts } from "./tickets";
 
 /**
  * What the AI assistant may read about how a server is doing: the same totals and lists the
@@ -112,20 +113,34 @@ export async function serverInsight(
     return { last_7_days: week, last_30_days: month };
   }
   if (topic === "tickets") {
-    const [queue, stats] = await Promise.all([
+    const config = await getTicketConfig(db, guildId);
+    const [queue, month] = await Promise.all([
       ticketQueueCounts(db, guildId),
-      opts.pro
-        ? ticketStats(db, guildId, new Date(now.getTime() - 30 * DAY))
-        : Promise.resolve(null),
+      ticketPeriod(
+        db,
+        guildId,
+        { since: new Date(now.getTime() - 30 * DAY), until: now },
+        config.replyTargetMinutes,
+      ),
     ]);
+    const round = (n: number | null) => (n === null ? null : Math.round(n));
     return {
       open: queue.open,
       waiting_on_staff: queue.staff,
       waiting_on_member: queue.member,
+      on_hold: queue.hold,
       unclaimed: queue.unclaimed,
-      ...(stats
-        ? { last_30_days: stats }
-        : { note: "Ticket stats (opened, closed, time to first reply) are on Pro." }),
+      last_30_days: {
+        opened: month.opened,
+        closed: month.closed,
+        median_first_reply_minutes: round(month.firstResponse),
+        first_reply_goal_minutes: config.replyTargetMinutes,
+        share_answered_within_goal:
+          month.withinTarget === null ? null : Math.round(month.withinTarget * 100) / 100,
+        median_minutes_to_close: round(month.resolution),
+        average_rating: month.rating === null ? null : Math.round(month.rating * 10) / 10,
+        ratings: month.rated,
+      },
     };
   }
   if (topic === "health") {

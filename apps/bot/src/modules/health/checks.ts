@@ -50,6 +50,12 @@ export const REQUIRED_PERMISSIONS: {
     optional: true,
   },
   {
+    module: "Tickets",
+    bits: P.ManageWebhooks,
+    why: "to post replies written on the dashboard under the staff member's own name",
+    optional: true,
+  },
+  {
     module: "Profile",
     bits: P.ChangeNickname,
     why: "to use the nickname set for it on the dashboard",

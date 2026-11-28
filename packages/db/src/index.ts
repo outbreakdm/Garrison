@@ -68,6 +68,7 @@ export * from "./repo/stats";
 export * from "./repo/stream-requests";
 export * from "./repo/suggestions";
 export * from "./repo/templates";
+export * from "./repo/ticket-analytics";
 export * from "./repo/tickets";
 export * from "./repo/twitch-subs";
 export * from "./repo/utilities";

@@ -43,6 +43,9 @@ export const REQUEST_ERRORS: Record<string, string> = {
   ticket_closed: "That ticket is already closed.",
   bulk_max: "Pick at most 10 at a time.",
   ticket_open: "That ticket is already open.",
+  ticket_not_held: "That ticket isn't on hold.",
+  reply_empty: "Write the reply first.",
+  reply_long: "Replies can be 2000 characters (one Discord message).",
   qm_cant_continue:
     "That plan can't be continued any more: it expired, was discarded or was undone. Start a new plan.",
   qm_not_yours: "Only the person who asked for a plan can apply it. You can discard it.",

@@ -46,6 +46,7 @@ import {
 import type { BotContext } from "../../commands/types.js";
 import { type Card, cardMessage } from "../../lib/card.js";
 import { safeText } from "../../lib/text.js";
+import { askForRating } from "./inbox.js";
 import { isTicketStaff, openingCard } from "./panel.js";
 
 /**
@@ -429,6 +430,10 @@ export async function closeAndArchive(
       )
       .catch(() => null);
   await postSummary(ctx, guild, closed);
+  if ((await ticketConfig(ctx, guild.id)).ratings)
+    await askForRating(guild.client, guild, closed).catch((error: unknown) =>
+      ctx.logger.warn("Could not ask for a ticket rating", { guildId: guild.id, error }),
+    );
   setTimeout(() => {
     void deleteTicketChannel(ctx, guild, closed);
   }, CLOSE_DELAY_MS);
@@ -548,17 +553,26 @@ async function relayToMember(message: Message<true>, t: OpenTicketRef, name: str
   const files = [...message.attachments.values()].map((a) => a.url);
   const text = [message.content, ...files].filter(Boolean).join("\n");
   if (!text) return;
-  const user = await message.client.users.fetch(t.openerId).catch(() => null);
+  const sent = await sendToMember(message.client, message.guild.name, t.openerId, name, text);
+  if (!sent) await message.react("⚠️").catch(() => null);
+}
+
+/** A staff line to a DM ticket's member, with the server and the writer's name. */
+export async function sendToMember(
+  client: Client,
+  guildName: string,
+  userId: string,
+  name: string,
+  text: string,
+) {
+  const user = await client.users.fetch(userId).catch(() => null);
   const sent = await user
     ?.send({
-      content: `**${safeText(message.guild.name)} staff · ${safeText(name)}:** ${text}`.slice(
-        0,
-        2000,
-      ),
+      content: `**${safeText(guildName)} staff · ${safeText(name)}:** ${text}`.slice(0, 2000),
       allowedMentions: { parse: [] },
     })
     .catch(() => null);
-  if (!sent) await message.react("⚠️").catch(() => null);
+  return Boolean(sent);
 }
 
 /** An edit in an open ticket: the transcript keeps the latest text. */

@@ -4,9 +4,11 @@
  * Pure and shared, so the dashboard and the bot check setups with exactly the
  * same rules. Browser-safe (`@garrison/db/cards`).
  *
- * Free: 1 panel, 3 topics, claim and close, transcripts kept 30 days.
+ * Free: 1 panel, 3 topics, claim, hold and close, replies from the dashboard, ratings,
+ * transcripts kept 30 days, and analytics over the last 7 or 30 days.
  * Pro: 10 panels, 10 topics each, questions before a ticket opens, auto-assign,
- * transcripts kept 365 days, ticket stats, and the card's Pro look. Over a limit
+ * transcripts kept 365 days, deeper analytics (each staff member, busiest hours, 90 days
+ * and a year), and the card's Pro look. Over a limit
  * after a downgrade, the extra panels and topics pause; nothing is deleted.
  */
 
@@ -50,6 +52,10 @@ export interface TicketConfig {
   autoAssign: boolean;
   /** Members can open a ticket by DMing Garrison (modmail). */
   modmail: boolean;
+  /** Ask the member to rate the help, 1 to 5, in their DMs when a ticket closes. */
+  ratings: boolean;
+  /** The first-reply goal in minutes; analytics count tickets answered within it. */
+  replyTargetMinutes: number;
 }
 
 export const TICKET_LIMITS = {
@@ -62,7 +68,16 @@ export const TICKET_LIMITS = {
   maxOpen: 5,
   reason: 300,
   note: 2000,
+  /** A reply from the dashboard: one Discord message. */
+  reply: 2000,
+  holdReason: 100,
+  ratingComment: 500,
+  replyTargetMin: 5,
+  replyTargetMax: 10_080,
 } as const;
+
+/** First-reply goals the dashboard offers, in minutes. */
+export const REPLY_TARGETS = [15, 30, 60, 120, 240, 480, 1440] as const;
 
 export const PANEL_HARD_MAX = FEATURES["tickets.panels"].pro;
 export const TOPIC_HARD_MAX = FEATURES["tickets.topics"].pro;
@@ -76,6 +91,8 @@ export const DEFAULT_TICKETS: TicketConfig = {
   pingStaff: true,
   autoAssign: false,
   modmail: false,
+  ratings: false,
+  replyTargetMinutes: 60,
 };
 
 const ID = /^[a-z0-9]{6,16}$/;
@@ -274,7 +291,18 @@ export function readTicketConfig(
     pingStaff: raw.pingStaff !== false,
     autoAssign: raw.autoAssign === true,
     modmail: raw.modmail === true,
+    ratings: raw.ratings === true,
+    replyTargetMinutes: replyTarget(raw.replyTargetMinutes) ?? DEFAULT_TICKETS.replyTargetMinutes,
   };
+}
+
+function replyTarget(v: unknown) {
+  const n = Number(v);
+  return Number.isInteger(n) &&
+    n >= TICKET_LIMITS.replyTargetMin &&
+    n <= TICKET_LIMITS.replyTargetMax
+    ? n
+    : null;
 }
 
 /** Check who handles tickets and where they go. `before` is what's saved. */
@@ -301,6 +329,9 @@ export function checkTicketOptions(
   const autoAssign = raw.autoAssign === true;
   if (autoAssign && !ent["tickets.autoAssign"] && !before.autoAssign)
     return { ok: false, error: "Auto-assign is part of Garrison Pro." };
+  const replyTargetMinutes = replyTarget(raw.replyTargetMinutes);
+  if (replyTargetMinutes === null)
+    return { ok: false, error: "Pick a first-reply goal from the list." };
   return {
     ok: true,
     value: {
@@ -311,6 +342,8 @@ export function checkTicketOptions(
       pingStaff: raw.pingStaff === true,
       autoAssign,
       modmail: raw.modmail === true,
+      ratings: raw.ratings === true,
+      replyTargetMinutes,
     },
   };
 }
@@ -319,13 +352,55 @@ export function checkTicketOptions(
 export const activeQuestions = (topic: TicketTopic, ent: Entitlements) =>
   ent["tickets.forms"] ? topic.questions : [];
 
-export type TicketView = "staff" | "member" | "unclaimed" | "closed" | "all";
+/**
+ * The inbox's lists. "open" is every open ticket (the dashboard groups it by who it waits
+ * on), "mine" the open ones the viewer claimed.
+ */
+export type TicketView =
+  | "open"
+  | "staff"
+  | "member"
+  | "hold"
+  | "unclaimed"
+  | "mine"
+  | "closed"
+  | "all";
 
-/** Who a ticket waits on. A ticket nobody has written in yet waits on staff. */
-export function waitingOn(t: { status: "open" | "closed"; lastFrom: string | null }) {
-  if (t.status === "closed") return "closed" as const;
-  return t.lastFrom === "staff" ? ("member" as const) : ("staff" as const);
+export const TICKET_VIEWS: readonly TicketView[] = [
+  "open",
+  "staff",
+  "member",
+  "hold",
+  "unclaimed",
+  "mine",
+  "closed",
+  "all",
+];
+
+export type TicketWait = "staff" | "member" | "hold" | "closed";
+
+/**
+ * Who a ticket waits on. A ticket nobody has written in yet waits on staff; one on hold
+ * waits on neither until staff lift it or the member writes again.
+ */
+export function waitingOn(t: {
+  status: "open" | "closed";
+  lastFrom: string | null;
+  heldAt?: Date | null;
+}): TicketWait {
+  if (t.status === "closed") return "closed";
+  if (t.heldAt) return "hold";
+  return t.lastFrom === "staff" ? "member" : "staff";
 }
+
+/** Analytics ranges in days (null: everything kept). Free runs the first two. */
+export const ANALYTICS_RANGES = [
+  { key: "7d", days: 7, label: "7 days", pro: false },
+  { key: "30d", days: 30, label: "30 days", pro: false },
+  { key: "90d", days: 90, label: "90 days", pro: true },
+  { key: "1y", days: 365, label: "1 year", pro: true },
+] as const;
+export type AnalyticsRange = (typeof ANALYTICS_RANGES)[number]["key"];
 
 /** Ticket channel names: ticket-0042. */
 export const ticketChannelName = (n: number) => `ticket-${String(n).padStart(4, "0")}`;

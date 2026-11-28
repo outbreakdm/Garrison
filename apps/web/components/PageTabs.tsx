@@ -17,6 +17,12 @@ export interface TabDef {
   count?: number;
   /** Something on that tab needs you: a caution mark beside the label. */
   blocked?: boolean;
+  /**
+   * A tab that is its own page (Tickets → Analytics): a plain link, with no panel here.
+   * `current` marks it as the page you're on.
+   */
+  href?: string;
+  current?: boolean;
 }
 
 function useCurrentTab(ids: readonly string[]) {
@@ -37,7 +43,7 @@ function hrefFor(pathname: string, params: URLSearchParams, ids: readonly string
 }
 
 export function PageTabs({ tabs, label }: { tabs: TabDef[]; label: string }) {
-  const ids = tabs.map((t) => t.id);
+  const ids = tabs.filter((t) => !t.href).map((t) => t.id);
   const current = useCurrentTab(ids);
   const pathname = usePathname();
   const params = useSearchParams();
@@ -71,27 +77,39 @@ export function PageTabs({ tabs, label }: { tabs: TabDef[]; label: string }) {
 
   return (
     <nav className="page-tabs" aria-label={label}>
-      {tabs.map((t) => (
-        <a
-          key={t.id}
-          className="page-tab"
-          href={hrefFor(pathname, params, ids, t.id)}
-          aria-current={t.id === current ? "page" : undefined}
-          onClick={(e) => {
-            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-            e.preventDefault();
-            window.history.pushState(null, "", hrefFor(pathname, params, ids, t.id));
-          }}
-        >
-          {t.label}
-          {t.count ? <span className="page-tab__count">{t.count}</span> : null}
-          {t.blocked ? (
-            <span className="page-tab__warn" title="Needs you">
-              <span className="sr-only">, needs you</span>
-            </span>
-          ) : null}
-        </a>
-      ))}
+      {tabs.map((t) =>
+        t.href ? (
+          <a
+            key={t.id}
+            className="page-tab"
+            href={t.href}
+            aria-current={t.current ? "page" : undefined}
+          >
+            {t.label}
+            {t.count ? <span className="page-tab__count">{t.count}</span> : null}
+          </a>
+        ) : (
+          <a
+            key={t.id}
+            className="page-tab"
+            href={hrefFor(pathname, params, ids, t.id)}
+            aria-current={t.id === current ? "page" : undefined}
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+              e.preventDefault();
+              window.history.pushState(null, "", hrefFor(pathname, params, ids, t.id));
+            }}
+          >
+            {t.label}
+            {t.count ? <span className="page-tab__count">{t.count}</span> : null}
+            {t.blocked ? (
+              <span className="page-tab__warn" title="Needs you">
+                <span className="sr-only">, needs you</span>
+              </span>
+            ) : null}
+          </a>
+        ),
+      )}
     </nav>
   );
 }

@@ -7,6 +7,37 @@ then updates **Status** and the **Log** before stopping.
 
 ## Pick up here
 
+- **Ticket inbox and analytics (2026-11-28), built, not deployed.** Launch prep: Tickets now
+  work like a support inbox. The owner's choices: basic analytics free, deeper analytics Pro;
+  dashboard replies post as the staff member (webhook); ratings are a setting, off by default.
+  - Inbox (`/parley`, one address per ticket `/parley/42`): list grouped Waiting on your team
+    (longest wait first), Waiting on the member, On hold; Open, Mine, Unclaimed, Closed, All;
+    search; ticket-type filter; Select for bulk claim/close. The ticket pane: Open in Discord,
+    Claim or Take over, Hold (with what it waits on) or Take off hold, Close, Reopen, Download;
+    facts; one conversation with Garrison's opening card and answers, messages, events and
+    private notes; a Reply / Private note box. Replies queue as `ticket_reply` and show as
+    "Sending..." until the bot posts them. The page refreshes itself every 20 s while shown.
+  - Handling: On hold (`/ticket hold`, `/ticket resume` too; the member writing lifts it).
+    Replies from the dashboard post under the staff member's name and avatar through a webhook
+    Garrison owns (falls back to Garrison naming them without Manage Webhooks); DM tickets also
+    relay to the member. Ratings: 1 to 5 buttons in the member's DMs on close (only if staff
+    wrote), then an optional comment. First-reply goal (Setup, default 1 h). Ticket replies have
+    their own rate-limit lane (15 a minute) so they don't use up the 5 for other requests.
+  - Analytics (`/parley/analytics`): Volume (opened, open now, backlog age, closed), Speed
+    (first response, replied within goal, time to claim, resolution), Outcomes (satisfaction,
+    solved in one reply, closed without a reply, reopened, messages per ticket), tickets per day
+    (opened, closed, still open), compared with the window before when the plan still keeps it.
+    Free: 7 and 30 days. Pro (`tickets.stats`, re-described): 90 days and a year, busiest hours
+    heat grid, each staff member. Ranges reach back only as far as closed tickets are kept.
+  - **Deploying:** apply **migration 0104** (`ticket_inbox`: ticket timings, hold, ratings,
+    two settings, `ticket_reply`, backfill from transcripts), then deploy **everything with
+    register_commands** (`/ticket hold`, `/ticket resume`). The invite now asks for Manage
+    Webhooks: update the Developer Portal's Guild Install permissions to `1547114508022`
+    (`docs/RELEASE.md`). Servers that added Garrison before get a /health note; until they grant
+    it, dashboard replies are posted by Garrison with the staff member's name.
+  - Not checked: a reply, hold and rating going through a real Discord server (the bot side is
+    typechecked and unit-tested; the dashboard was checked in a local preview with seeded data).
+
 - **WoW Forever linking (2026-11-27), deployed (run 45951020161, `1c77353`).**
   Forever is now a version in the Battle.net link (Your accounts → World of Warcraft → Version).
   Ownership is proven the same way as Retail: the member signs in with Battle.net and Blizzard's
@@ -274,6 +305,7 @@ then updates **Status** and the **Log** before stopping.
 | 11 | Giveaways and starboard | **Code done**, not deployed: needs migrations 0030 and 0031 |
 | — | Depth for current modules (backlog below), slotted between phases | Not started |
 | — | Final polish (2026-11-23): critique fixes, Pro yearly $89.99, selling points, drafts that build up until applied, bulk actions | **Deployed** 2026-11-23 (migration 0089 applied); the owner swaps the Stripe yearly price (`docs/RELEASE.md`) |
+| — | Ticket inbox and analytics (2026-11-28): inbox, hold, dashboard replies, ratings, analytics | **Built**, not deployed: needs migration 0104 and register_commands |
 | — | Security review (2026-11-23): who can reach each page, action and route, and whether plans can be skipped | **Done**: no gaps found; a test now guards every entry point (not deployed: test only) |
 
 ## How plans work
@@ -1913,3 +1945,8 @@ Decided (2026-11-12, owner):
   45951020161, `1c77353`). The live Privacy Policy shows the Forever wording. Not yet tried
   with a real Forever sign-in. The unpushed local commit `3d6112b` (Stripe Managed Payments)
   was left out of this deploy.
+- 2026-11-28: Ticket inbox and analytics built (not deployed): migration 0104, inbox at
+  `/parley` and `/parley/<n>`, `/parley/analytics`, hold and ratings in the bot, replies from
+  the dashboard through a webhook, Manage Webhooks added to the invite. Type-check, all tests
+  and Biome pass; checked in a local preview (desktop and phone) against a throwaway Postgres 17
+  with all 105 migrations applied.

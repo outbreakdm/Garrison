@@ -3,6 +3,7 @@ import { type Interaction, MessageFlags } from "discord.js";
 import { buttons, commandsByName, modals, selects } from "./commands/index.js";
 import type { BotContext } from "./commands/types.js";
 import { notice } from "./lib/card.js";
+import { onRatingButton, onRatingComment, RATING_PREFIX } from "./modules/tickets/inbox.js";
 import { onModmailPick } from "./modules/tickets/modmail.js";
 
 // Angle brackets stop Discord unfurling the invite into a large card.
@@ -33,6 +34,17 @@ export async function handleInteraction(interaction: Interaction, ctx: BotContex
     await onModmailPick(ctx, interaction).catch((error: unknown) =>
       ctx.logger.error("Modmail failed", { error }),
     );
+    return;
+  }
+  // So are a closed ticket's rating buttons and the comment form they open.
+  if (
+    (interaction.isButton() || interaction.isModalSubmit()) &&
+    interaction.customId.startsWith(RATING_PREFIX)
+  ) {
+    await (interaction.isButton()
+      ? onRatingButton(ctx, interaction)
+      : onRatingComment(ctx, interaction)
+    ).catch((error: unknown) => ctx.logger.error("Ticket rating failed", { error }));
     return;
   }
 

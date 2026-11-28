@@ -422,15 +422,27 @@ async function build(form: FormData, guildId: string, requesterId: string): Prom
     }
     case "ticket_action": {
       const op = field(form, "op");
-      if (op !== "claim" && op !== "close" && op !== "reopen")
+      if (op !== "claim" && op !== "close" && op !== "reopen" && op !== "hold" && op !== "resume")
         return { ok: false, error: "invalid" };
       const ticketId = field(form, "ticketId");
       const t = uuid.safeParse(ticketId).success ? await getTicket(db, guildId, ticketId) : null;
       if (!t) return { ok: false, error: "not_found" };
       if (op === "reopen" ? t.status !== "closed" : t.status !== "open")
         return { ok: false, error: op === "reopen" ? "ticket_open" : "ticket_closed" };
-      const reason = field(form, "reason").trim().slice(0, TICKET_LIMITS.reason) || null;
+      if (op === "resume" && !t.heldAt) return { ok: false, error: "ticket_not_held" };
+      const max = op === "hold" ? TICKET_LIMITS.holdReason : TICKET_LIMITS.reason;
+      const reason = field(form, "reason").trim().slice(0, max) || null;
       return { ok: true, input: { kind, payload: { ticketId: t.id, op, reason } } };
+    }
+    case "ticket_reply": {
+      const ticketId = field(form, "ticketId");
+      const t = uuid.safeParse(ticketId).success ? await getTicket(db, guildId, ticketId) : null;
+      if (!t) return { ok: false, error: "not_found" };
+      if (t.status !== "open") return { ok: false, error: "ticket_closed" };
+      const content = field(form, "content").trim();
+      if (!content) return { ok: false, error: "reply_empty" };
+      if (content.length > TICKET_LIMITS.reply) return { ok: false, error: "reply_long" };
+      return { ok: true, input: { kind, payload: { ticketId: t.id, content } } };
     }
     case "post_message": {
       const messageId = field(form, "messageId");

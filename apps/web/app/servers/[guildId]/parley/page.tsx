@@ -1,23 +1,19 @@
 import {
-  cleanQuery,
   entitlements,
   getGuildPlan,
+  getOpsTimezone,
   getTicketConfig,
   isPanelPaused,
   listTicketPanelPosts,
-  listTickets,
   PANEL_HARD_MAX,
   panelLimit,
+  REPLY_TARGETS,
   TICKET_LIMITS,
   TICKET_PANEL_PRESETS,
-  type TicketView,
   TOPIC_HARD_MAX,
   ticketQueueCounts,
-  ticketStats,
-  waitingOn,
 } from "@garrison/db";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { AutoSaveCard } from "@/components/AutoSave";
 import { ProTag } from "@/components/cards/CardEditor";
 import { Segmented } from "@/components/choices";
@@ -25,8 +21,8 @@ import { LibraryItem } from "@/components/Library";
 import { ListHead } from "@/components/ListHead";
 import { HeadStatus } from "@/components/ModuleHead";
 import { SetupLayout } from "@/components/PageLayouts";
-import { PageTabs, TabPanel } from "@/components/PageTabs";
-import { PlansLink, ProUpsell } from "@/components/ProUpsell";
+import { TabPanel } from "@/components/PageTabs";
+import { PlansLink } from "@/components/ProUpsell";
 import { RequestsPanel } from "@/components/RequestsPanel";
 import { CheckList, FormPanel, Switch } from "@/components/settings";
 import { getDb } from "@/lib/db";
@@ -36,32 +32,14 @@ import { requireGuildAccess } from "@/lib/session";
 import { requestAction } from "../requests";
 import { undoChange } from "../settings/actions";
 import { addPanel, removePanel, savePanel, saveTicketOptions } from "./actions";
+import { TicketInbox } from "./Inbox";
 import { TicketPanelEditor } from "./TicketPanelEditor";
-import { ago } from "./when";
-
-const TWO_DAYS_MS = 2 * 86_400_000;
+import { TICKET_TABS, TicketsHead } from "./TicketsHead";
+import { goalLabel } from "./when";
 
 export const metadata: Metadata = { title: "Tickets" };
 
-const VIEWS: { key: TicketView; label: string }[] = [
-  { key: "staff", label: "Needs reply" },
-  { key: "member", label: "Replied" },
-  { key: "unclaimed", label: "Unclaimed" },
-  { key: "closed", label: "Closed" },
-  { key: "all", label: "All" },
-];
-const isView = (v: unknown): v is TicketView => VIEWS.some((x) => x.key === v);
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
-function minutes(n: number | null) {
-  if (n === null) return "—";
-  if (n < 60) return `${Math.max(1, Math.round(n))} min`;
-  if (n < 48 * 60) return `${(n / 60).toFixed(n < 600 ? 1 : 0)} h`;
-  return `${Math.round(n / 1440)} d`;
-}
-
-/** Tickets' tabs: who's waiting first, then who handles them, then the panels. */
-const TICKET_TABS = ["queue", "setup", "panels"] as const;
 
 export default async function TicketsPage({
   params,
@@ -71,26 +49,23 @@ export default async function TicketsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { guildId } = await params;
-  const { guild } = await requireGuildAccess(guildId, "parley");
+  const { guild, session, access } = await requireGuildAccess(guildId, "parley");
   const query = await searchParams;
-  const view: TicketView = isView(query.view) ? query.view : "staff";
-  const q = cleanQuery(query.q);
   const db = await getDb();
-  const since = new Date(Date.now() - 30 * 86_400_000);
-  const [config, plan, posts, counts, list, channels, roles, layout, serverEmoji] =
-    await Promise.all([
+  const [config, plan, posts, counts, channels, roles, layout, serverEmoji, tz] = await Promise.all(
+    [
       getTicketConfig(db, guild.id),
       getGuildPlan(db, guild.id),
       listTicketPanelPosts(db, guild.id),
       ticketQueueCounts(db, guild.id),
-      listTickets(db, guild.id, { view: q ? "all" : view, q, limit: 50 }),
       listTextChannels(guild.id).catch(() => []),
       listGuildRoles(guild.id).catch(() => []),
       getServerLayout(guild.id).catch(() => null),
       listGuildEmojis(guild.id).catch(() => []),
-    ]);
+      getOpsTimezone(db, guild.id),
+    ],
+  );
   const ent = entitlements(plan);
-  const stats = ent["tickets.stats"] ? await ticketStats(db, guild.id, since) : null;
   const limit = panelLimit(ent);
   const full = config.panels.length >= limit;
   const pausedPanels = Math.max(0, config.panels.length - limit);
@@ -100,40 +75,29 @@ export default async function TicketsPage({
   const categories = layout?.categories.map(({ id, name }) => ({ id, name })) ?? [];
   const staffRoles = roles.filter((r) => !r.managed);
   const base = `/servers/${guild.id}/parley`;
-  const countFor: Partial<Record<TicketView, number>> = {
-    staff: counts.staff,
-    member: counts.member,
-    unclaimed: counts.unclaimed,
-  };
   const flash = await readFlash();
   const noStaff = config.staffRoleIds.length === 0;
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <h1>Tickets</h1>
-          <p>A private channel for a member and your staff, with its transcript kept.</p>
-        </div>
-        <HeadStatus
-          on={config.panels.length > 0}
-          text={
-            config.panels.length
-              ? `${plural(config.panels.length, "ticket panel")}`
-              : "No ticket panel yet"
-          }
-          href={config.panels.length ? undefined : "#new"}
-          action="Make one"
-        />
-      </div>
-
-      <PageTabs
-        label="Tickets"
-        tabs={[
-          { id: "queue", label: "Queue", count: counts.staff },
-          { id: "setup", label: "Setup" },
-          { id: "panels", label: "Panels", count: config.panels.length },
-        ]}
+      <TicketsHead
+        guildId={guild.id}
+        here="tabs"
+        waiting={counts.staff}
+        panels={config.panels.length}
+        intro="Every ticket members open, who it waits on, and the whole conversation."
+        side={
+          <HeadStatus
+            on={config.panels.length > 0}
+            text={
+              config.panels.length
+                ? `${plural(config.panels.length, "ticket panel")}`
+                : "No ticket panel yet"
+            }
+            href={config.panels.length ? undefined : "?tab=panels#new"}
+            action="Make one"
+          />
+        }
       />
       {flash?.ok ? (
         <div className="notice notice--ok" role="status">
@@ -158,181 +122,20 @@ export default async function TicketsPage({
 
       <RequestsPanel
         guildId={guild.id}
-        kinds={["post_ticket_panel", "ticket_action", "ticket_bulk"]}
+        kinds={["post_ticket_panel", "ticket_bulk"]}
         query={query}
       />
 
-      <TabPanel id="queue" tabs={TICKET_TABS}>
-        <section className="queue-stats" aria-label="Tickets">
-          <div className="g-card queue-stat">
-            <span className="g-label">Open now</span>
-            <span className="g-stat">{counts.open}</span>
-          </div>
-          <div className="g-card queue-stat">
-            <span className="g-label">Need a reply</span>
-            <span className={`g-stat${counts.staff ? " tone-caution" : ""}`}>{counts.staff}</span>
-          </div>
-          <div className="g-card queue-stat">
-            <span className="g-label">Unclaimed</span>
-            <span className="g-stat">{counts.unclaimed}</span>
-          </div>
-          {stats ? (
-            <>
-              <div className="g-card queue-stat">
-                <span className="g-label">Opened, 30 days</span>
-                <span className="g-stat">{stats.opened}</span>
-              </div>
-              <div className="g-card queue-stat">
-                <span className="g-label">Closed, 30 days</span>
-                <span className="g-stat">{stats.closed}</span>
-              </div>
-              <div className="g-card queue-stat">
-                <span className="g-label">Median first reply</span>
-                <span className="g-stat">{minutes(stats.medianFirstReplyMinutes)}</span>
-              </div>
-            </>
-          ) : null}
-        </section>
-        <div className="activity">
-          {q ? null : (
-            <ListHead
-              filters={VIEWS.map((v) => ({
-                key: v.key,
-                label: v.label,
-                n: countFor[v.key],
-                href: `${base}?view=${v.key}`,
-              }))}
-              current={view}
-            />
-          )}
-          <section className="g-card queue" aria-labelledby="queue-title">
-            <div className="queue__head">
-              <h2 className="card-title" id="queue-title">
-                {q ? "Search" : (VIEWS.find((v) => v.key === view)?.label ?? "Queue")}
-                <span className="count">{list.length}</span>
-              </h2>
-              <search>
-                <form className="queue__search" method="get">
-                  <label className="sr-only" htmlFor="ticket-q">
-                    Search tickets
-                  </label>
-                  <input
-                    className="g-input g-input--sm"
-                    id="ticket-q"
-                    name="q"
-                    type="search"
-                    defaultValue={q ?? ""}
-                    placeholder="#42, member or words"
-                    maxLength={64}
-                  />
-                  <button type="submit" className="g-btn g-btn--secondary g-btn--sm">
-                    Search
-                  </button>
-                </form>
-              </search>
-            </div>
-            {q ? (
-              <p className="g-help">
-                {plural(list.length, "ticket")} matching “{q}”.{" "}
-                <Link href={base}>Back to the queue</Link>
-              </p>
-            ) : null}
-            {list.length ? (
-              <ul className="queue__list">
-                {list.map((t) => {
-                  const waits = waitingOn(t);
-                  const last = t.closedAt ?? t.lastMessageAt ?? t.openedAt;
-                  return (
-                    <li key={t.id} className="ticket-pick">
-                      {t.status === "open" ? (
-                        <input
-                          type="checkbox"
-                          form="bulk-tickets"
-                          name="ticketId"
-                          value={t.id}
-                          aria-label={`Select ticket #${t.number}`}
-                        />
-                      ) : null}
-                      <Link className="ticket-row" href={`${base}/${t.number}`}>
-                        <span className="ticket-row__num mono">#{t.number}</span>
-                        <span className="ticket-row__main">
-                          <span className="ticket-row__topic">{t.topicLabel}</span>
-                          <span className="ticket-row__who">
-                            {t.openerName}
-                            {t.viaDm ? " · by DM" : ""}
-                            {t.claimedName ? ` · claimed by ${t.claimedName}` : " · unclaimed"}
-                          </span>
-                        </span>
-                        <span
-                          className={`g-badge ${waits === "staff" ? "g-badge--caution" : waits === "member" ? "g-badge--intel" : "g-badge--off"}`}
-                        >
-                          {waits === "staff"
-                            ? "Needs reply"
-                            : waits === "member"
-                              ? "Replied"
-                              : "Closed"}
-                        </span>
-                        <span className="ticket-row__when mono">
-                          {ago(last)}
-                          {waits === "staff" ? (
-                            <progress
-                              className="xpbar duration__bar duration__bar--caution"
-                              value={Math.min(Date.now() - last.getTime(), TWO_DAYS_MS)}
-                              max={TWO_DAYS_MS}
-                              aria-label="Time waiting for staff, out of two days"
-                            />
-                          ) : null}
-                        </span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : null}
-            {list.length ? (
-              // Several at once: shows once a ticket is ticked, counts them, asks before closing.
-              <form id="bulk-tickets" action={requestAction} className="bulk-bar">
-                <input type="hidden" name="guildId" value={guild.id} />
-                <input type="hidden" name="page" value="parley" />
-                <input type="hidden" name="kind" value="ticket_bulk" />
-                <span className="bulk-bar__count" aria-live="polite">
-                  selected, up to 10 at a time
-                </span>
-                <button
-                  type="submit"
-                  name="op"
-                  value="claim"
-                  className="g-btn g-btn--secondary g-btn--sm"
-                >
-                  Claim them
-                </button>
-                <details className="confirm">
-                  <summary className="confirm__toggle g-btn g-btn--ghost g-btn--sm">
-                    Close selected…
-                  </summary>
-                  <button
-                    type="submit"
-                    name="op"
-                    value="close"
-                    className="g-btn g-btn--danger g-btn--sm"
-                  >
-                    Yes, close them
-                  </button>
-                </details>
-              </form>
-            ) : (
-              <p className="queue__empty muted">
-                {q
-                  ? "No ticket matches that."
-                  : view === "closed"
-                    ? "No closed tickets kept right now."
-                    : config.panels.length
-                      ? "Nothing waiting here."
-                      : "No tickets yet. Add a panel below and post it in a channel members can see."}
-              </p>
-            )}
-          </section>
-        </div>
+      <TabPanel id="inbox" tabs={TICKET_TABS}>
+        <TicketInbox
+          guildId={guild.id}
+          query={query}
+          selected={null}
+          userId={session.userId}
+          access={access}
+          tz={tz}
+          showFlash={false}
+        />
       </TabPanel>
       <TabPanel id="setup" tabs={TICKET_TABS}>
         <SetupLayout index={false}>
@@ -414,6 +217,32 @@ export default async function TicketsPage({
               recommended
               help="The only ping a ticket makes besides the member's own."
             />
+            <label className="g-field" htmlFor="replyTargetMinutes">
+              <span>First-reply goal</span>
+              <select
+                className="g-input"
+                id="replyTargetMinutes"
+                name="replyTargetMinutes"
+                defaultValue={String(config.replyTargetMinutes)}
+              >
+                {[...new Set([...REPLY_TARGETS, config.replyTargetMinutes])]
+                  .sort((a, b) => a - b)
+                  .map((m) => (
+                    <option key={m} value={m}>
+                      {goalLabel(m)}
+                    </option>
+                  ))}
+              </select>
+              <span className="g-help">
+                Analytics count how many tickets got a first staff reply within it.
+              </span>
+            </label>
+            <Switch
+              name="ratings"
+              defaultChecked={config.ratings}
+              label="Ask members to rate the help when a ticket closes"
+              help="Garrison DMs them 1 to 5 stars, with room for a comment. Only tickets staff answered are rated; ratings show in Analytics."
+            />
             <Switch
               name="modmail"
               defaultChecked={config.modmail}
@@ -442,12 +271,6 @@ export default async function TicketsPage({
               </span>
             </label>
           </AutoSaveCard>
-          {stats ? null : (
-            <ProUpsell guildId={guild.id}>
-              Ticket stats: opened and closed each month, and how long members wait for a first
-              reply.
-            </ProUpsell>
-          )}
         </SetupLayout>
       </TabPanel>
       <TabPanel id="panels" tabs={TICKET_TABS}>

@@ -1,4 +1,18 @@
-import { and, asc, count, desc, eq, gte, ilike, isNotNull, lt, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  ilike,
+  isNotNull,
+  isNull,
+  lt,
+  ne,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import type { Db } from "../client";
 import {
   type Ticket,
@@ -96,6 +110,7 @@ export async function openTicket(db: Db, input: OpenTicketInput & { number: numb
     answers: input.answers,
     claimedBy: input.claimedBy ?? null,
     claimedName: input.claimedName ?? null,
+    firstClaimedAt: input.claimedBy ? new Date() : null,
     viaDm: input.viaDm ?? false,
   };
   for (let attempt = 0; attempt < 5; attempt++) {
@@ -186,7 +201,11 @@ export async function openClaimCounts(db: Db, guildId: string): Promise<Map<stri
 export async function claimTicket(db: Db, id: string, by: { id: string; name: string }) {
   const [row] = await db
     .update(tickets)
-    .set({ claimedBy: by.id, claimedName: by.name })
+    .set({
+      claimedBy: by.id,
+      claimedName: by.name,
+      firstClaimedAt: sql`coalesce(${tickets.firstClaimedAt}, now())`,
+    })
     .where(and(eq(tickets.id, id), eq(tickets.status, "open")))
     .returning();
   return row ?? null;
@@ -204,7 +223,10 @@ export interface TicketLine {
   createdAt: Date;
 }
 
-/** Add a message to a ticket's transcript and note who it now waits on. */
+/**
+ * Add a message to a ticket's transcript and note who it now waits on. The member writing
+ * again lifts a hold: whatever it was parked for, they're asking now.
+ */
 export async function recordTicketMessage(db: Db, line: TicketLine) {
   await db.transaction(async (tx) => {
     const [inserted] = await tx
@@ -221,9 +243,15 @@ export async function recordTicketMessage(db: Db, line: TicketLine) {
         messageCount: sql`${tickets.messageCount} + 1`,
         ...(line.staff
           ? {
+              staffMessages: sql`${tickets.staffMessages} + 1`,
               firstResponseAt: sql`coalesce(${tickets.firstResponseAt}, ${line.createdAt.toISOString()}::timestamptz)`,
             }
-          : {}),
+          : {
+              memberMessages: sql`${tickets.memberMessages} + 1`,
+              heldAt: null,
+              holdReason: null,
+              heldByName: null,
+            }),
       })
       .where(eq(tickets.id, line.ticketId));
   });
@@ -288,6 +316,9 @@ export async function closeTicket(
       closedByName: close.by.name,
       closeReason: close.reason,
       expiresAt: close.expiresAt,
+      heldAt: null,
+      holdReason: null,
+      heldByName: null,
     })
     .where(and(eq(tickets.id, close.id), eq(tickets.status, "open")))
     .returning();
@@ -315,8 +346,63 @@ export async function reopenTicket(db: Db, id: string, channelId: string) {
       closedByName: null,
       closeReason: null,
       expiresAt: null,
+      reopenCount: sql`${tickets.reopenCount} + 1`,
     })
     .where(and(eq(tickets.id, id), eq(tickets.status, "closed")))
+    .returning();
+  return row ?? null;
+}
+
+/** Park an open ticket (waiting on someone outside it). Null when it isn't open. */
+export async function holdTicket(
+  db: Db,
+  id: string,
+  hold: { byName: string; reason: string | null; at?: Date },
+) {
+  const [row] = await db
+    .update(tickets)
+    .set({ heldAt: hold.at ?? new Date(), holdReason: hold.reason, heldByName: hold.byName })
+    .where(and(eq(tickets.id, id), eq(tickets.status, "open")))
+    .returning();
+  return row ?? null;
+}
+
+/** Take an open ticket off hold. Null when it wasn't on hold. */
+export async function resumeTicket(db: Db, id: string) {
+  const [row] = await db
+    .update(tickets)
+    .set({ heldAt: null, holdReason: null, heldByName: null })
+    .where(and(eq(tickets.id, id), eq(tickets.status, "open"), isNotNull(tickets.heldAt)))
+    .returning();
+  return row ?? null;
+}
+
+/**
+ * The member rates a closed ticket, 1 to 5, from the DM Garrison sent. Only the opener,
+ * only while the ticket is kept; pressing again changes the rating. A comment may follow
+ * a rating, never come alone.
+ */
+export async function rateTicket(
+  db: Db,
+  rate: { id: string; openerId: string; rating?: number; comment?: string | null; at?: Date },
+) {
+  const set: Partial<typeof tickets.$inferInsert> = { ratedAt: rate.at ?? new Date() };
+  if (rate.rating !== undefined) {
+    if (!Number.isInteger(rate.rating) || rate.rating < 1 || rate.rating > 5) return null;
+    set.rating = rate.rating;
+  }
+  if (rate.comment !== undefined) set.ratingComment = rate.comment?.slice(0, 500) || null;
+  const [row] = await db
+    .update(tickets)
+    .set(set)
+    .where(
+      and(
+        eq(tickets.id, rate.id),
+        eq(tickets.openerId, rate.openerId),
+        eq(tickets.status, "closed"),
+        ...(rate.rating === undefined ? [isNotNull(tickets.rating)] : []),
+      ),
+    )
     .returning();
   return row ?? null;
 }
@@ -347,19 +433,36 @@ export async function pruneTickets(db: Db, now = new Date()) {
 
 // --- Tickets (dashboard side) ----------------------------------------------------
 
-/** The queue: tickets in a view, newest activity first, optionally matching a search. */
+/** Open tickets that wait on staff: nobody on staff wrote last, and it isn't on hold. */
+const waitsOnStaff = () =>
+  and(isNull(tickets.heldAt), or(isNull(tickets.lastFrom), ne(tickets.lastFrom, "staff")));
+
+export interface TicketListOptions {
+  view: TicketView;
+  q?: string | null;
+  /** Only this topic ("ticket type"). */
+  topicId?: string | null;
+  /** The viewer, for "mine". */
+  userId?: string | null;
+  limit?: number;
+}
+
+/** The inbox: tickets in a view, newest activity first, optionally matching a search. */
 export async function listTickets(
   db: Db,
   guildId: string,
-  opts: { view: TicketView; q?: string | null; limit?: number } = { view: "all" },
+  opts: TicketListOptions = { view: "all" },
 ): Promise<Ticket[]> {
-  const where = [eq(tickets.guildId, guildId)];
+  const where: (SQL | undefined)[] = [eq(tickets.guildId, guildId)];
   if (opts.view === "closed") where.push(eq(tickets.status, "closed"));
   else if (opts.view !== "all") where.push(eq(tickets.status, "open"));
-  if (opts.view === "staff")
-    where.push(or(sql`${tickets.lastFrom} IS NULL`, eq(tickets.lastFrom, "member")) ?? sql`true`);
-  if (opts.view === "member") where.push(eq(tickets.lastFrom, "staff"));
-  if (opts.view === "unclaimed") where.push(sql`${tickets.claimedBy} IS NULL`);
+  if (opts.view === "staff") where.push(waitsOnStaff());
+  if (opts.view === "member")
+    where.push(and(isNull(tickets.heldAt), eq(tickets.lastFrom, "staff")));
+  if (opts.view === "hold") where.push(isNotNull(tickets.heldAt));
+  if (opts.view === "unclaimed") where.push(isNull(tickets.claimedBy));
+  if (opts.view === "mine") where.push(eq(tickets.claimedBy, opts.userId ?? "-"));
+  if (opts.topicId) where.push(eq(tickets.topicId, opts.topicId));
   const q = opts.q?.trim();
   if (q) {
     const number = /^#?(\d{1,9})$/.exec(q)?.[1];
@@ -386,23 +489,49 @@ export async function listTickets(
     .limit(opts.limit ?? 50);
 }
 
-/** How many open tickets wait on staff, wait on the member, and have no one claiming them. */
-export async function ticketQueueCounts(db: Db, guildId: string) {
+/**
+ * Open tickets by who they wait on (staff, the member, on hold), unclaimed ones, and the
+ * viewer's own. Optionally for one topic.
+ */
+export async function ticketQueueCounts(
+  db: Db,
+  guildId: string,
+  opts: { userId?: string | null; topicId?: string | null } = {},
+) {
   const [row] = await db
     .select({
       open: count(),
-      staff: sql<number>`count(*) FILTER (WHERE ${tickets.lastFrom} IS DISTINCT FROM 'staff')::int`,
-      member: sql<number>`count(*) FILTER (WHERE ${tickets.lastFrom} = 'staff')::int`,
+      staff: sql<number>`count(*) FILTER (WHERE ${waitsOnStaff()})::int`,
+      member: sql<number>`count(*) FILTER (WHERE ${tickets.heldAt} IS NULL AND ${tickets.lastFrom} = 'staff')::int`,
+      hold: sql<number>`count(*) FILTER (WHERE ${tickets.heldAt} IS NOT NULL)::int`,
       unclaimed: sql<number>`count(*) FILTER (WHERE ${tickets.claimedBy} IS NULL)::int`,
+      mine: sql<number>`count(*) FILTER (WHERE ${tickets.claimedBy} = ${opts.userId ?? "-"})::int`,
     })
     .from(tickets)
-    .where(and(eq(tickets.guildId, guildId), eq(tickets.status, "open")));
+    .where(
+      and(
+        eq(tickets.guildId, guildId),
+        eq(tickets.status, "open"),
+        opts.topicId ? eq(tickets.topicId, opts.topicId) : undefined,
+      ),
+    );
   return {
     open: row?.open ?? 0,
     staff: row?.staff ?? 0,
     member: row?.member ?? 0,
+    hold: row?.hold ?? 0,
     unclaimed: row?.unclaimed ?? 0,
+    mine: row?.mine ?? 0,
   };
+}
+
+/** Every topic ("ticket type") this server's kept tickets were opened under, for filters. */
+export async function listTicketTopics(db: Db, guildId: string) {
+  return db
+    .selectDistinctOn([tickets.topicId], { id: tickets.topicId, label: tickets.topicLabel })
+    .from(tickets)
+    .where(eq(tickets.guildId, guildId))
+    .orderBy(tickets.topicId, desc(tickets.openedAt));
 }
 
 export async function getTicketByNumber(
@@ -443,36 +572,4 @@ export async function addTicketNote(
   note: { ticketId: string; guildId: string; authorId: string; authorName: string; body: string },
 ) {
   await db.insert(ticketNotes).values(note);
-}
-
-/** Pro stats for the last `days` days: opened, closed and the median wait for a first reply. */
-export async function ticketStats(db: Db, guildId: string, since: Date) {
-  const [opened, closed, replies] = await Promise.all([
-    db
-      .select({ n: count() })
-      .from(tickets)
-      .where(and(eq(tickets.guildId, guildId), gte(tickets.openedAt, since))),
-    db
-      .select({ n: count() })
-      .from(tickets)
-      .where(and(eq(tickets.guildId, guildId), gte(tickets.closedAt, since))),
-    db
-      .select({
-        minutes: sql<number>`percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM ${tickets.firstResponseAt} - ${tickets.openedAt}) / 60)`,
-      })
-      .from(tickets)
-      .where(
-        and(
-          eq(tickets.guildId, guildId),
-          gte(tickets.openedAt, since),
-          isNotNull(tickets.firstResponseAt),
-        ),
-      ),
-  ]);
-  const minutes = replies[0]?.minutes;
-  return {
-    opened: opened[0]?.n ?? 0,
-    closed: closed[0]?.n ?? 0,
-    medianFirstReplyMinutes: minutes === null || minutes === undefined ? null : Number(minutes),
-  };
 }

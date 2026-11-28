@@ -630,6 +630,18 @@ export const QM_SETTINGS = {
         about: "Pro: hand each new ticket to the staff member with the fewest open",
       },
       modmail: { label: "Modmail", kind: "bool", about: "members open a ticket by DMing Garrison" },
+      ratings: {
+        label: "Ratings",
+        kind: "bool",
+        about: "ask the member to rate the help, 1 to 5, in their DMs when a ticket closes",
+      },
+      replyTargetMinutes: {
+        label: "First-reply goal",
+        kind: "int",
+        about: "minutes staff aim to answer a new ticket within; analytics count how often they do",
+        min: TICKET_LIMITS.replyTargetMin,
+        max: TICKET_LIMITS.replyTargetMax,
+      },
     },
   },
   utilities: {
@@ -980,6 +992,8 @@ const MODULES: Record<
         pingStaff: config.pingStaff,
         autoAssign: config.autoAssign,
         modmail: config.modmail,
+        ratings: config.ratings,
+        replyTargetMinutes: config.replyTargetMinutes,
       };
     },
     check: (b, p, e) =>

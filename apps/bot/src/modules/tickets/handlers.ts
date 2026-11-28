@@ -4,6 +4,7 @@ import { guildCommand } from "../../commands/builders.js";
 import type { ButtonHandler, Command, ModalHandler } from "../../commands/types.js";
 import { type Card, cardMessage, cardReply } from "../../lib/card.js";
 import { assistTicket } from "./assist.js";
+import { setHold } from "./inbox.js";
 import { closeForm, isTicketStaff, parseTicketId, TICKET_PREFIX, ticketForm } from "./panel.js";
 import {
   checkStart,
@@ -134,6 +135,18 @@ export const ticket: Command = {
     .addSubcommand((s) => s.setName("claim").setDescription("Take this ticket (staff)"))
     .addSubcommand((s) =>
       s
+        .setName("hold")
+        .setDescription("Put this ticket on hold while you wait on something (staff)")
+        .addStringOption((o) =>
+          o
+            .setName("reason")
+            .setDescription("What it's waiting on, shown to the member")
+            .setMaxLength(TICKET_LIMITS.holdReason),
+        ),
+    )
+    .addSubcommand((s) => s.setName("resume").setDescription("Take this ticket off hold (staff)"))
+    .addSubcommand((s) =>
+      s
         .setName("assist")
         .setDescription("The AI reads this ticket and drafts a summary and a reply (staff, Pro)"),
     )
@@ -182,6 +195,28 @@ export const ticket: Command = {
     if (sub === "claim") {
       const result = await claim(ctx, interaction.member, t.id);
       await interaction.reply(cardReply(result.card, { ephemeral: !result.public }));
+      return;
+    }
+    if (sub === "hold" || sub === "resume") {
+      await interaction.deferReply(ephemeral);
+      const result = await setHold(
+        ctx,
+        interaction.guild,
+        interaction.member,
+        t,
+        sub === "hold",
+        interaction.options.getString("reason"),
+      );
+      await interaction
+        .editReply(
+          cardMessage({
+            tone: result.ok ? "go" : "caution",
+            title: result.ok ? (sub === "hold" ? "On hold" : "Off hold") : "Not done",
+            blocks: [{ text: result.message }],
+            module: "parley",
+          }),
+        )
+        .catch(() => null);
       return;
     }
     const config = await ticketConfig(ctx, interaction.guildId);

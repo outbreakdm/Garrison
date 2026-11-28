@@ -393,6 +393,7 @@ export const REQUEST_AREAS: Record<DashboardActionKind, AccessArea | null> = {
   post_ticket_panel: "parley",
   ticket_action: "parley",
   ticket_bulk: "parley",
+  ticket_reply: "parley",
   start_giveaway: "spoils",
   giveaway_action: "spoils",
   test_alert: "beacon",

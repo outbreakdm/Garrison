@@ -12,6 +12,7 @@ import { ChannelType, type Guild, type GuildMember, PermissionFlagsBits } from "
 import { z } from "zod";
 import type { BotContext } from "../../commands/types.js";
 import { cardMessage } from "../../lib/card.js";
+import { replyFromDashboard, setHold } from "./inbox.js";
 import { panelMessage } from "./panel.js";
 import { claim, closeAndArchive, reopenClosedTicket } from "./service.js";
 
@@ -29,8 +30,12 @@ const postPanel = z.object({
 });
 const action = z.object({
   ticketId: z.string().uuid(),
-  op: z.enum(["claim", "close", "reopen"]),
+  op: z.enum(["claim", "close", "reopen", "hold", "resume"]),
   reason: z.string().trim().max(TICKET_LIMITS.reason).nullable(),
+});
+const reply = z.object({
+  ticketId: z.string().uuid(),
+  content: z.string().trim().min(1).max(TICKET_LIMITS.reply),
 });
 
 export async function doPostTicketPanel(
@@ -108,6 +113,8 @@ export async function doTicketAction(
       ? reopenClosedTicket(ctx, guild, ticket, member)
       : fail(`Ticket #${ticket.number} is already open.`);
   if (ticket.status !== "open") return fail(`Ticket #${ticket.number} is already closed.`);
+  if (p.data.op === "hold" || p.data.op === "resume")
+    return setHold(ctx, guild, member, ticket, p.data.op === "hold", p.data.reason);
   if (p.data.op === "claim") {
     const result = await claim(ctx, member, ticket.id);
     const channel = guild.channels.cache.get(ticket.channelId);
@@ -125,4 +132,18 @@ export async function doTicketAction(
     p.data.reason || null,
   );
   return { ok: true, message: `Closed ticket #${ticket.number}.` };
+}
+
+/** A reply written on the dashboard, posted in the ticket's channel as the member who wrote it. */
+export async function doTicketReply(
+  ctx: BotContext,
+  guild: Guild,
+  member: GuildMember,
+  raw: unknown,
+): Promise<Outcome> {
+  const p = reply.safeParse(raw);
+  if (!p.success) return fail("That reply wasn't valid.");
+  const ticket = await getTicket(ctx.db, guild.id, p.data.ticketId);
+  if (!ticket) return fail("That ticket was removed.");
+  return replyFromDashboard(ctx, guild, member, ticket, p.data.content);
 }

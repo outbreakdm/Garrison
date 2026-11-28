@@ -160,6 +160,7 @@ export const inviteSettings = {
     bit(24) | // Move Members (voice rooms: move a member into the room they just made)
     bit(26) | // Change Nickname
     bit(28) | // Manage Roles
+    bit(29) | // Manage Webhooks (ticket replies from the dashboard, under the staff member's name)
     bit(40) | // Moderate Members
     // The AI assistant gives new roles and channels these member permissions, and Discord
     // only lets a bot grant what it holds itself (QM_ROLE_PERMISSIONS, read-only rules).

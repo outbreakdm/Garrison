@@ -339,7 +339,8 @@ export const FEATURES = {
   },
   "tickets.stats": {
     module: "tickets",
-    about: "Ticket stats: opened, closed and time to first reply",
+    about:
+      "Deeper ticket analytics: each staff member, busiest hours, and 90-day and yearly ranges",
     free: false,
     pro: true,
   },

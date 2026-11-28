@@ -115,8 +115,9 @@ Discord's 680×240 at 2x).
 - [ ] Installation contexts: Guild Install only (User Install off).
 - [ ] Install link: Discord Provided Link, so the bot's profile gets an Add App button.
 - [ ] Guild Install scopes `bot` and `applications.commands`; permissions integer
-      `1546577637110` (changed 2026-11-15, update it if you set the old one). That's exactly
-      `inviteSettings` in `packages/brand`: Kick, Ban, Manage Channels, Manage Server, View
+      `1547114508022` (changed 2026-11-28 to add Manage Webhooks for ticket replies from the
+      dashboard; update it if you set an older one). That's exactly
+      `inviteSettings` in `packages/brand`: Kick, Ban, Manage Channels, Manage Server, Manage Webhooks, View
       Audit Log, View Channel, Send Messages, Manage Messages, Embed Links, Read Message
       History, Connect, Move Members, Change Nickname, Manage Roles, Moderate Members, plus the
       member permissions the AI builder can give (Add Reactions, Video, Attach Files, External

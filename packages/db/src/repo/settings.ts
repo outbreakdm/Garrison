@@ -216,6 +216,8 @@ export const EDITABLE_FIELDS = {
     "pingStaff",
     "autoAssign",
     "modmail",
+    "ratings",
+    "replyTargetMinutes",
   ],
 } as const satisfies Record<SettingsModule, readonly string[]>;
 

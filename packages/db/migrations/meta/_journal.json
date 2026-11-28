@@ -729,6 +729,13 @@
       "when": 1795532263829,
       "tag": "0103_access_groups",
       "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1795902759053,
+      "tag": "0104_ticket_inbox",
+      "breakpoints": true
     }
   ]
 }

@@ -225,7 +225,7 @@ pnpm commands:deploy        # register slash commands
 pnpm dev                    # run the bot with reload
 ```
 
-**Discord app setup:** create an application in the [Developer Portal](https://discord.com/developers/applications), add a bot, and invite it with the `bot` and `applications.commands` scopes plus these permissions: Moderate Members, Kick Members, Ban Members, Manage Messages, Manage Channels, Manage Roles, Manage Server (to pause invites), View Audit Log (for anti-nuke), Connect (Rally voice), Read Message History, Send Messages, Embed Links. Drag Garrison's role above the roles it moderates.
+**Discord app setup:** create an application in the [Developer Portal](https://discord.com/developers/applications), add a bot, and invite it with the `bot` and `applications.commands` scopes plus these permissions: Moderate Members, Kick Members, Ban Members, Manage Messages, Manage Channels, Manage Roles, Manage Server (to pause invites), Manage Webhooks (ticket replies from the dashboard), View Audit Log (for anti-nuke), Connect (Rally voice), Read Message History, Send Messages, Embed Links. Drag Garrison's role above the roles it moderates.
 
 **Supabase:** project `Garrison` (`pijtbyfnhdxhtyidgcda`, us-west-2) has every migration applied. The bot runs as the least-privilege `garrison_bot` role, and the public Data API can reach nothing. Enable the role's login once as described in [SECURITY.md](SECURITY.md#enabling-the-bot-role).
 

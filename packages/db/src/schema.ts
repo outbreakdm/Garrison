@@ -1486,6 +1486,7 @@ export const dashboardActionKind = pgEnum("dashboard_action_kind", [
   "stream_request_decide",
   "raid_answer",
   "post_lineup",
+  "ticket_reply",
 ]);
 
 /**
@@ -1588,11 +1589,17 @@ export interface PostTicketPanelPayload {
   panelId: string;
   channelId: string;
 }
-/** Claim or close a ticket from the dashboard, as the member who asked. */
+/** Claim, hold, close or reopen a ticket from the dashboard, as the member who asked. */
 export interface TicketActionPayload {
   ticketId: string;
-  op: "claim" | "close" | "reopen";
+  op: "claim" | "close" | "reopen" | "hold" | "resume";
+  /** Why it closed, or what it's on hold for. */
   reason: string | null;
+}
+/** Reply in a ticket from the dashboard: posted in its channel as the member who wrote it. */
+export interface TicketReplyPayload {
+  ticketId: string;
+  content: string;
 }
 /** Post a sample of one alert, without its ping, so a moderator sees where and how it posts. */
 export interface TestAlertPayload {
@@ -2209,9 +2216,14 @@ export const ticketSettings = pgTable(
     autoAssign: boolean("auto_assign").notNull().default(false),
     /** Members can open a ticket by DMing Garrison (modmail). */
     modmail: boolean("modmail").notNull().default(false),
+    /** Ask the member to rate the help (1 to 5) in their DMs when a ticket closes. */
+    ratings: boolean("ratings").notNull().default(false),
+    /** The first-reply goal, in minutes: analytics count tickets answered within it. */
+    replyTargetMinutes: integer("reply_target_minutes").notNull().default(60),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    check("ticket_reply_target", sql`${t.replyTargetMinutes} BETWEEN 5 AND 10080`),
     check(
       "ticket_panels_list",
       sql`jsonb_typeof(${t.panels}) = 'array' AND jsonb_array_length(${t.panels}) <= 10`,
@@ -2271,7 +2283,25 @@ export const tickets = pgTable(
     lastFrom: text("last_from"),
     lastMessageAt: timestamp("last_message_at", { withTimezone: true }),
     firstResponseAt: timestamp("first_response_at", { withTimezone: true }),
+    /** When anyone on staff first took it (claimed or auto-assigned), for time to claim. */
+    firstClaimedAt: timestamp("first_claimed_at", { withTimezone: true }),
     messageCount: integer("message_count").notNull().default(0),
+    /** Messages by staff and by the member: "solved in one reply", messages per ticket. */
+    staffMessages: integer("staff_messages").notNull().default(0),
+    memberMessages: integer("member_messages").notNull().default(0),
+    /**
+     * On hold: open, but parked (waiting on someone outside the ticket). Set by staff, and
+     * lifted by staff or when the member writes again.
+     */
+    heldAt: timestamp("held_at", { withTimezone: true }),
+    holdReason: text("hold_reason"),
+    heldByName: text("held_by_name"),
+    /** Times it was reopened after closing. */
+    reopenCount: integer("reopen_count").notNull().default(0),
+    /** The member's rating of the help, 1 to 5, asked in their DMs on closing. */
+    rating: integer("rating"),
+    ratingComment: text("rating_comment"),
+    ratedAt: timestamp("rated_at", { withTimezone: true }),
     openedAt: timestamp("opened_at", { withTimezone: true }).notNull().defaultNow(),
     closedAt: timestamp("closed_at", { withTimezone: true }),
     closedBy: text("closed_by"),
@@ -2288,7 +2318,9 @@ export const tickets = pgTable(
     index("tickets_guild_status").on(t.guildId, t.status, t.lastMessageAt),
     index("tickets_channel").on(t.channelId),
     index("tickets_expires").on(t.expiresAt),
+    index("tickets_guild_opened").on(t.guildId, t.openedAt),
     check("tickets_last_from", sql`${t.lastFrom} IS NULL OR ${t.lastFrom} IN ('member', 'staff')`),
+    check("tickets_rating", sql`${t.rating} IS NULL OR ${t.rating} BETWEEN 1 AND 5`),
   ],
 ).enableRLS();
 

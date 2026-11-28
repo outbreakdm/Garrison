@@ -62,7 +62,7 @@ import { doSeasonStart } from "../ranks/seasons.js";
 import { menuRoleProblem, menuRoleProblemText, roleMenuMessage } from "../roles/menu.js";
 import { loadMenu, roleFacts } from "../roles/service.js";
 import { doPostSuggestionPanel, doSuggestionStatus } from "../suggestions/service.js";
-import { doPostTicketPanel, doTicketAction } from "../tickets/dashboard.js";
+import { doPostTicketPanel, doTicketAction, doTicketReply } from "../tickets/dashboard.js";
 import { undoCase } from "../watch/service.js";
 import {
   doCreateLfg,
@@ -667,6 +667,8 @@ export async function runDashboardAction(
       return doPostTicketPanel(ctx, guild, member, action.payload);
     case "ticket_action":
       return doTicketAction(ctx, guild, member, action.payload);
+    case "ticket_reply":
+      return doTicketReply(ctx, guild, member, action.payload);
     case "ticket_bulk": {
       const p = ticketBulk.safeParse(action.payload);
       if (!p.success) return fail("That request wasn't valid.");
