@@ -7,7 +7,7 @@ then updates **Status** and the **Log** before stopping.
 
 ## Pick up here
 
-- **Vote rewards (2026-11-28), built, not deployed.** From the launch list ("what's left"):
+- **Vote rewards (2026-11-28), deployed (run 46230240002, `5cc364c`).** From the launch list ("what's left"):
   the promotion plan (`reports/Discord bot promotion plan.md`) puts Top.gg and
   discordbotlist.com first, and Garrison couldn't use votes. Votes are a bonus, never a gate.
   - Webhooks on the dashboard: `/api/votes/topgg` (signed v1, or v0 with the secret as
@@ -30,9 +30,11 @@ then updates **Status** and the **Log** before stopping.
   - Server count posted to each list every 30 minutes (`TOPGG_TOKEN`, `DBL_TOKEN`; `DBL_SLUG`
     when the DBL page isn't at the application ID).
   - Download and Erase your data cover votes and the reminder choice; the Privacy page says so.
-  - **Deploying:** apply **migration 0105** (`bot_votes`, `voters`, ledger source `vote`), then
-    deploy **everything with register_commands** (`/vote`). The keys come after the listings
-    are approved (`docs/KEYS.md` section 7); until then nothing shows.
+  - **Deployed** 2026-11-29: migration 0105 applied to production (recorded in
+    `drizzle.__drizzle_migrations`; the bot can run `grant_vote_supplies` but not insert
+    supply grants), then everything with register_commands (`/vote`). Still to do: list
+    Garrison on Top.gg and discordbotlist.com, then set the keys (`docs/KEYS.md` section 7);
+    until then `/vote` says voting opens soon.
   - Checked: webhooks in a local preview against Postgres 17 with 0105 applied (signed 204,
     a retry recorded once, forged or unsigned 403, DBL 200) and the Economy setting saving.
     Not checked: the bot paying and DMing in a real server, and both lists' real payloads
@@ -339,7 +341,7 @@ then updates **Status** and the **Log** before stopping.
 | — | Depth for current modules (backlog below), slotted between phases | Not started |
 | — | Final polish (2026-11-23): critique fixes, Pro yearly $89.99, selling points, drafts that build up until applied, bulk actions | **Deployed** 2026-11-23 (migration 0089 applied); the owner swaps the Stripe yearly price (`docs/RELEASE.md`) |
 | — | Ticket inbox and analytics (2026-11-28): inbox, hold, dashboard replies, ratings, analytics | **Deployed** 2026-11-28 (migration 0104 applied); the owner updates the Guild Install permissions to `1547114508022` |
-| — | Vote rewards (2026-11-28): /vote, Top.gg and DBL webhooks, coins per vote, 10 AI supplies a vote (100 a month a server), opt-in reminders, server count | **Built**, not deployed: needs migration 0105, register_commands, then the list keys |
+| — | Vote rewards (2026-11-28): /vote, Top.gg and DBL webhooks, coins per vote, 10 AI supplies a vote (100 a month a server), opt-in reminders, server count | **Deployed** 2026-11-29 (migration 0105 applied); the list keys come after the listings |
 | — | Security review (2026-11-23): who can reach each page, action and route, and whether plans can be skipped | **Done**: no gaps found; a test now guards every entry point (not deployed: test only) |
 
 ## How plans work
@@ -1996,3 +1998,5 @@ Decided (2026-11-12, owner):
   `/api/votes/dbl`, `/vote`, coins per vote in Economy, opt-in reminder DMs, server count to
   both lists. Type-check, all tests and Biome pass; webhooks and the setting checked in a local
   preview.
+- 2026-11-29: Vote rewards deployed: migration 0105 applied to production, then everything with
+  register_commands (run 46230240002, `5cc364c`).
