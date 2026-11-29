@@ -18,6 +18,15 @@ export const VOTE_COOLDOWN_MS = 12 * 3_600_000;
 export const VOTE_REWARD_WINDOW_MS = 24 * 3_600_000;
 /** How long after opening /vote a vote from a site that can't name the server counts there. */
 export const VOTE_INTENT_MS = 2 * 3_600_000;
+/**
+ * AI assistant supplies a vote gives the server it counts in, used after the monthly pool like
+ * a pack. The database holds the same numbers (grant_vote_supplies, migration 0105) and is
+ * what enforces them.
+ */
+export const VOTE_SUPPLIES = 10;
+export const VOTE_SUPPLIES_PER_MONTH = 100;
+export const VOTE_SUPPLIES_DAYS = 30;
+
 /** A reminder isn't sent once the voter could have voted again this long ago. */
 export const VOTE_REMIND_WINDOW_MS = 6 * 3_600_000;
 

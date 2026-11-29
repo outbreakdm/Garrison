@@ -69,8 +69,8 @@ const sections: LegalSection[] = [
             giveaway entries, group and event sign-ups, the voice room you own, applications you
             submit and your answers, and your birthday if you save it with <code>/birthday</code>{" "}
             (month and day only, never the year). If you vote for Garrison on Top.gg or
-            discordbotlist.com, the site tells us your Discord ID and when you voted, so we can pay
-            the server’s vote reward; and whether you asked Garrison to DM you when you can vote
+            discordbotlist.com, the site tells us your Discord ID and when you voted, so we can give
+            the vote’s reward (your coins, and AI assistant supplies for the server); and whether you asked Garrison to DM you when you can vote
             again.
           </li>
           <li>

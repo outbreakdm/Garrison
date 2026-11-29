@@ -2,16 +2,20 @@ import {
   adjustBalance,
   dueVoteReminders,
   getVoter,
+  grantVoteSupplies,
   latestVotes,
   markVoteHandled,
   markVotesReminded,
   money,
   pendingVotes,
   VOTE_SITES,
+  VOTE_SUPPLIES,
+  VOTE_SUPPLIES_PER_MONTH,
   type Voter,
   type VoteSite,
   voteGuild,
   voteLinks,
+  voteSuppliesThisMonth,
   voteTooOld,
 } from "@garrison/db";
 import { ButtonBuilder, ButtonStyle, type Client } from "discord.js";
@@ -87,11 +91,22 @@ export async function voteCard(
     { text: lines.join("\n") },
   ];
   if (guildId) {
-    const economy = await economyOf(ctx, guildId);
+    const [economy, given] = await Promise.all([
+      economyOf(ctx, guildId),
+      voteSuppliesThisMonth(ctx.db, guildId),
+    ]);
     const { on, amount } = economy.earn.vote;
-    if (economy.enabled && on && amount > 0)
+    const coins = economy.enabled && on && amount > 0;
+    const supplies = given < VOTE_SUPPLIES_PER_MONTH;
+    const gives = [
+      coins ? `**${money(economy.currency, amount)}** for you (twice on Top.gg weekends)` : null,
+      supplies
+        ? `**${VOTE_SUPPLIES} AI assistant supplies** for this server (${VOTE_SUPPLIES_PER_MONTH - given} of ${VOTE_SUPPLIES_PER_MONTH} left this month)`
+        : null,
+    ].filter(Boolean);
+    if (gives.length)
       blocks.push({
-        text: `Each vote pays you **${money(economy.currency, amount)}** in this server, within a minute. Top.gg pays twice on weekends.${keys.dbl ? " A discordbotlist.com vote counts here if you vote within 2 hours of opening /vote." : ""}`,
+        text: `Each vote gives ${gives.join(" and ")}, within a minute.${keys.dbl ? " A discordbotlist.com vote counts here if you vote within 2 hours of opening /vote." : ""}`,
       });
   }
   blocks.push({
@@ -157,42 +172,56 @@ async function dm(client: Client, userId: string, card: Card) {
   await user.send({ ...cardMessage(card), allowedMentions: { parse: [] } }).catch(() => null);
 }
 
-/** Pay waiting votes. A vote is claimed before it's paid, so it's never paid twice. */
+/**
+ * Reward waiting votes in the server each counts for: the member's coins (if the server's
+ * economy pays for votes) and the server's AI assistant supplies (10, up to 100 a month; the
+ * database keeps count). A vote is claimed before anything is given, so it's given once.
+ */
 async function payVotes(ctx: BotContext, client: Client<true>) {
   for (const { vote, voter } of await pendingVotes(ctx.db)) {
     const site = VOTE_SITES[vote.site as VoteSite]?.name ?? vote.site;
     const guildId = voteTooOld(vote) ? null : voteGuild(vote, voter);
     const guild = guildId ? client.guilds.cache.get(guildId) : undefined;
-    const economy = guild ? await economyOf(ctx, guild.id) : null;
-    const rule = economy?.earn.vote;
-    const member =
-      guild && economy?.enabled && rule?.on && rule.amount > 0
-        ? await guild.members.fetch(vote.userId).catch(() => null)
-        : null;
-    if (!guild || !economy || !rule || !member) {
+    // Only members count: a vote can't send coins or supplies to a server they aren't in.
+    const member = guild ? await guild.members.fetch(vote.userId).catch(() => null) : null;
+    if (!guild || !member) {
       await markVoteHandled(ctx.db, vote.id, null);
       continue;
     }
-    const amount = rule.amount * vote.weight;
+    const economy = await economyOf(ctx, guild.id);
+    const rule = economy.earn.vote;
+    const amount = economy.enabled && rule.on && rule.amount > 0 ? rule.amount * vote.weight : 0;
     if (!(await markVoteHandled(ctx.db, vote.id, { guildId: guild.id, amount }))) continue;
-    const paid = await adjustBalance(ctx.db, {
-      guildId: guild.id,
-      userId: vote.userId,
-      amount,
-      source: "vote",
-      reason: `Voted on ${site}${vote.weight > 1 ? " (weekend, twice)" : ""}`,
-    }).catch((error: unknown) => {
-      ctx.logger.error("Vote reward failed", { guildId: guild.id, voteId: vote.id, error });
-      return null;
+    const paid = amount
+      ? await adjustBalance(ctx.db, {
+          guildId: guild.id,
+          userId: vote.userId,
+          amount,
+          source: "vote",
+          reason: `Voted on ${site}${vote.weight > 1 ? " (weekend, twice)" : ""}`,
+        }).catch((error: unknown) => {
+          ctx.logger.error("Vote reward failed", { guildId: guild.id, voteId: vote.id, error });
+          return null;
+        })
+      : null;
+    const supplies = await grantVoteSupplies(ctx.db, vote.id, guild.id).catch((error: unknown) => {
+      ctx.logger.error("Vote supplies failed", { guildId: guild.id, voteId: vote.id, error });
+      return 0;
     });
-    if (paid?.ok && voter?.remind)
+    const gave = [
+      paid?.ok
+        ? `+${money(economy.currency, amount)} for you (you have ${money(economy.currency, paid.balance)})`
+        : null,
+      supplies ? `+${supplies} AI assistant supplies for the server` : null,
+    ].filter(Boolean);
+    if (gave.length && voter?.remind)
       await dm(client, vote.userId, {
         tone: "go",
         title: "Thanks for voting",
         lead: `${site} · ${safeText(guild.name)}`,
         blocks: [
           {
-            text: `+${money(economy.currency, amount)} in ${safeText(guild.name)}. You have ${money(economy.currency, paid.balance)}. Garrison will DM you when you can vote again.`,
+            text: `${gave.join(", and ")} in ${safeText(guild.name)}. Garrison will DM you when you can vote again.`,
           },
         ],
         actions: [

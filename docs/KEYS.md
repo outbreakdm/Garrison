@@ -152,8 +152,8 @@ both or neither.
    `/bots/` (for example `garrison`) into `DBL_SLUG`.
 
 Deploy **everything** (the bot and the dashboard) with register_commands (`/vote`). Then run
-`/vote` in a server with the economy on, vote, and within a minute the coins land and the
-ledger says "Voted for Garrison".
+`/vote` in a server with the economy on, vote, and within a minute the coins land, the
+ledger says "Voted for Garrison", and the AI assistant page shows 10 extra supplies.
 
 ## Outside keys: Stripe account tasks (not secrets)
 

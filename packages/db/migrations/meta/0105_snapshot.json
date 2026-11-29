@@ -1,5 +1,5 @@
 {
-  "id": "fc621e2c-6bb1-42de-a0fb-156cb9b3dc35",
+  "id": "ed367aa9-7f5c-4617-83ee-5422998b51f8",
   "prevId": "8f0885c6-b786-4932-9dbc-9e72310b30b8",
   "version": "7",
   "dialect": "postgresql",
@@ -1333,6 +1333,12 @@
         "reward_amount": {
           "name": "reward_amount",
           "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reward_supplies": {
+          "name": "reward_supplies",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false
         },

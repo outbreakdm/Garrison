@@ -265,7 +265,7 @@ export default async function PlanPage({
               {allowance.packLeft ? (
                 <>
                   {" "}
-                  · <strong>{num(allowance.packLeft)}</strong> in packs
+                  · <strong>{num(allowance.packLeft)}</strong> extra from packs and votes
                 </>
               ) : null}
             </span>

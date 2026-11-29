@@ -671,7 +671,7 @@ export default async function QuartermasterPage({
                 <p className="qm-usage__text">
                   <span>
                     <strong>{num(poolLeft)}</strong> of {num(pool)} supplies left this month
-                    {packLeft ? ` · ${num(packLeft)} in packs` : ""}
+                    {packLeft ? ` · ${num(packLeft)} extra from packs and votes` : ""}
                   </span>
                   <span className="muted">
                     1 a change made by the AI

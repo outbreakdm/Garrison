@@ -1848,6 +1848,10 @@ export const guildPlans = pgTable(
  * after its monthly pool runs out, oldest first, for 12 months. Granted only by the Stripe
  * webhook through billing_grant_supplies(), once per Checkout Session; a refund or dispute
  * revokes what's left (billing_revoke_supplies). The bot only counts `used` up.
+ *
+ * Votes for Garrison add small free grants too (`pack` "vote", 0 cents, `vote:<id>` in place
+ * of the session), only through grant_vote_supplies(): 10 a vote, at most 100 a server a
+ * month, for 30 days (votes.ts).
  */
 export const supplyGrants = pgTable(
   "supply_grants",
@@ -3050,6 +3054,8 @@ export const botVotes = pgTable(
     rewardedAt: timestamp("rewarded_at", { withTimezone: true }),
     rewardGuildId: text("reward_guild_id"),
     rewardAmount: bigint("reward_amount", { mode: "number" }),
+    /** AI assistant supplies the vote gave that server (grant_vote_supplies), capped a month. */
+    rewardSupplies: integer("reward_supplies"),
     remindedAt: timestamp("reminded_at", { withTimezone: true }),
   },
   (t) => [

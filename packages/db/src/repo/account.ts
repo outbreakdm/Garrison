@@ -281,6 +281,7 @@ export async function exportMyData(db: Db, userId: string) {
         votedAt: botVotes.votedAt,
         paidIn: botVotes.rewardGuildId,
         paid: botVotes.rewardAmount,
+        suppliesGiven: botVotes.rewardSupplies,
       })
       .from(botVotes)
       .where(eq(botVotes.userId, userId))

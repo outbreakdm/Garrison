@@ -1,6 +1,7 @@
-import { and, desc, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { utcMonthStart } from "../ai-usage";
 import type { Db } from "../client";
-import { type BotVote, botVotes, type Voter, voters } from "../schema";
+import { type BotVote, botVotes, supplyGrants, type Voter, voters } from "../schema";
 import {
   type IncomingVote,
   VOTE_REMIND_WINDOW_MS,
@@ -63,6 +64,36 @@ export async function markVoteHandled(
     .where(and(eq(botVotes.id, id), isNull(botVotes.rewardedAt)))
     .returning({ id: botVotes.id });
   return rows.length > 0;
+}
+
+/**
+ * Give the server a vote was claimed for its AI assistant supplies (after markVoteHandled).
+ * The database decides how many: 10, less near the month's cap of 100, once per vote.
+ * Returns how many were given.
+ */
+export async function grantVoteSupplies(db: Db, voteId: number, guildId: string) {
+  const rows = await db.execute<{ n: number }>(
+    sql`select public.grant_vote_supplies(${voteId}::bigint, ${guildId}) as n`,
+  );
+  const first = (Array.isArray(rows) ? rows[0] : (rows as { rows: { n: number }[] }).rows[0]) as
+    | { n: number }
+    | undefined;
+  return Number(first?.n ?? 0);
+}
+
+/** Supplies votes gave a server this UTC month, against the monthly cap. */
+export async function voteSuppliesThisMonth(db: Db, guildId: string, now = new Date()) {
+  const [row] = await db
+    .select({ n: sql<number>`coalesce(sum(${supplyGrants.supplies}), 0)::int` })
+    .from(supplyGrants)
+    .where(
+      and(
+        eq(supplyGrants.guildId, guildId),
+        eq(supplyGrants.pack, "vote"),
+        gte(supplyGrants.createdAt, utcMonthStart(now)),
+      ),
+    );
+  return Number(row?.n ?? 0);
 }
 
 /** Whether a vote is too old to pay (the bot was down for a long time). */

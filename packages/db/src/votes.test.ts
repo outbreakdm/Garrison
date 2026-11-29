@@ -3,17 +3,20 @@ import type { Db } from "./client";
 import { checkEconomy, DEFAULT_ECONOMY, readEconomy } from "./economy";
 import { entitlements } from "./plans";
 import { eraseMyData, exportMyData } from "./repo/account";
+import { aiAllowance, listSupplyPacks } from "./repo/ai-usage";
 import { adjustBalance, getWallet } from "./repo/economy";
 import { upsertGuild } from "./repo/guilds";
 import {
   dueVoteReminders,
   getVoter,
+  grantVoteSupplies,
   latestVotes,
   markVoteHandled,
   markVotesReminded,
   pendingVotes,
   recordVote,
   touchVoter,
+  voteSuppliesThisMonth,
 } from "./repo/votes";
 import { createTestDb } from "./testing";
 import { parseDblVote, parseTopggVote, VOTE_COOLDOWN_MS, voteGuild, voteLinks } from "./votes";
@@ -190,5 +193,58 @@ describe("vote storage, under each role's grants", () => {
     await as("garrison_bot");
     expect(await getVoter(db, U)).toBeNull();
     expect(await latestVotes(db, U)).toEqual({});
+  });
+
+  it("gives the server 10 supplies a vote, once, up to 100 a month", async () => {
+    const S = "200000000000000002";
+    await as("garrison_bot");
+    await upsertGuild(db, { id: S, name: "Second Squad" });
+    const claim = async (n: number) => {
+      await as("garrison_web");
+      const at = new Date();
+      await recordVote(db, {
+        site: "topgg",
+        voteKey: `supply_${n}`,
+        userId: `30000000000000000${n % 10}`,
+        guildId: S,
+        weight: 1,
+        votedAt: at,
+        expiresAt: new Date(at.getTime() + VOTE_COOLDOWN_MS),
+      });
+      await as("garrison_bot");
+      const vote = (await pendingVotes(db)).find((p) => p.vote.voteKey === `supply_${n}`)?.vote;
+      if (!vote) throw new Error("no vote");
+      return vote.id;
+    };
+
+    // Not before the bot claims the vote for that server, and only for that server.
+    const first = await claim(1);
+    expect(await grantVoteSupplies(db, first, S)).toBe(0);
+    await markVoteHandled(db, first, { guildId: S, amount: 0 });
+    expect(await grantVoteSupplies(db, first, G)).toBe(0);
+    expect(await grantVoteSupplies(db, first, S)).toBe(10);
+    expect(await grantVoteSupplies(db, first, S)).toBe(0);
+
+    // The bot can't grant supplies any other way.
+    await expect(
+      exec(
+        `INSERT INTO supply_grants (guild_id, pack, supplies, amount_cents, stripe_session_id, expires_at) VALUES ('${S}', 'vote', 999, 0, 'x', now() + interval '1 day')`,
+      ),
+    ).rejects.toThrow();
+
+    // Up to 100 a month: the eleventh vote gives nothing.
+    for (let n = 2; n <= 11; n++) {
+      const id = await claim(n);
+      await markVoteHandled(db, id, { guildId: S, amount: 0 });
+      expect(await grantVoteSupplies(db, id, S)).toBe(n <= 10 ? 10 : 0);
+    }
+    expect(await voteSuppliesThisMonth(db, S)).toBe(100);
+
+    // Spent after the monthly pool, like a pack; not listed with bought packs.
+    const allowance = await aiAllowance(db, S, "300000000000000001");
+    expect(allowance.packLeft).toBe(100);
+    expect(allowance.suppliesLeft).toBe(allowance.poolLeft + 100);
+    await as("garrison_web");
+    expect(await listSupplyPacks(db, S)).toEqual([]);
   });
 });

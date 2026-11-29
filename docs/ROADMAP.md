@@ -18,6 +18,12 @@ then updates **Status** and the **Log** before stopping.
     or for discordbotlist.com the server where /vote was opened in the 2 hours before. Top.gg
     weekends pay twice. A vote is claimed before it's paid. Ledger source `vote` ("Voted for
     Garrison").
+  - AI assistant supplies (owner's call, 2026-11-28): each vote also gives the server it counts
+    in 10 supplies, at most 100 a month per server, used after the monthly pool like a free
+    pack (`supply_grants` with `pack` "vote", 0 cents, `vote:<id>`), for 30 days. Only
+    `grant_vote_supplies()` (SECURITY DEFINER, migration 0105) grants them: a vote the bot has
+    claimed for that server, once, serialized per server. Given even with the economy off. At
+    most $0.10 of AI a server a month, Fast mostly (Smart is still Pro).
   - `/vote` (everyone): links to each list that has a token, when each opens again, this
     server's reward, and **Remind me** (opt-in DMs when the 12 hours are up, with Stop
     reminders). Without `TOPGG_TOKEN` or `DBL_TOKEN` it says voting opens soon.
@@ -333,7 +339,7 @@ then updates **Status** and the **Log** before stopping.
 | — | Depth for current modules (backlog below), slotted between phases | Not started |
 | — | Final polish (2026-11-23): critique fixes, Pro yearly $89.99, selling points, drafts that build up until applied, bulk actions | **Deployed** 2026-11-23 (migration 0089 applied); the owner swaps the Stripe yearly price (`docs/RELEASE.md`) |
 | — | Ticket inbox and analytics (2026-11-28): inbox, hold, dashboard replies, ratings, analytics | **Deployed** 2026-11-28 (migration 0104 applied); the owner updates the Guild Install permissions to `1547114508022` |
-| — | Vote rewards (2026-11-28): /vote, Top.gg and DBL webhooks, coins per vote, opt-in reminders, server count | **Built**, not deployed: needs migration 0105, register_commands, then the list keys |
+| — | Vote rewards (2026-11-28): /vote, Top.gg and DBL webhooks, coins per vote, 10 AI supplies a vote (100 a month a server), opt-in reminders, server count | **Built**, not deployed: needs migration 0105, register_commands, then the list keys |
 | — | Security review (2026-11-23): who can reach each page, action and route, and whether plans can be skipped | **Done**: no gaps found; a test now guards every entry point (not deployed: test only) |
 
 ## How plans work
@@ -1983,6 +1989,9 @@ Decided (2026-11-12, owner):
   46198956614, `80ba5a0`). Still to do by the owner: Guild Install permissions to
   `1547114508022` (Manage Webhooks). Not yet tried in a real server: a dashboard reply, a hold
   and a rating.
+- 2026-11-28: Vote supplies: 10 AI assistant supplies a vote for the server, up to 100 a month,
+  through `grant_vote_supplies()` in migration 0105 (still not deployed). Tests cover the cap,
+  once per vote, claimed votes only, and that the bot can't insert grants itself.
 - 2026-11-28: Vote rewards built (not deployed): migration 0105, `/api/votes/topgg` and
   `/api/votes/dbl`, `/vote`, coins per vote in Economy, opt-in reminder DMs, server count to
   both lists. Type-check, all tests and Biome pass; webhooks and the setting checked in a local

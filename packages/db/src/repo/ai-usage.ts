@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gt, gte, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, isNull, lt, ne, sql } from "drizzle-orm";
 import {
   billingMonth,
   nextUtcMonthStart,
@@ -398,12 +398,12 @@ export async function packsLeft(db: Db, guildId: string, now = new Date()) {
   return Number(row?.n ?? 0);
 }
 
-/** A server's packs, newest first, for the Plan page. */
+/** A server's bought packs (not supplies from votes), newest first, for the Plan page. */
 export async function listSupplyPacks(db: Db, guildId: string) {
   return db
     .select()
     .from(supplyGrants)
-    .where(eq(supplyGrants.guildId, guildId))
+    .where(and(eq(supplyGrants.guildId, guildId), ne(supplyGrants.pack, "vote")))
     .orderBy(desc(supplyGrants.createdAt))
     .limit(20);
 }
