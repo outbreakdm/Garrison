@@ -70,8 +70,8 @@ const sections: LegalSection[] = [
             submit and your answers, and your birthday if you save it with <code>/birthday</code>{" "}
             (month and day only, never the year). If you vote for Garrison on Top.gg or
             discordbotlist.com, the site tells us your Discord ID and when you voted, so we can give
-            the vote’s reward (your coins, and AI assistant supplies for the server); and whether you asked Garrison to DM you when you can vote
-            again.
+            the vote’s reward (your coins, and AI assistant supplies for the server); and whether
+            you asked Garrison to DM you when you can vote again.
           </li>
           <li>
             <strong>Roles:</strong> if the server turns on “roles back on rejoin”, the roles you had
