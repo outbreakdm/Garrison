@@ -4,6 +4,7 @@ import {
   aiUsage,
   appeals,
   birthdays,
+  botVotes,
   giveawayEntries,
   guildPlans,
   guilds,
@@ -15,6 +16,7 @@ import {
   rankProfiles,
   rosterShares,
   suggestions,
+  voters,
   wallets,
   webSessions,
 } from "../schema";
@@ -106,6 +108,8 @@ export async function exportMyData(db: Db, userId: string) {
     agencyPlans,
     ai,
     birthdayRows,
+    voteRows,
+    voterRows,
   ] = await Promise.all([
     db
       .select({
@@ -270,6 +274,22 @@ export async function exportMyData(db: Db, userId: string) {
       .from(birthdays)
       .innerJoin(guilds, eq(guilds.id, birthdays.guildId))
       .where(eq(birthdays.userId, userId)),
+    db
+      .select({
+        site: botVotes.site,
+        serverId: botVotes.guildId,
+        votedAt: botVotes.votedAt,
+        paidIn: botVotes.rewardGuildId,
+        paid: botVotes.rewardAmount,
+      })
+      .from(botVotes)
+      .where(eq(botVotes.userId, userId))
+      .orderBy(desc(botVotes.votedAt))
+      .limit(5000),
+    db
+      .select({ reminders: voters.remind, lastVoteServer: voters.guildId })
+      .from(voters)
+      .where(eq(voters.userId, userId)),
   ]);
   return {
     signIns,
@@ -287,6 +307,8 @@ export async function exportMyData(db: Db, userId: string) {
     agencyPlans,
     aiAssistantUse: ai,
     birthdays: birthdayRows,
+    votesForGarrison: voteRows,
+    voteReminders: voterRows[0] ?? null,
   };
 }
 
@@ -317,6 +339,13 @@ export async function eraseMyData(db: Db, userId: string) {
     .delete(birthdays)
     .where(eq(birthdays.userId, userId))
     .returning({ guildId: birthdays.guildId });
+  // Votes for Garrison and the reminder choice are the member's own: gone. Coins a vote paid
+  // stay in each server's ledger.
+  const votesGone = await db
+    .delete(botVotes)
+    .where(eq(botVotes.userId, userId))
+    .returning({ id: botVotes.id });
+  await db.delete(voters).where(eq(voters.userId, userId));
   await db
     .update(webSessions)
     .set({ revokedAt: now })
@@ -326,5 +355,6 @@ export async function eraseMyData(db: Db, userId: string) {
     shares: shares.length,
     cards: cards.length,
     birthdays: birthdaysGone.length,
+    votes: votesGone.length,
   };
 }

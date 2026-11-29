@@ -32,6 +32,7 @@ const SOURCE: Record<string, string> = {
   pay_out: "Paid to",
   buy: "Bought",
   refund: "Refunded",
+  vote: "Voted for Garrison",
 };
 const STATUS: Record<string, string> = {
   done: "Yours",

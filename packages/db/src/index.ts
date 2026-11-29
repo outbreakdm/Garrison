@@ -74,6 +74,7 @@ export * from "./repo/twitch-subs";
 export * from "./repo/utilities";
 export * from "./repo/verify";
 export * from "./repo/voice";
+export * from "./repo/votes";
 export * from "./repo/web";
 export * from "./repo/welcome";
 export * from "./responders";
@@ -87,6 +88,7 @@ export type {
   ApplicationRow,
   AutomodRule,
   BotProfilePayload,
+  BotVote,
   CallSignupsPayload,
   CaseAction,
   CreateRaidPayload,
@@ -162,6 +164,7 @@ export type {
   TicketNote,
   TicketPanelPost,
   VerifyAnswersRow,
+  Voter,
   Wallet,
   WatchSettings,
   WebSession,
@@ -178,4 +181,5 @@ export * from "./time";
 export * from "./utilities";
 export * from "./verify-questions";
 export * from "./voice-rooms";
+export * from "./votes";
 export * from "./welcome";

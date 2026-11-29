@@ -160,6 +160,10 @@ Discord's 680×240 at 2x).
 - [x] Free AI limit per person (built 2026-11-15): 2 plans a day across all of someone's Free
       servers, Pro 15 and Agency 20 per server. A separate Free budget pool is optional; see
       `docs/pricing.md`.
+- [ ] Bot lists (after launch, `reports/Discord bot promotion plan.md`): list Garrison on
+      Top.gg and discordbotlist.com, then set the vote keys (`docs/KEYS.md` section 7) and
+      deploy with register_commands. Vote rewards and `/vote` are built (2026-11-28) and stay
+      hidden until a list's token is set. **Migration 0105** must be applied first.
 - [ ] Ask existing servers to grant Move Members (voice rooms) or re-invite; `/health` flags it.
 - [ ] Have a lawyer read the Terms, Privacy and Refund pages. The Privacy Policy was updated
       2026-11-20 for birthdays, applications, kept roles, public leaderboards, Steam and Riot

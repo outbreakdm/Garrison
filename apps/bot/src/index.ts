@@ -69,6 +69,7 @@ import {
   sweepUtilities,
 } from "./modules/utilities/service.js";
 import { onVoiceRoomUpdate, sweepVoiceRooms } from "./modules/voice/service.js";
+import { configureVotes, sweepVotes } from "./modules/votes/service.js";
 import { onAutomodMessage, wasRemovedByAutomod } from "./modules/watch/automod.js";
 import { onPatternBlock, sweepPatterns } from "./modules/watch/patterns.js";
 import { liftExpiredBans } from "./modules/watch/service.js";
@@ -141,6 +142,13 @@ const gameStatKeys: GameStatKeys = {
 if (!gameStatKeys.steam) logger.info("Steam stat roles are off: set STEAM_API_KEY");
 if (!gameStatKeys.riot) logger.info("League rank roles are off: set RIOT_API_KEY");
 const automodKeys = { openai: env.OPENAI_API_KEY ?? null };
+configureVotes({
+  topgg: env.TOPGG_TOKEN ?? null,
+  dbl: env.DBL_TOKEN ?? null,
+  dblSlug: env.DBL_SLUG ?? null,
+});
+if (!env.TOPGG_TOKEN && !env.DBL_TOKEN)
+  logger.info("Voting is off: set TOPGG_TOKEN or DBL_TOKEN once Garrison is listed");
 if (!automodKeys.openai) logger.info("AI moderation is off: set OPENAI_API_KEY to enable it");
 if (!alertKeys.twitch)
   logger.info("Twitch alerts are off: set TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET");
@@ -290,6 +298,7 @@ client.once(Events.ClientReady, async (ready) => {
       await step("Ticket sweep", () => sweepTickets(ctx, ready));
       await step("Utilities sweep", () => sweepUtilities(ctx, ready));
       await step("Birthdays", () => sweepBirthdays(ctx, ready));
+      await step("Votes", () => sweepVotes(ctx, ready));
       await step("Ledger prune", () => maybePruneLedger(ctx));
       await step("Verification answers prune", () => maybePruneAnswers(ctx));
       await step("Applications prune", () => maybePruneApplications(ctx));

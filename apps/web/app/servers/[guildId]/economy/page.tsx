@@ -44,6 +44,7 @@ const SOURCE: Record<string, string> = {
   pay_out: "Paid to",
   buy: "Bought",
   refund: "Refunded",
+  vote: "Voted for Garrison",
 };
 
 function Hidden({ guildId, kind }: { guildId: string; kind: string }) {

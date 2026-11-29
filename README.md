@@ -177,6 +177,15 @@ After pulling this change, run `pnpm commands:deploy` once: `/lfg create` has a 
 - **Rewards:** `/ranks reward level:10 role:@Veteran` gives a role at a level (`unreward`, `rewards` to manage). Roles with moderation or admin powers, integration roles and roles above Garrison are refused when set _and_ skipped at grant time, so editing a reward role later can't hand out power.
 - The dashboard has a Ranks page with the leaderboard and rewards.
 
+### Votes (Top.gg and discordbotlist.com)
+
+- **`/vote`** (everyone) links to Garrison's page on each bot list that's set up, says when each one lets the member vote again, and shows this server's reward. Nothing in Garrison needs a vote: they're a thank-you, never a gate (Top.gg's voting guidelines).
+- **Rewards:** with the economy on, each vote pays **Coins for a vote** (Economy → Setup → Voting for Garrison, default 100, 0 or off for none) in the server the member voted from, within a minute. Top.gg's link carries the server (`?guild=`) and weekend votes pay twice; discordbotlist.com can't say which server, so its vote counts where the member opened `/vote` in the 2 hours before. A vote is claimed before it's paid, so it's paid once.
+- **Reminders (opt-in):** **Remind me** in `/vote` makes Garrison DM the member when they can vote again (12 hours later on each list), with the vote link and **Stop reminders**. Nobody is DMed without pressing it.
+- **Webhooks:** the dashboard takes `https://dash.garrisonbot.com/api/votes/topgg` (signed v1 webhooks, or v0 with the secret as Authorization; `TOPGG_WEBHOOK_SECRET`) and `https://dash.garrisonbot.com/api/votes/dbl` (`DBL_WEBHOOK_SECRET`). Anything unsigned is a 403; a webhook sent twice is recorded once.
+- **Server count:** with `TOPGG_TOKEN` or `DBL_TOKEN` on the bot, Garrison posts its server count to that list every 30 minutes, and `/vote` shows that list. With neither, `/vote` says voting opens soon. If discordbotlist.com's page isn't at the application ID, set `DBL_SLUG`.
+- Votes and the reminder choice are in Download your data and removed by Erase your data (coins already paid stay in each server's ledger).
+
 ### Utilities
 
 - **Roles back on rejoin:** a member who leaves keeps their roles for 180 days and gets them back on rejoining (never a bot's role, one above Garrison's, or one with moderation powers; a server can skip more).

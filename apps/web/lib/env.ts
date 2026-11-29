@@ -52,6 +52,20 @@ const schema = z.object({
     .max(100)
     .optional()
     .or(z.literal("").transform(() => undefined)),
+  /** Top.gg's webhook secret (the listing's Webhooks page), for votes. Optional. */
+  TOPGG_WEBHOOK_SECRET: z
+    .string()
+    .min(8)
+    .max(200)
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
+  /** The secret set on discordbotlist.com's vote webhook. Optional. */
+  DBL_WEBHOOK_SECRET: z
+    .string()
+    .min(8)
+    .max(200)
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
 });
 
 let cached: z.infer<typeof schema> | undefined;

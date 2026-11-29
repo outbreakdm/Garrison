@@ -68,7 +68,10 @@ const sections: LegalSection[] = [
             in them are kept as the ticket’s transcript), suggestions and your votes on them,
             giveaway entries, group and event sign-ups, the voice room you own, applications you
             submit and your answers, and your birthday if you save it with <code>/birthday</code>{" "}
-            (month and day only, never the year).
+            (month and day only, never the year). If you vote for Garrison on Top.gg or
+            discordbotlist.com, the site tells us your Discord ID and when you voted, so we can pay
+            the server’s vote reward; and whether you asked Garrison to DM you when you can vote
+            again.
           </li>
           <li>
             <strong>Roles:</strong> if the server turns on “roles back on rejoin”, the roles you had
@@ -366,6 +369,10 @@ const sections: LegalSection[] = [
               <tr>
                 <td>Your birthday</td>
                 <td>Until you remove it with /birthday remove, or erase your data</td>
+              </tr>
+              <tr>
+                <td>Your votes for Garrison and your reminder choice</td>
+                <td>Until you erase your data</td>
               </tr>
               <tr>
                 <td>A streamer’s subscriber list</td>

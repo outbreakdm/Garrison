@@ -5,6 +5,8 @@ import type { BotContext } from "./commands/types.js";
 import { notice } from "./lib/card.js";
 import { onRatingButton, onRatingComment, RATING_PREFIX } from "./modules/tickets/inbox.js";
 import { onModmailPick } from "./modules/tickets/modmail.js";
+import { onVoteButton } from "./modules/votes/command.js";
+import { VOTE_PREFIX } from "./modules/votes/service.js";
 
 // Angle brackets stop Discord unfurling the invite into a large card.
 const FAILURE = `Something went wrong on my side. Try again in a moment.\n-# Keeps happening? Tell us in the support server: <${brand.supportUrl}>`;
@@ -33,6 +35,13 @@ export async function handleInteraction(interaction: Interaction, ctx: BotContex
   if (interaction.isButton() && interaction.customId.startsWith("mm:")) {
     await onModmailPick(ctx, interaction).catch((error: unknown) =>
       ctx.logger.error("Modmail failed", { error }),
+    );
+    return;
+  }
+  // And the vote reminder buttons (in /vote, and in reminder DMs).
+  if (interaction.isButton() && interaction.customId.startsWith(VOTE_PREFIX)) {
+    await onVoteButton(ctx, interaction).catch((error: unknown) =>
+      ctx.logger.error("Vote reminders failed", { error }),
     );
     return;
   }

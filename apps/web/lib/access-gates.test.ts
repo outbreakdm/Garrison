@@ -179,7 +179,10 @@ describe("every dashboard entry point checks who's asking", () => {
       if (OPEN_ROUTES[id]) return false;
       const source = readFileSync(join(APP, id), "utf8");
       return !(
-        gated(source, new Map()) || /timingSafeEqual|verifyEvent|verifyTwitchMessage/.test(source)
+        gated(source, new Map()) ||
+        /timingSafeEqual|verifyEvent|verifyTwitchMessage|verifyTopggSignature|verifySharedSecret/.test(
+          source,
+        )
       );
     });
     expect(open).toEqual([]);

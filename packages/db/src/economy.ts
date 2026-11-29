@@ -31,6 +31,8 @@ export interface EarnRules {
   level: { on: boolean; perLevel: number };
   /** Members paying each other, up to a daily cap each. */
   pay: { on: boolean; dailyCap: number };
+  /** Voting for Garrison on a bot list from this server (/vote): twice on Top.gg weekends. */
+  vote: { on: boolean; amount: number };
 }
 
 export type ShopKind = "role" | "staff";
@@ -99,6 +101,7 @@ export const DEFAULT_EARN: EarnRules = {
   voice: { on: false, per10: 5 },
   level: { on: false, perLevel: 50 },
   pay: { on: true, dailyCap: 5_000 },
+  vote: { on: true, amount: 100 },
 };
 
 export const DEFAULT_ECONOMY: EconomyConfig = {
@@ -149,6 +152,7 @@ function readEarn(raw: unknown): EarnRules {
   const voice = obj(e.voice);
   const level = obj(e.level);
   const pay = obj(e.pay);
+  const vote = obj(e.vote);
   const d = DEFAULT_EARN;
   const min = int(chat.min, 0, ECONOMY_LIMITS.chat, d.chat.min);
   return {
@@ -175,6 +179,10 @@ function readEarn(raw: unknown): EarnRules {
     pay: {
       on: pay.on === undefined ? d.pay.on : pay.on === true,
       dailyCap: int(pay.dailyCap, 0, ECONOMY_LIMITS.amount, d.pay.dailyCap),
+    },
+    vote: {
+      on: vote.on === undefined ? d.vote.on : vote.on === true,
+      amount: int(vote.amount, 0, ECONOMY_LIMITS.daily, d.vote.amount),
     },
   };
 }
@@ -268,6 +276,7 @@ export function checkEconomy(
   const voice = obj(e.voice);
   const level = obj(e.level);
   const pay = obj(e.pay);
+  const vote = obj(e.vote);
   const values = {
     chatMin: num(chat.min, 0, ECONOMY_LIMITS.chat, "Coins per message (least)"),
     chatMax: num(chat.max, 0, ECONOMY_LIMITS.chat, "Coins per message (most)"),
@@ -278,6 +287,7 @@ export function checkEconomy(
     per10: num(voice.per10, 0, ECONOMY_LIMITS.chat, "Coins for voice"),
     perLevel: num(level.perLevel, 0, ECONOMY_LIMITS.amount, "Coins per level"),
     cap: num(pay.dailyCap, 0, ECONOMY_LIMITS.amount, "The daily paying cap"),
+    vote: num(vote.amount ?? DEFAULT_EARN.vote.amount, 0, ECONOMY_LIMITS.daily, "Coins for a vote"),
   };
   for (const v of Object.values(values)) if (typeof v === "string") return { ok: false, error: v };
   const n = values as Record<keyof typeof values, number>;
@@ -400,6 +410,10 @@ export function checkEconomy(
         voice: { on: voiceOn, per10: n.per10 },
         level: { on: levelOn, perLevel: n.perLevel },
         pay: { on: pay.on === true, dailyCap: n.cap },
+        vote: {
+          on: vote.on === undefined ? DEFAULT_EARN.vote.on : vote.on === true,
+          amount: n.vote,
+        },
       },
       shop,
       staffChannelId,

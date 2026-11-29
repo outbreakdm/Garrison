@@ -53,6 +53,7 @@ describe("command definitions", () => {
       "temprole",
       "birthday",
       "trivia",
+      "vote",
     ]);
     expect(new Set(names).size).toBe(names.length);
   });
@@ -81,6 +82,8 @@ describe("command definitions", () => {
       // Members save their own birthday, and anyone can ask a trivia question.
       "birthday",
       "trivia",
+      // Anyone can vote for Garrison (a bonus, never a gate).
+      "vote",
     ]);
     for (const { data } of commands) {
       expect(data.contexts).toEqual([0]);

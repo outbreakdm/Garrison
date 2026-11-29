@@ -248,6 +248,19 @@ function EarningFields({
           />
         </Source>
         <Source
+          title="Voting for Garrison (/vote)"
+          on={earn.vote.on}
+          onToggle={(on) => set("vote", { on })}
+        >
+          <Num
+            label="Coins for a vote"
+            value={earn.vote.amount}
+            max={ECONOMY_LIMITS.daily}
+            onChange={(amount) => set("vote", { amount })}
+            help="Paid in this server when a member votes from /vote here: once every 12 hours on each list, twice on Top.gg weekends."
+          />
+        </Source>
+        <Source
           title="Time in voice"
           on={earn.voice.on}
           onToggle={(on) => set("voice", { on })}

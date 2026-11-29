@@ -2983,7 +2983,7 @@ export const economyLedger = pgTable(
       .where(sql`${t.day} IS NOT NULL`),
     check(
       "economy_ledger_source",
-      sql`${t.source} IN ('chat', 'voice', 'daily', 'level', 'give', 'take', 'pay_in', 'pay_out', 'buy', 'refund')`,
+      sql`${t.source} IN ('chat', 'voice', 'daily', 'level', 'give', 'take', 'pay_in', 'pay_out', 'buy', 'refund', 'vote')`,
     ),
   ],
 ).enableRLS();
@@ -3022,6 +3022,61 @@ export const economyPurchases = pgTable(
     ),
   ],
 ).enableRLS();
+
+// ---------------------------------------------------------------------------
+// Votes for Garrison on bot lists (Top.gg, discordbotlist.com)
+// ---------------------------------------------------------------------------
+
+/**
+ * One vote, from a bot list's webhook (the dashboard records it). The bot then pays the
+ * server's vote reward, if any, and later reminds the voter when they can vote again (only if
+ * they asked). `voteKey` is the site's own vote ID, so a webhook sent twice counts once.
+ */
+export const botVotes = pgTable(
+  "bot_votes",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    site: text("site").notNull(),
+    voteKey: text("vote_key").notNull(),
+    userId: text("user_id").notNull(),
+    /** The server the vote link was opened from (Top.gg passes it back), if any. */
+    guildId: text("guild_id"),
+    /** 2 on Top.gg weekends, else 1. */
+    weight: integer("weight").notNull().default(1),
+    votedAt: timestamp("voted_at", { withTimezone: true }).notNull().defaultNow(),
+    /** When the site lets them vote again. */
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    /** Handled by the bot: paid where it counted, or nothing to pay. */
+    rewardedAt: timestamp("rewarded_at", { withTimezone: true }),
+    rewardGuildId: text("reward_guild_id"),
+    rewardAmount: bigint("reward_amount", { mode: "number" }),
+    remindedAt: timestamp("reminded_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("bot_votes_key").on(t.site, t.voteKey),
+    index("bot_votes_user").on(t.userId, t.votedAt),
+    index("bot_votes_pending").on(t.votedAt).where(sql`${t.rewardedAt} IS NULL`),
+    index("bot_votes_remind").on(t.expiresAt).where(sql`${t.remindedAt} IS NULL`),
+    check("bot_votes_site", sql`${t.site} IN ('topgg', 'dbl')`),
+    check("bot_votes_weight", sql`${t.weight} BETWEEN 1 AND 2`),
+  ],
+).enableRLS();
+
+/**
+ * A voter's choices: whether Garrison may DM them when they can vote again (off until they
+ * press Remind me in /vote), and the server they last opened /vote in, where a vote from a
+ * site that can't say which server it was for (discordbotlist.com) counts.
+ */
+export const voters = pgTable("voters", {
+  userId: text("user_id").primaryKey(),
+  remind: boolean("remind").notNull().default(false),
+  guildId: text("guild_id"),
+  guildAt: timestamp("guild_at", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}).enableRLS();
+
+export type BotVote = typeof botVotes.$inferSelect;
+export type Voter = typeof voters.$inferSelect;
 
 export type Wallet = typeof wallets.$inferSelect;
 export type LedgerRow = typeof economyLedger.$inferSelect;

@@ -31,12 +31,15 @@ interface Env {
   STEAM_API_KEY?: string;
   RIOT_API_KEY?: string;
   OPENAI_API_KEY?: string;
+  TOPGG_TOKEN?: string;
+  DBL_TOKEN?: string;
   // Plain settings, from wrangler.jsonc vars:
   DISCORD_CLIENT_ID: string;
   APP_URL?: string;
   QM_MODEL?: string;
   QM_SMART_MODEL?: string;
   QM_DAILY_BUDGET_USD?: string;
+  DBL_SLUG?: string;
   LOG_LEVEL?: string;
 }
 
@@ -66,6 +69,9 @@ export class GarrisonBot extends Container<Env> {
     if (env.STEAM_API_KEY) vars.STEAM_API_KEY = env.STEAM_API_KEY;
     if (env.RIOT_API_KEY) vars.RIOT_API_KEY = env.RIOT_API_KEY;
     if (env.OPENAI_API_KEY) vars.OPENAI_API_KEY = env.OPENAI_API_KEY;
+    if (env.TOPGG_TOKEN) vars.TOPGG_TOKEN = env.TOPGG_TOKEN;
+    if (env.DBL_TOKEN) vars.DBL_TOKEN = env.DBL_TOKEN;
+    if (env.DBL_SLUG) vars.DBL_SLUG = env.DBL_SLUG;
     if (env.QM_MODEL) vars.QM_MODEL = env.QM_MODEL;
     if (env.QM_SMART_MODEL) vars.QM_SMART_MODEL = env.QM_SMART_MODEL;
     if (env.QM_DAILY_BUDGET_USD) vars.QM_DAILY_BUDGET_USD = env.QM_DAILY_BUDGET_USD;

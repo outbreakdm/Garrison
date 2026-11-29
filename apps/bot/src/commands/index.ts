@@ -40,6 +40,7 @@ import {
 import { ticket, ticketButtons, ticketModals } from "../modules/tickets/handlers.js";
 import { temprole } from "../modules/utilities/commands.js";
 import { roomButtons, roomForms, roomPicks } from "../modules/voice/controls.js";
+import { vote } from "../modules/votes/command.js";
 import { watchButtons, watchCommands } from "../modules/watch/commands/index.js";
 import type { ButtonHandler, Command, ModalHandler, SelectHandler } from "./types.js";
 
@@ -68,6 +69,7 @@ export const commands: Command[] = [
   temprole,
   birthday,
   trivia,
+  vote,
 ];
 export const buttons: ButtonHandler[] = [
   ...watchButtons,

@@ -245,6 +245,12 @@ export const COMMAND_DESCRIPTIONS: Record<string, Omit<Phrase, "en">> = {
     de: "Sieh dein Guthaben oder das eines anderen Mitglieds.",
     fr: "Voir ton solde ou celui d'un autre membre.",
   },
+  vote: {
+    es: "Vota por Garrison en listas de bots y mira la recompensa de este servidor.",
+    pt: "Vote no Garrison em listas de bots e veja a recompensa deste servidor.",
+    de: "Stimme in Bot-Listen für Garrison ab und sieh die Belohnung dieses Servers.",
+    fr: "Vote pour Garrison sur les listes de bots et vois la récompense de ce serveur.",
+  },
   daily: {
     es: "Reclama las monedas de hoy.",
     pt: "Resgatar as moedas de hoje.",

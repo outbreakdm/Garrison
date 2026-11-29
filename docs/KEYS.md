@@ -132,6 +132,29 @@ Deploy the bot. Valorant ranks are not built: they need Riot Sign-On, a further 
 
 Deploy the dashboard. The web verification page then shows the check.
 
+### 7. Votes: `TOPGG_TOKEN`, `DBL_TOKEN` (bot) and `TOPGG_WEBHOOK_SECRET`, `DBL_WEBHOOK_SECRET` (dashboard)
+
+Only once Garrison is listed (and approved) on each site. Each list is optional: set one,
+both or neither.
+
+**Top.gg**
+1. On Garrison's Top.gg page → **Edit** → **Webhooks**. Webhook URL:
+   `https://dash.garrisonbot.com/api/votes/topgg`. Copy the webhook secret (`whs_...`) into
+   `TOPGG_WEBHOOK_SECRET`. Save, then **Send test**: the dashboard answers 204 (tests aren't
+   recorded).
+2. Same page → **API token** (or Integrations → token): copy it into `TOPGG_TOKEN`.
+
+**discordbotlist.com**
+1. Garrison's page → **Edit** → **Webhooks**: URL `https://dash.garrisonbot.com/api/votes/dbl`,
+   and a secret you make up (16+ random characters) into `DBL_WEBHOOK_SECRET`.
+2. Same page → **API token** into `DBL_TOKEN`.
+3. If the page's address isn't `discordbotlist.com/bots/<application ID>`, put the part after
+   `/bots/` (for example `garrison`) into `DBL_SLUG`.
+
+Deploy **everything** (the bot and the dashboard) with register_commands (`/vote`). Then run
+`/vote` in a server with the economy on, vote, and within a minute the coins land and the
+ledger says "Voted for Garrison".
+
 ## Outside keys: Stripe account tasks (not secrets)
 
 These are done in the [Stripe dashboard](https://dashboard.stripe.com), live mode. Found on

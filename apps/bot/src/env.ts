@@ -77,6 +77,24 @@ const schema = z.object({
     .min(1)
     .optional()
     .or(z.literal("").transform(() => undefined)),
+  /** Top.gg's API token (the listing's Webhooks page): the server count, and /vote shows Top.gg. */
+  TOPGG_TOKEN: z
+    .string()
+    .min(1)
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
+  /** discordbotlist.com's API token: the server count, and /vote shows the site. */
+  DBL_TOKEN: z
+    .string()
+    .min(1)
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
+  /** discordbotlist.com's address for Garrison (discordbotlist.com/bots/<slug>), when not the application ID. */
+  DBL_SLUG: z
+    .string()
+    .regex(/^[a-z0-9-]{1,64}$/i)
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
   /** The dashboard's address, for links Garrison posts (website verification). */
   APP_URL: z
     .string()
