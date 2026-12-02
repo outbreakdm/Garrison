@@ -15,6 +15,7 @@ import {
   getQmBuildByVersion,
   getRoleMenuPost,
   getRosterTeam,
+  isStaff,
   listSignups,
   MANAGER_REQUEST_KINDS,
   mayRequest,
@@ -557,6 +558,17 @@ export async function runDashboardAction(
 ): Promise<Outcome> {
   const guild = client.guilds.cache.get(action.guildId);
   if (!guild) return fail("Garrison isn't in that server anymore.");
+  // Garrison staff, from /staff: not a member of the server, so no member checks. Staff only.
+  if (action.kind.startsWith("staff_")) {
+    if (!(await isStaff(ctx.db, action.requestedById)))
+      return fail("Only Garrison staff can ask for that.");
+    switch (action.kind) {
+      case "staff_health":
+        return doRunHealth(ctx, guild);
+      default:
+        return fail("Garrison doesn't know that staff request.");
+    }
+  }
   // Website verification is asked for by the member themself, not a manager.
   if (action.kind === "web_verify")
     return doWebVerify(ctx, guild, action.requestedById, action.payload);

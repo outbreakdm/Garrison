@@ -64,6 +64,7 @@ export * from "./repo/search";
 export * from "./repo/server-insight";
 export * from "./repo/settings";
 export * from "./repo/shares";
+export * from "./repo/staff";
 export * from "./repo/starboard";
 export * from "./repo/stats";
 export * from "./repo/stream-requests";
@@ -152,6 +153,7 @@ export type {
   SettingsChange,
   SettingsDiff,
   SettingsModule,
+  StaffAuditRow,
   StarboardPost,
   StartGiveawayPayload,
   StatChannel,

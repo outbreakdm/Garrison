@@ -458,13 +458,18 @@ transcripts, no message text): settings, metadata and logs only.
       counts and filters; `/staff/errors/[code]` for one. Done 2026-12-02 (migration 0106;
       not deployed). Failed dashboard requests also carry a reference in their message.
       "New since the last release" moved to S4, which records releases.
-- [ ] **S2. Server lookup.** Staff layout with tabs (Overview, Errors, System, Controls,
+- [x] **S2. Server lookup.** Staff layout with tabs (Overview, Errors, System, Controls,
       Audit) and one search box (server ID or name, user ID, error code).
       `/staff/servers/[id]`: in the server or not, joined and left, plan and where it came
       from, the latest health check (failing first), modules on, a **live Discord check**
       (the bot's permissions and top role now, asked of Discord), recent settings changes
       with **Undo**, dashboard requests with **Retry** and **Cancel**, recent errors, AI usage,
-      backups with **Restore**, **Re-run health check**.
+      backups with **Restore**, **Re-run health check**. Done 2026-12-02 (migration 0107; not
+      deployed): `/staff/find`, `/staff/servers/[id]`, `/staff/audit`, `staff_audit`, request
+      kind `staff_health` (the bot checks `platform_staff`), `staff_cancel_action()`. Backups
+      are listed but **not restorable by staff**: a restore recreates roles and channels and
+      stays owner-only, as on the dashboard. Retry sends the request again as its requester
+      (the bot re-checks their access). Tabs: Overview, Errors, Audit (more as phases land).
 - [ ] **S3. Users, billing and entitlements.** `/staff/users/[id]`: dashboard sign-ins, linked
       accounts, votes, Agency plans, servers they acted on. On the server page: plan timeline,
       link to the Stripe customer, the plan's limits next to what the server uses, **Give AI
@@ -2063,3 +2068,7 @@ Decided (2026-11-12, owner):
   "reference `K7QX2M`"; the dashboard records server errors under Next's digest;
   `/staff/errors` and `/staff/errors/[code]`. Tests, type-check and Biome pass; checked in a
   local preview (a thrown page's reference matched its row).
+- 2026-12-02: S2 server lookup built (not deployed): migration 0107 (`staff_audit`,
+  `staff_health`, `staff_cancel_action()`, the bot reads `platform_staff`), search, server page
+  with live Discord check, health re-run, undo, retry and cancel, and the audit page. Tests,
+  type-check and Biome pass; every button checked in a local preview.

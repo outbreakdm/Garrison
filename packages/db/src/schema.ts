@@ -1487,6 +1487,8 @@ export const dashboardActionKind = pgEnum("dashboard_action_kind", [
   "raid_answer",
   "post_lineup",
   "ticket_reply",
+  // Garrison staff (platform_staff) from /staff: the bot checks the requester is staff.
+  "staff_health",
 ]);
 
 /**
@@ -3304,3 +3306,33 @@ export const errorEvents = pgTable(
 ).enableRLS();
 export type ErrorEvent = typeof errorEvents.$inferSelect;
 export type NewErrorEvent = typeof errorEvents.$inferInsert;
+
+/**
+ * What Garrison staff looked at and did on the staff pages (kept a year, operations_prune).
+ * Written by the dashboard only; nobody edits or removes a row.
+ */
+export const staffAudit = pgTable(
+  "staff_audit",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    staffId: text("staff_id").notNull(),
+    staffName: text("staff_name").notNull(),
+    /** "view" for a page, else the action: "undo_setting", "retry_request", ... */
+    action: text("action").notNull(),
+    /** What it was about: a server, a user, an error, or a staff page. */
+    targetKind: text("target_kind").notNull(),
+    targetId: text("target_id"),
+    detail: text("detail"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("staff_audit_time").on(t.createdAt),
+    index("staff_audit_target").on(t.targetKind, t.targetId, t.createdAt),
+    check("staff_audit_kind", sql`${t.targetKind} IN ('guild', 'user', 'error', 'page')`),
+    check(
+      "staff_audit_sizes",
+      sql`length(${t.action}) <= 40 AND length(${t.staffName}) <= 100 AND coalesce(length(${t.targetId}), 0) <= 64 AND coalesce(length(${t.detail}), 0) <= 1000`,
+    ),
+  ],
+).enableRLS();
+export type StaffAuditRow = typeof staffAudit.$inferSelect;

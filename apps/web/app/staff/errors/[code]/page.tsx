@@ -2,7 +2,7 @@ import { getErrorsByCode, listErrors } from "@garrison/db";
 import type { Metadata } from "next";
 import { formatTime } from "@/components/format";
 import { StaffShell } from "@/components/StaffShell";
-import { requireStaff } from "@/lib/staff";
+import { auditView, requireStaff } from "@/lib/staff";
 
 export const metadata: Metadata = { title: "Error · Staff" };
 
@@ -22,6 +22,7 @@ export default async function StaffErrorPage({ params }: { params: Promise<{ cod
   const code = decodeURIComponent(raw).slice(0, 40);
   const here = `/staff/errors/${encodeURIComponent(code)}`;
   const { session, db } = await requireStaff(here);
+  auditView(session, "error", code);
   const events = await getErrorsByCode(db, code);
   const first = events[0];
   const same = first
@@ -59,16 +60,14 @@ export default async function StaffErrorPage({ params }: { params: Promise<{ cod
             <div>
               <dt>Server</dt>
               <dd className="mono">
-                {e.guildId ? (
-                  <a href={`/staff/errors?server=${e.guildId}&days=30`}>{e.guildId}</a>
-                ) : (
-                  "—"
-                )}
+                {e.guildId ? <a href={`/staff/servers/${e.guildId}`}>{e.guildId}</a> : "—"}
               </dd>
             </div>
             <div>
               <dt>User</dt>
-              <dd className="mono">{e.userId ?? "—"}</dd>
+              <dd className="mono">
+                {e.userId ? <a href={`/staff/find?q=${e.userId}`}>{e.userId}</a> : "—"}
+              </dd>
             </div>
             <div>
               <dt>Version</dt>

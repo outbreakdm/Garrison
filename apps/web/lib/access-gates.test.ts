@@ -18,6 +18,7 @@ const APP = fileURLToPath(new URL("../app", import.meta.url));
 /** The checks that gate an entry point (lib/session.ts, lib/member.ts, lib/staff.ts). */
 const GATES = [
   "requireStaff",
+  "staffActor",
   "checkGuildAccess",
   "requireGuildAccess",
   "memberCheck",

@@ -407,6 +407,8 @@ export const REQUEST_AREAS: Record<DashboardActionKind, AccessArea | null> = {
   post_shop_panel: "economy",
   economy_buy: null,
   web_verify: null,
+  // Garrison staff only (the bot checks platform_staff), never anyone in the server.
+  staff_health: null,
   post_application_panel: "applications",
   application_decide: "applications",
 };

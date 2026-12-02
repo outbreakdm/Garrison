@@ -4740,3 +4740,47 @@ button.list-rows__remove:focus-visible {
   justify-content: space-between;
   gap: var(--space-2);
 }
+.staff-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+.staff-search .g-field {
+  flex: 1 1 320px;
+}
+.staff-counts .staff-counts__text {
+  font-size: 18px;
+  line-height: 32px;
+}
+.staff-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: var(--space-6);
+}
+.staff-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.staff-diff {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+.staff-filter-links {
+  display: flex;
+  gap: var(--space-3);
+  font-size: 14px;
+}
+.staff-filter-links a[aria-current="page"] {
+  color: var(--text);
+  font-weight: 650;
+  text-decoration: none;
+}

@@ -1,7 +1,8 @@
 import { listAllAgencyPlans, listServerPlans } from "@garrison/db";
 import type { Metadata } from "next";
+import { StaffSearch } from "@/components/StaffSearch";
 import { StaffShell } from "@/components/StaffShell";
-import { requireStaff } from "@/lib/staff";
+import { auditView, requireStaff } from "@/lib/staff";
 import { staffAgencyAction, staffCompAction } from "./actions";
 
 export const metadata: Metadata = { title: "Staff" };
@@ -22,6 +23,7 @@ export default async function StaffPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const { session, db } = await requireStaff("/staff");
+  auditView(session, "page", "overview");
   const [servers, agencies, { done }] = await Promise.all([
     listServerPlans(db),
     listAllAgencyPlans(db),
@@ -38,6 +40,7 @@ export default async function StaffPage({
       title="Staff"
       intro="Every server Garrison is in, and who has which plan. Paid plans can't be changed here; free ones can."
     >
+      <StaffSearch />
       <dl className="staff-counts">
         <div>
           <dt>Servers</dt>
@@ -85,7 +88,7 @@ export default async function StaffPage({
             {servers.map((s) => (
               <tr key={s.guildId} id={`g-${s.guildId}`}>
                 <td>
-                  {s.name}
+                  <a href={`/staff/servers/${s.guildId}`}>{s.name}</a>
                   <br />
                   <span className="g-help mono">{s.guildId}</span>
                 </td>

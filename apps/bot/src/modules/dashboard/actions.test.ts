@@ -144,6 +144,19 @@ describe("dashboard actions, run by the bot", () => {
     expect(event).toMatchObject({ hostId: ADMIN, messageId: `${CH}-msg-1` });
   });
 
+  it("runs a staff request only for Garrison staff, who needn't be in the server", async () => {
+    const refused = await run(ADMIN, { kind: "staff_health", payload: {} });
+    expect(refused).toMatchObject({
+      status: "failed",
+      message: "Only Garrison staff can ask for that.",
+    });
+    await exec("RESET ROLE");
+    await exec("INSERT INTO platform_staff (user_id) VALUES ('980000000000000099')");
+    await as("garrison_bot");
+    const staff = await run("980000000000000099", { kind: "staff_health", payload: {} });
+    expect(staff?.message ?? "").not.toMatch(/staff|Manage Server/);
+  });
+
   it("refuses someone who no longer has Manage Server", async () => {
     const before = sent.length;
     const row = await run(NOBODY, raid(CH, "Onyxia"));

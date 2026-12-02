@@ -1,8 +1,10 @@
 import "server-only";
-import { isStaff } from "@garrison/db";
-import { notFound } from "next/navigation";
+import { inviteSettings } from "@garrison/brand";
+import { isStaff, recordStaffAudit, type StaffTargetKind } from "@garrison/db";
+import { notFound, redirect } from "next/navigation";
+import { after } from "next/server";
 import { getDb } from "./db";
-import { requireSession } from "./session";
+import { getSession, requireSession } from "./session";
 
 /**
  * Garrison staff only (`platform_staff`). Everyone else gets the same 404 as a page that
@@ -15,8 +17,100 @@ export async function requireStaff(next: string) {
   return { session, db };
 }
 
+/**
+ * The same check for a staff Server Action (a public POST endpoint): a session, and staff, or
+ * the 404. The database functions behind the writes check staff again.
+ */
+export async function staffActor(back: string) {
+  const session = await getSession();
+  if (!session) redirect(`/login?next=${encodeURIComponent(back)}`);
+  const db = await getDb();
+  if (!(await isStaff(db, session.userId))) notFound();
+  return { session, db };
+}
+
+/** Note a staff page view in the staff audit, after the response. */
+export function auditView(
+  session: { userId: string; username: string },
+  targetKind: StaffTargetKind,
+  targetId: string | null,
+  detail?: string,
+) {
+  after(async () => {
+    await recordStaffAudit(await getDb(), {
+      staffId: session.userId,
+      staffName: session.username,
+      action: "view",
+      targetKind,
+      targetId,
+      detail: detail ?? null,
+    });
+  });
+}
+
+/** Note a staff action in the staff audit (before it redirects). */
+export async function auditAction(
+  session: { userId: string; username: string },
+  action: string,
+  targetKind: StaffTargetKind,
+  targetId: string | null,
+  detail?: string,
+) {
+  await recordStaffAudit(await getDb(), {
+    staffId: session.userId,
+    staffName: session.username,
+    action,
+    targetKind,
+    targetId,
+    detail: detail ?? null,
+  });
+}
+
 /** The staff pages' tabs, in order. */
 export const STAFF_TABS = [
   { href: "/staff", label: "Overview" },
   { href: "/staff/errors", label: "Errors" },
+  { href: "/staff/audit", label: "Audit" },
 ] as const;
+
+/** Discord's names for the permissions Garrison asks for (packages/brand inviteSettings). */
+const PERMISSION_NAMES: Record<number, string> = {
+  1: "Kick Members",
+  2: "Ban Members",
+  4: "Manage Channels",
+  5: "Manage Server",
+  6: "Add Reactions",
+  7: "View Audit Log",
+  9: "Video",
+  10: "View Channels",
+  11: "Send Messages",
+  13: "Manage Messages",
+  14: "Embed Links",
+  15: "Attach Files",
+  16: "Read Message History",
+  18: "Use External Emojis",
+  20: "Connect",
+  21: "Speak",
+  24: "Move Members",
+  25: "Use Voice Activity",
+  26: "Change Nickname",
+  28: "Manage Roles",
+  29: "Manage Webhooks",
+  35: "Create Public Threads",
+  37: "Use External Stickers",
+  38: "Send Messages in Threads",
+  40: "Timeout Members",
+};
+const ADMINISTRATOR = 1n << 3n;
+
+/** The permissions Garrison asks for that it doesn't have in a server, by name. */
+export function missingPermissions(have: bigint): string[] {
+  if (have & ADMINISTRATOR) return [];
+  const missing: string[] = [];
+  for (let bit = 0; bit < 64; bit++) {
+    const flag = 1n << BigInt(bit);
+    if (inviteSettings.permissions & flag && !(have & flag))
+      missing.push(PERMISSION_NAMES[bit] ?? `Permission ${bit}`);
+  }
+  return missing;
+}

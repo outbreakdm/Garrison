@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { formatShort, formatTime } from "@/components/format";
 import { StaffShell } from "@/components/StaffShell";
 import { isSnowflake } from "@/lib/security";
-import { requireStaff } from "@/lib/staff";
+import { auditView, requireStaff } from "@/lib/staff";
 
 export const metadata: Metadata = { title: "Errors · Staff" };
 
@@ -18,6 +18,7 @@ export default async function StaffErrorsPage({
 }) {
   const { session, db } = await requireStaff("/staff/errors");
   const q = await searchParams;
+  auditView(session, "page", "errors");
   if (q.ref) {
     const code = readRefCode(q.ref) ?? readWebRef(q.ref);
     if (code) redirect(`/staff/errors/${encodeURIComponent(code)}`);
@@ -26,9 +27,10 @@ export default async function StaffErrorsPage({
   const source = q.source === "bot" || q.source === "web" ? q.source : undefined;
   const level = q.level === "error" || q.level === "warn" ? q.level : undefined;
   const guildId = q.server && isSnowflake(q.server) ? q.server : undefined;
+  const userId = q.user && isSnowflake(q.user) ? q.user : undefined;
   const fingerprint = q.fp && /^[0-9a-f]{16}$/.test(q.fp) ? q.fp : undefined;
   const since = new Date(Date.now() - days * 86_400_000);
-  const filter = { since, source, level, guildId, fingerprint } as const;
+  const filter = { since, source, level, guildId, userId, fingerprint } as const;
   const [groups, single] = await Promise.all([
     fingerprint ? Promise.resolve([]) : listErrorGroups(db, filter),
     fingerprint ? listErrors(db, filter, 100) : Promise.resolve([]),
@@ -36,7 +38,15 @@ export default async function StaffErrorsPage({
   const total = groups.reduce((n, g) => n + g.count, 0);
   const link = (over: Record<string, string | undefined>) => {
     const p = new URLSearchParams();
-    const all = { days: String(days), source, level, server: guildId, fp: fingerprint, ...over };
+    const all = {
+      days: String(days),
+      source,
+      level,
+      server: guildId,
+      user: userId,
+      fp: fingerprint,
+      ...over,
+    };
     for (const [k, v] of Object.entries(all)) if (v) p.set(k, v);
     return `/staff/errors?${p}`;
   };
@@ -65,6 +75,7 @@ export default async function StaffErrorsPage({
             defaultValue={guildId}
           />
         </label>
+        {userId ? <input type="hidden" name="user" value={userId} /> : null}
         <label className="g-field" htmlFor="days">
           <span>Last</span>
           <select className="g-input" id="days" name="days" defaultValue={String(days)}>
