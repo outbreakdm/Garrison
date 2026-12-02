@@ -1,5 +1,5 @@
 import { brand, inviteUrl } from "@garrison/brand";
-import { newRefCode } from "@garrison/db";
+import { newRefCode, pausedText } from "@garrison/db";
 import { type Interaction, MessageFlags } from "discord.js";
 import { buttons, commandsByName, modals, selects } from "./commands/index.js";
 import type { BotContext } from "./commands/types.js";
@@ -33,6 +33,27 @@ export async function handleInteraction(interaction: Interaction, ctx: BotContex
     !interaction.isModalSubmit()
   )
     return;
+
+  // Someone Garrison staff blocked (/staff/controls): a short refusal, nothing else.
+  if (ctx.controls?.userBlocked(interaction.user.id)) {
+    await interaction
+      .reply({ content: "You can't use Garrison.", flags: MessageFlags.Ephemeral })
+      .catch(() => {});
+    return;
+  }
+  // An area staff paused, for every server or this one: say so instead of running it.
+  const paused = ctx.controls?.paused(
+    interaction.guildId,
+    interaction.isChatInputCommand()
+      ? { command: interaction.commandName }
+      : { customId: interaction.customId },
+  );
+  if (paused) {
+    await interaction
+      .reply({ content: pausedText(paused), flags: MessageFlags.Ephemeral })
+      .catch(() => {});
+    return;
+  }
 
   // Modmail's server picker is the one button that lives in DMs.
   if (interaction.isButton() && interaction.customId.startsWith("mm:")) {

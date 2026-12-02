@@ -20,6 +20,7 @@ import { botPermissions, botTopPosition, guildCounts } from "@/lib/discord";
 import { moduleStates } from "@/lib/module-states";
 import { isSnowflake } from "@/lib/security";
 import { auditView, missingPermissions, requireStaff } from "@/lib/staff";
+import { staffLeaveAction } from "../../controls/actions";
 import {
   staffCancelRequestAction,
   staffGiveSuppliesAction,
@@ -48,6 +49,8 @@ const DONE: Record<string, { text: string; ok: boolean }> = {
   not_cancelled: { text: "It had already finished.", ok: false },
   supplies: { text: "Gave the supplies. They last 30 days.", ok: true },
   supplies_bad: { text: "Give 1 to 1,000 supplies, and say why.", ok: false },
+  leaving: { text: "Asked Garrison to leave. It does within seconds.", ok: true },
+  leave_confirm: { text: "Type the server's name exactly to make Garrison leave.", ok: false },
 };
 
 /** A plan limit as a short word: Yes / No, or the number. */
@@ -607,6 +610,40 @@ export default async function StaffServerPage({
               </li>
             ))}
           </ul>
+        ) : null}
+      </section>
+
+      <section className="g-card card-col" id="leave" aria-labelledby="leave-title">
+        <h2 className="card-title" id="leave-title">
+          Controls for this server
+        </h2>
+        <p className="g-help">
+          <a href={`/staff/controls?server=${guildId}#switches`}>Pause a part of Garrison here</a>{" "}
+          (a kill switch for this server only), or block it from Controls so Garrison leaves and
+          won't stay if added back.
+        </p>
+        {present ? (
+          <form action={staffLeaveAction} className="filter-row">
+            <input type="hidden" name="guildId" value={guildId} />
+            <label className="g-field staff-grow" htmlFor="leave-reason">
+              <span>Why Garrison should leave (kept in the audit)</span>
+              <input className="g-input" id="leave-reason" name="reason" maxLength={300} />
+            </label>
+            <label className="g-field staff-grow" htmlFor="leave-confirm">
+              <span>Type the server's name: {server.name}</span>
+              <input
+                className="g-input"
+                id="leave-confirm"
+                name="confirm"
+                maxLength={100}
+                autoComplete="off"
+                required
+              />
+            </label>
+            <button type="submit" className="g-btn g-btn--secondary">
+              Leave this server
+            </button>
+          </form>
         ) : null}
       </section>
 

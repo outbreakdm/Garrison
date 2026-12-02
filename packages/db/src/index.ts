@@ -40,6 +40,7 @@ export * from "./repo/backups";
 export * from "./repo/barracks";
 export * from "./repo/billing";
 export * from "./repo/cases";
+export * from "./repo/controls";
 export * from "./repo/economy";
 export * from "./repo/errors";
 export * from "./repo/fun";
@@ -128,6 +129,9 @@ export type {
   OpsLineup,
   OpsSettings,
   OpsSignup,
+  PlatformBlock,
+  PlatformNotice,
+  PlatformSwitch,
   PostMessagePayload,
   PostRoleMenuPayload,
   PostTicketPanelPayload,

@@ -489,7 +489,7 @@ transcripts, no message text): settings, metadata and logs only.
       the commit (scripts/cf-config.mjs) for both Workers; the bot records its version at start,
       the dashboard when staff next open a page. The error log marks problems first seen after
       the newest version "New". Webhook "bad" includes refused signatures and "not set up".
-- [ ] **S5. Controls.** `platform_switches`: pause an area (AI assistant, economy, tickets,
+- [x] **S5. Controls.** `platform_switches`: pause an area (AI assistant, economy, tickets,
       giveaways, alerts, voice rooms, LFG and raids, ranks, verification, everything) for all
       servers or one; the bot answers paused commands, buttons and dashboard requests with a
       polite "paused" line and skips that area's sweeps. `platform_notice`: one banner on the
@@ -498,6 +498,11 @@ transcripts, no message text): settings, metadata and logs only.
       owner's Discord webhook (`STAFF_ALERT_WEBHOOK_URL`): error spike, dashboard requests
       waiting, a job overdue, a webhook failing (from the bot), and the bot not answering
       (from the Cloudflare Worker's minute cron).
+      Done 2026-12-02 (migration 0110; not deployed): `/staff/controls`, switch areas in
+      `packages/db/src/staff.ts` (moderation and safety are never pausable), banner on every
+      page, blocks (the bot leaves a blocked server and refuses a blocked person; the dashboard
+      itself doesn't refuse them yet), **Leave this server** (type its name), and alerts. Owner
+      step: the `STAFF_ALERT_WEBHOOK_URL` secret (`docs/KEYS.md` section 8).
 - [ ] **S6. Support workflow and privacy.** Staff notes on a server or user, saved replies
       (each with its help page), **Download a user's data** (the same file as Download your
       data), **Erase a user's data** and **Erase a server's data** (typed confirmation), the
@@ -2089,3 +2094,9 @@ Decided (2026-11-12, owner):
   the bot tracks every sweep step and the request queue, the four webhook routes record each
   delivery, `/staff/system` (heartbeat, uptime, reply time, queue, errors per hour as SVG
   bars, jobs, webhooks, versions). Tests, type-check and Biome pass; checked in a local preview.
+- 2026-12-02: S5 controls built (not deployed): migration 0110 (`platform_switches`,
+  `platform_notice`, `platform_blocks`, `staff_leave`, staff-only write functions), the bot obeys
+  switches and blocks (refreshed every 30 s), alerts to a Discord webhook from the bot and the
+  Worker's cron, `/staff/controls`, Leave and Block on the server and person pages. Tests,
+  type-check and Biome pass; checked in a local preview (pause, banner on every page, block,
+  leave with a wrong and a right name).

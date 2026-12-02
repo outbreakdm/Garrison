@@ -69,3 +69,171 @@ export function errorFingerprint(source: string, context: string | null, message
 /** Cut a string to `max` characters, marking the cut. */
 export const clipText = (text: string, max: number) =>
   text.length > max ? `${text.slice(0, max - 1)}…` : text;
+
+// --- S5: kill switches ----------------------------------------------------------------------
+
+export interface SwitchArea {
+  label: string;
+  /** Slash commands, by name. */
+  commands: readonly string[];
+  /** Buttons, menus and forms, by custom ID prefix (matched as `prefix` or `prefix:…`). */
+  prefixes: readonly string[];
+  /** Dashboard requests, by kind. */
+  actions: readonly string[];
+  /** The bot's background sweep steps, by name (paused only when paused for every server). */
+  steps: readonly string[];
+}
+
+/**
+ * What staff can pause from /staff/controls (docs/ROADMAP.md S5), for every server or one.
+ * Moderation and the server's own safety tools are never pausable: a paused anti-raid or ban
+ * would hurt the people it protects.
+ */
+export const SWITCH_AREAS = {
+  everything: {
+    label: "Everything (every command, button and dashboard request)",
+    commands: [],
+    prefixes: [],
+    actions: [],
+    steps: [],
+  },
+  ai: {
+    label: "AI assistant",
+    commands: ["qm"],
+    prefixes: ["qm"],
+    actions: ["qm_plan", "qm_chat", "qm_apply", "qm_cancel", "qm_remove", "qm_edit", "undo_build"],
+    steps: [],
+  },
+  economy: {
+    label: "Economy",
+    commands: ["balance", "daily", "pay", "shop", "buy", "money"],
+    prefixes: ["eco", "shopbuy", "shopform", "shoppick"],
+    actions: ["economy_adjust", "economy_buy", "economy_purchase", "post_shop_panel"],
+    steps: [],
+  },
+  tickets: {
+    label: "Tickets",
+    commands: ["ticket"],
+    prefixes: ["tk"],
+    actions: ["ticket_action", "ticket_reply", "ticket_bulk", "post_ticket_panel"],
+    steps: ["Ticket sweep"],
+  },
+  giveaways: {
+    label: "Giveaways",
+    commands: ["giveaway"],
+    prefixes: ["gw", "gwform"],
+    actions: ["start_giveaway", "giveaway_action"],
+    steps: ["Giveaway sweep"],
+  },
+  alerts: {
+    label: "Stream alerts and requests",
+    commands: [],
+    prefixes: ["streampanel", "streamform", "streamreq"],
+    actions: ["test_alert", "post_stream_panel", "stream_request_decide"],
+    steps: ["Alert sweep", "Subscriber roles"],
+  },
+  voice: {
+    label: "Voice rooms",
+    commands: [],
+    prefixes: ["vroom", "vroomform", "vroompick"],
+    actions: [],
+    steps: ["Voice rooms sweep"],
+  },
+  rally: {
+    label: "LFG and raids",
+    commands: ["lfg", "raid"],
+    prefixes: ["rally", "ops", "lfgpanel", "lfgform"],
+    actions: [
+      "create_raid",
+      "move_signup",
+      "call_signups",
+      "cancel_raid",
+      "close_lfg",
+      "create_lfg",
+      "lfg_join",
+      "lfg_leave",
+      "raid_signup",
+      "raid_withdraw",
+      "raid_answer",
+      "post_lineup",
+      "post_lfg_panel",
+    ],
+    steps: ["Rally sweep", "Ops sweep"],
+  },
+  ranks: {
+    label: "Leveling",
+    commands: ["rank", "leaderboard", "ranks", "rankcard"],
+    prefixes: ["rankcard"],
+    actions: ["season_start"],
+    steps: ["Voice XP"],
+  },
+  verification: {
+    label: "Verification",
+    commands: ["verify"],
+    prefixes: ["gate:verify", "verifyq", "verifyq-decide"],
+    actions: ["verify_decide", "post_verify_panel", "web_verify"],
+    steps: [],
+  },
+  messages: {
+    label: "Scheduled messages",
+    commands: [],
+    prefixes: [],
+    actions: ["post_message"],
+    steps: ["Scheduled messages"],
+  },
+} as const satisfies Record<string, SwitchArea>;
+
+export type SwitchAreaKey = keyof typeof SWITCH_AREAS;
+export const SWITCH_AREA_KEYS = Object.keys(SWITCH_AREAS) as SwitchAreaKey[];
+
+/** One active switch: an area paused for every server (guildId "") or one. */
+export interface ActiveSwitch {
+  area: string;
+  guildId: string;
+  reason: string;
+}
+
+export type SwitchTarget =
+  | { command: string }
+  | { customId: string }
+  | { action: string }
+  | { step: string };
+
+function areaCovers(key: SwitchAreaKey, target: SwitchTarget): boolean {
+  const a: SwitchArea = SWITCH_AREAS[key];
+  if ("command" in target) return a.commands.includes(target.command);
+  if ("customId" in target)
+    return a.prefixes.some((p) => target.customId === p || target.customId.startsWith(`${p}:`));
+  if ("action" in target) return a.actions.includes(target.action);
+  return a.steps.includes(target.step);
+}
+
+/**
+ * The switch that pauses this command, component, request or sweep step in this server, if
+ * any. Staff requests (`staff_…`) are never paused; sweep steps only by a switch for every
+ * server (a sweep covers every server at once). "Everything" pauses all but sweeps.
+ */
+export function pausedBy(
+  switches: readonly ActiveSwitch[],
+  guildId: string | null,
+  target: SwitchTarget,
+): ActiveSwitch | null {
+  if ("action" in target && target.action.startsWith("staff_")) return null;
+  for (const s of switches) {
+    if (s.guildId && s.guildId !== guildId) continue;
+    if ("step" in target && s.guildId) continue;
+    if (!(s.area in SWITCH_AREAS)) continue;
+    const key = s.area as SwitchAreaKey;
+    if (key === "everything" ? !("step" in target) : areaCovers(key, target)) return s;
+  }
+  return null;
+}
+
+/** What a member sees when they use something paused. */
+export function pausedText(s: ActiveSwitch): string {
+  const label =
+    s.area === "everything"
+      ? "Garrison"
+      : (SWITCH_AREAS[s.area as SwitchAreaKey]?.label ?? "This feature");
+  return `${label} is paused for a moment while the Garrison team fixes something. Try again later.`;
+}

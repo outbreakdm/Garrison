@@ -4806,3 +4806,20 @@ button.list-rows__remove:focus-visible {
   stroke-width: 2px;
   vector-effect: non-scaling-stroke;
 }
+/* Staff's maintenance banner (S5): one line across the top of every page. */
+.site-notice {
+  /* Above the hidden skip link, which waits just above the top bar. */
+  position: relative;
+  z-index: 21;
+  padding: 8px var(--space-6);
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--accent-strong) 14%, var(--surface));
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
+}
+.site-notice--warn {
+  background: color-mix(in srgb, var(--caution) 22%, var(--surface));
+}

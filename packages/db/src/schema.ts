@@ -1489,6 +1489,7 @@ export const dashboardActionKind = pgEnum("dashboard_action_kind", [
   "ticket_reply",
   // Garrison staff (platform_staff) from /staff: the bot checks the requester is staff.
   "staff_health",
+  "staff_leave",
 ]);
 
 /**
@@ -3403,3 +3404,66 @@ export const releases = pgTable(
   ],
 ).enableRLS();
 export type Release = typeof releases.$inferSelect;
+
+/**
+ * Kill switches (S5): an area of Garrison paused by staff, for every server (`guild_id` '') or
+ * one. The bot answers paused commands, buttons and requests with a short note and skips the
+ * area's sweeps. Written only through staff_set_switch().
+ */
+export const platformSwitches = pgTable(
+  "platform_switches",
+  {
+    area: text("area").notNull(),
+    guildId: text("guild_id").notNull().default(""),
+    reason: text("reason").notNull(),
+    setBy: text("set_by").notNull(),
+    setAt: timestamp("set_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.area, t.guildId] }),
+    check("platform_switches_sizes", sql`length(${t.area}) <= 40 AND length(${t.reason}) <= 300`),
+  ],
+).enableRLS();
+export type PlatformSwitch = typeof platformSwitches.$inferSelect;
+
+/** The one maintenance banner on the dashboard and /status. Written by staff_set_notice(). */
+export const platformNotice = pgTable(
+  "platform_notice",
+  {
+    id: integer("id").primaryKey().default(1),
+    message: text("message").notNull(),
+    tone: text("tone").notNull().default("info"),
+    /** Shown until then; null: until cleared. */
+    until: timestamp("until", { withTimezone: true }),
+    setBy: text("set_by").notNull(),
+    setAt: timestamp("set_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("platform_notice_one", sql`${t.id} = 1`),
+    check("platform_notice_tone", sql`${t.tone} IN ('info', 'warn')`),
+    check("platform_notice_sizes", sql`length(${t.message}) BETWEEN 1 AND 300`),
+  ],
+).enableRLS();
+export type PlatformNotice = typeof platformNotice.$inferSelect;
+
+/**
+ * Servers and people Garrison refuses (S5): it leaves a blocked server (and leaves again if
+ * re-added) and ignores a blocked person. Written only through staff_set_block().
+ */
+export const platformBlocks = pgTable(
+  "platform_blocks",
+  {
+    kind: text("kind").notNull(),
+    targetId: text("target_id").notNull(),
+    reason: text("reason").notNull(),
+    setBy: text("set_by").notNull(),
+    setAt: timestamp("set_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.kind, t.targetId] }),
+    check("platform_blocks_kind", sql`${t.kind} IN ('guild', 'user')`),
+    check("platform_blocks_id", sql`${t.targetId} ~ '^[0-9]{17,20}$'`),
+    check("platform_blocks_sizes", sql`length(${t.reason}) BETWEEN 1 AND 300`),
+  ],
+).enableRLS();
+export type PlatformBlock = typeof platformBlocks.$inferSelect;

@@ -4,8 +4,11 @@ import {
   errorFingerprint,
   newRefCode,
   normalizeErrorMessage,
+  pausedBy,
+  pausedText,
   readRefCode,
   readWebRef,
+  SWITCH_AREAS,
 } from "./staff";
 
 describe("reference codes", () => {
@@ -44,5 +47,48 @@ describe("fingerprints", () => {
     );
     expect(clipText("abcdef", 4)).toBe("abc…");
     expect(clipText("abc", 4)).toBe("abc");
+  });
+});
+
+describe("kill switches", () => {
+  const G = "200000000000000110";
+  const all = (area: string) => ({ area, guildId: "", reason: "r" });
+  const one = (area: string, guildId = G) => ({ area, guildId, reason: "r" });
+
+  it("match commands, components, requests and steps to their area", () => {
+    expect(pausedBy([all("ai")], G, { command: "qm" })?.area).toBe("ai");
+    expect(pausedBy([all("ai")], G, { customId: "qm:apply:1" })?.area).toBe("ai");
+    expect(pausedBy([all("ai")], G, { customId: "qmx:1" })).toBeNull();
+    expect(pausedBy([all("ai")], G, { action: "qm_chat" })?.area).toBe("ai");
+    expect(pausedBy([all("ai")], G, { command: "ban" })).toBeNull();
+    expect(pausedBy([all("tickets")], null, { step: "Ticket sweep" })?.area).toBe("tickets");
+    expect(pausedBy([all("verification")], G, { customId: "gate:verify" })?.area).toBe(
+      "verification",
+    );
+    expect(pausedBy([all("verification")], G, { customId: "gate:restore:1" })).toBeNull();
+  });
+
+  it("a switch for one server pauses only there, and never a sweep", () => {
+    expect(pausedBy([one("economy")], G, { command: "daily" })?.area).toBe("economy");
+    expect(pausedBy([one("economy")], "200000000000000111", { command: "daily" })).toBeNull();
+    expect(pausedBy([one("tickets")], G, { step: "Ticket sweep" })).toBeNull();
+  });
+
+  it("everything pauses all but sweeps and staff requests", () => {
+    expect(pausedBy([all("everything")], G, { command: "ban" })?.area).toBe("everything");
+    expect(pausedBy([all("everything")], G, { action: "staff_health" })).toBeNull();
+    expect(pausedBy([all("everything")], null, { step: "Votes" })).toBeNull();
+    expect(pausedText(all("everything"))).toMatch(/^Garrison is paused/);
+    expect(pausedText(all("ai"))).toMatch(/^AI assistant is paused/);
+  });
+
+  it("names only real commands", () => {
+    const known = new Set(
+      "warn timeout kick ban purge case history moderation note lockdown verify security balance daily pay shop buy money health guide lfg raid rank leaderboard ranks rankcard logs qm link unlink roster access ticket giveaway suggest tag temprole birthday trivia vote".split(
+        " ",
+      ),
+    );
+    for (const area of Object.values(SWITCH_AREAS))
+      for (const c of area.commands) expect(known, c).toContain(c);
   });
 });

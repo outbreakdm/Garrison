@@ -166,6 +166,8 @@ jobs:
           TOPGG_TOKEN: ${{ secrets.TOPGG_TOKEN }}
           DBL_TOKEN: ${{ secrets.DBL_TOKEN }}
           DBL_SLUG: ${{ secrets.DBL_SLUG }}
+          # Optional: a Discord webhook for alerts to Garrison staff (docs/ROADMAP.md S5).
+          STAFF_ALERT_WEBHOOK_URL: ${{ secrets.STAFF_ALERT_WEBHOOK_URL }}
         run: |
           printf '%s' "$DISCORD_TOKEN" | npx wrangler secret put DISCORD_TOKEN
           printf '%s' "$DATABASE_URL" | npx wrangler secret put DATABASE_URL
@@ -182,6 +184,7 @@ jobs:
           if [ -n "$TOPGG_TOKEN" ]; then printf '%s' "$TOPGG_TOKEN" | npx wrangler secret put TOPGG_TOKEN; fi
           if [ -n "$DBL_TOKEN" ]; then printf '%s' "$DBL_TOKEN" | npx wrangler secret put DBL_TOKEN; fi
           if [ -n "$DBL_SLUG" ]; then printf '%s' "$DBL_SLUG" | npx wrangler secret put DBL_SLUG; fi
+          if [ -n "$STAFF_ALERT_WEBHOOK_URL" ]; then printf '%s' "$STAFF_ALERT_WEBHOOK_URL" | npx wrangler secret put STAFF_ALERT_WEBHOOK_URL; fi
 
       - name: Done
         run: |

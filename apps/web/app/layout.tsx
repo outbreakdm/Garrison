@@ -7,6 +7,7 @@ import type { Metadata } from "next";
 import { Archivo } from "next/font/google";
 import { type ReactNode, Suspense } from "react";
 import { artSrc } from "@/components/Art";
+import { NoticeBanner } from "@/components/NoticeBanner";
 import { PendingForms } from "@/components/PendingForms";
 import { siteUrl } from "@/lib/hosts";
 import { currentTheme } from "@/lib/theme";
@@ -38,6 +39,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang="en" data-theme={theme} className={archivo.variable}>
       <body>
+        {/* Staff's maintenance banner (/staff/controls), when one is up. */}
+        <Suspense fallback={null}>
+          <NoticeBanner />
+        </Suspense>
         {children}
         <Suspense fallback={null}>
           <PendingForms />

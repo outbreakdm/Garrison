@@ -12,6 +12,16 @@ const schema = z.object({
     .or(z.literal("").transform(() => undefined)),
   DATABASE_URL: z.string().url("DATABASE_URL must be a Postgres connection string"),
   LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
+  /**
+   * A Discord webhook URL for alerts to Garrison staff (error spikes, a stuck queue, an overdue
+   * job, a failing webhook). Without it, no alerts. A secret: anyone with it can post there.
+   */
+  STAFF_ALERT_WEBHOOK_URL: z
+    .string()
+    .url()
+    .regex(/^https:\/\/(discord\.com|discordapp\.com)\/api\/webhooks\//)
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
   /** The version running (the deploy sets the commit), shown with errors on the staff pages. */
   GARRISON_RELEASE: z
     .string()

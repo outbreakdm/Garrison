@@ -48,6 +48,7 @@ export type QueueInput =
   | { kind: "run_health"; payload: Record<string, never> }
   // Garrison staff only: the bot checks the requester is in platform_staff.
   | { kind: "staff_health"; payload: Record<string, never> }
+  | { kind: "staff_leave"; payload: Record<string, never> }
   | { kind: "post_verify_panel"; payload: VerifyPanelPayload }
   | { kind: "anti_nuke"; payload: AntiNukePayload }
   | { kind: "mod_action"; payload: ModActionPayload }

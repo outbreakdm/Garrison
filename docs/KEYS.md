@@ -155,6 +155,20 @@ Deploy **everything** (the bot and the dashboard) with register_commands (`/vote
 `/vote` in a server with the economy on, vote, and within a minute the coins land, the
 ledger says "Voted for Garrison", and the AI assistant page shows 10 extra supplies.
 
+### 8. Staff alerts: `STAFF_ALERT_WEBHOOK_URL` (bot)
+
+Alerts to you in Discord when something goes wrong: an error spike, dashboard requests piling
+up, a background job overdue, a webhook failing, and the bot not answering at all (that one
+comes from Cloudflare, so it works even when the bot is down). Each problem is said at most
+once an hour, and once more when it clears. No pings.
+
+1. In a private channel only you can see: Edit Channel → Integrations → Webhooks → New
+   Webhook → Copy Webhook URL.
+2. Add it as the GitHub secret `STAFF_ALERT_WEBHOOK_URL`, then run the deploy (bot or
+   everything).
+
+Anyone with the URL can post in that channel, so treat it like a password.
+
 ## Outside keys: Stripe account tasks (not secrets)
 
 These are done in the [Stripe dashboard](https://dashboard.stripe.com), live mode. Found on

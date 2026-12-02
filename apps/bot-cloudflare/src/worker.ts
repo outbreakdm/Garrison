@@ -43,7 +43,12 @@ interface Env {
   LOG_LEVEL?: string;
   /** The commit being deployed (scripts/cf-config.mjs), for the staff pages. */
   GARRISON_RELEASE?: string;
+  /** Optional Discord webhook for alerts to Garrison staff: the bot's, and "not answering". */
+  STAFF_ALERT_WEBHOOK_URL?: string;
 }
+
+/** Health checks failed in a row before staff hear the bot isn't answering (one a minute). */
+const DOWN_AFTER = 3;
 
 const HEALTH_PORT = 8080;
 
@@ -79,7 +84,19 @@ export class GarrisonBot extends Container<Env> {
     if (env.QM_DAILY_BUDGET_USD) vars.QM_DAILY_BUDGET_USD = env.QM_DAILY_BUDGET_USD;
     if (env.APP_URL) vars.APP_URL = env.APP_URL;
     if (env.GARRISON_RELEASE) vars.GARRISON_RELEASE = env.GARRISON_RELEASE;
+    if (env.STAFF_ALERT_WEBHOOK_URL) vars.STAFF_ALERT_WEBHOOK_URL = env.STAFF_ALERT_WEBHOOK_URL;
     this.envVars = vars;
+  }
+
+  /**
+   * Count health checks failed in a row (kept in this Durable Object's storage, since the
+   * cron is stateless). Returns the count before and after this check.
+   */
+  async noteHealth(ok: boolean): Promise<{ before: number; after: number }> {
+    const before = (await this.ctx.storage.get<number>("failsInRow")) ?? 0;
+    const after = ok ? 0 : before + 1;
+    if (after !== before) await this.ctx.storage.put("failsInRow", after);
+    return { before, after };
   }
 
   /** Never sleep: the bot is busy on its own Discord connection even when this Worker is quiet. */
@@ -116,16 +133,41 @@ export default {
     return new Response("Not found", { status: 404 });
   },
 
-  /** Every minute: start the bot if it isn't running, and confirm it's healthy. */
+  /**
+   * Every minute: start the bot if it isn't running, and confirm it's healthy. Staff hear
+   * (STAFF_ALERT_WEBHOOK_URL) after three failed checks in a row, and again when it's back.
+   */
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
     const bot = getContainer(env.BOT, "garrison");
     ctx.waitUntil(
-      bot
-        .fetch(new Request("http://garrison/healthz"))
-        .then(async (res) => {
+      (async () => {
+        let ok = false;
+        try {
+          const res = await bot.fetch(new Request("http://garrison/healthz"));
+          ok = res.ok;
           if (!res.ok) console.warn("Garrison bot not healthy yet", res.status, await res.text());
-        })
-        .catch((error: unknown) => console.error("Garrison bot health check failed", error)),
+        } catch (error) {
+          console.error("Garrison bot health check failed", error);
+        }
+        if (!env.STAFF_ALERT_WEBHOOK_URL) return;
+        try {
+          const { before, after } = await bot.noteHealth(ok);
+          const content =
+            after === DOWN_AFTER
+              ? `🔴 Garrison isn't answering: ${DOWN_AFTER} health checks failed in a row. Cloudflare keeps trying to start it.`
+              : ok && before >= DOWN_AFTER
+                ? `🟢 Garrison is answering again after ${before} failed checks.`
+                : null;
+          if (content)
+            await fetch(env.STAFF_ALERT_WEBHOOK_URL, {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ content, allowed_mentions: { parse: [] } }),
+            });
+        } catch (error) {
+          console.error("Couldn't send the staff alert", error);
+        }
+      })(),
     );
   },
 } satisfies ExportedHandler<Env>;

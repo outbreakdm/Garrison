@@ -40,7 +40,7 @@ export function auditView(
   session: { userId: string; username: string },
   targetKind: StaffTargetKind,
   targetId: string | null,
-  detail?: string,
+  detail?: string | null,
 ) {
   after(async () => {
     await recordStaffAudit(await getDb(), {
@@ -60,7 +60,7 @@ export async function auditAction(
   action: string,
   targetKind: StaffTargetKind,
   targetId: string | null,
-  detail?: string,
+  detail?: string | null,
 ) {
   await recordStaffAudit(await getDb(), {
     staffId: session.userId,
@@ -77,6 +77,7 @@ export const STAFF_TABS = [
   { href: "/staff", label: "Overview" },
   { href: "/staff/errors", label: "Errors" },
   { href: "/staff/system", label: "System" },
+  { href: "/staff/controls", label: "Controls" },
   { href: "/staff/audit", label: "Audit" },
 ] as const;
 

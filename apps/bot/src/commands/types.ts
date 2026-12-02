@@ -7,6 +7,7 @@ import type {
   RESTPostAPIChatInputApplicationCommandsJSONBody,
   StringSelectMenuInteraction,
 } from "discord.js";
+import type { Controls } from "../lib/controls.js";
 import type { Logger } from "../lib/logger.js";
 import type { Metrics } from "../lib/metrics.js";
 import type { Planner } from "../modules/quartermaster/planner.js";
@@ -24,6 +25,8 @@ export interface BotContext {
   metrics?: Metrics;
   /** The dashboard's address, for links Garrison posts. */
   appUrl?: string;
+  /** Staff kill switches and blocks (lib/controls.ts). Absent in tests: nothing is paused. */
+  controls?: Controls;
 }
 
 export interface Command {

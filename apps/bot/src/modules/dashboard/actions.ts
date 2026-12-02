@@ -20,6 +20,7 @@ import {
   MANAGER_REQUEST_KINDS,
   mayRequest,
   newRefCode,
+  pausedText,
   recordRoleMenuPost,
   resolveAccess,
   saveHealthSnapshot,
@@ -558,6 +559,8 @@ export async function runDashboardAction(
 ): Promise<Outcome> {
   const guild = client.guilds.cache.get(action.guildId);
   if (!guild) return fail("Garrison isn't in that server anymore.");
+  const paused = ctx.controls?.paused(action.guildId, { action: action.kind });
+  if (paused) return fail(pausedText(paused));
   // Garrison staff, from /staff: not a member of the server, so no member checks. Staff only.
   if (action.kind.startsWith("staff_")) {
     if (!(await isStaff(ctx.db, action.requestedById)))
@@ -565,6 +568,13 @@ export async function runDashboardAction(
     switch (action.kind) {
       case "staff_health":
         return doRunHealth(ctx, guild);
+      case "staff_leave":
+        await guild.leave();
+        ctx.logger.info("Left a server at staff's request", {
+          guildId: guild.id,
+          staffId: action.requestedById,
+        });
+        return { ok: true, message: "Garrison left the server." };
       default:
         return fail("Garrison doesn't know that staff request.");
     }

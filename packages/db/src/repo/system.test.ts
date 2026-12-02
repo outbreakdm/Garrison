@@ -96,8 +96,10 @@ describe("system health (migration 0109)", () => {
     await recordWebhook(db, "stripe", true);
     [stripe] = await listWebhookHealth(db);
     expect(stripe).toMatchObject({ failsInRow: 0, fails: 2, oks: 1, lastFail: "Bad signature" });
+    // The bot reads them for its alerts to staff (migration 0110), and can't change them.
     await as("garrison_bot");
-    expect(await refused(exec("SELECT * FROM webhook_health"))).toMatch(/permission denied/);
+    expect(await listWebhookHealth(db)).toHaveLength(1);
+    expect(await refused(exec("UPDATE webhook_health SET fails = 0"))).toMatch(/permission denied/);
   });
 
   it("each side records only its own versions, once", async () => {

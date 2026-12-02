@@ -409,6 +409,7 @@ export const REQUEST_AREAS: Record<DashboardActionKind, AccessArea | null> = {
   web_verify: null,
   // Garrison staff only (the bot checks platform_staff), never anyone in the server.
   staff_health: null,
+  staff_leave: null,
   post_application_panel: "applications",
   application_decide: "applications",
 };

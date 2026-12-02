@@ -5,6 +5,7 @@ import {
   pingDb,
   recordRelease,
   roleProblem,
+  SWITCH_AREAS,
   upsertGuild,
 } from "@garrison/db";
 import { Client, Events, GatewayIntentBits, Partials } from "discord.js";
@@ -12,6 +13,7 @@ import type { BotContext } from "./commands/types.js";
 import { loadEnv } from "./env.js";
 import { handleInteraction } from "./interactions.js";
 
+import { Controls } from "./lib/controls.js";
 import { ErrorLog } from "./lib/error-log.js";
 import { ensureGuild, forgetGuild } from "./lib/guild-registry.js";
 import { startHealthServer } from "./lib/health.js";
@@ -21,6 +23,7 @@ import { watchDatabase } from "./lib/liveness.js";
 import { createLogger } from "./lib/logger.js";
 import { Metrics, maybePruneOperations } from "./lib/metrics.js";
 import { rememberCommandIds } from "./lib/slash.js";
+import { StaffAlerts } from "./lib/staff-alerts.js";
 import { maybePruneStreamRequests } from "./modules/alerts/requests.js";
 import { sweepAlerts } from "./modules/alerts/service.js";
 import { sweepSubRoles } from "./modules/alerts/sub-roles.js";
@@ -81,9 +84,14 @@ import { welcomeJoin, welcomeLeave } from "./modules/welcome/service.js";
 const env = loadEnv();
 /** Warnings and errors for the staff error log (/staff/errors), written every few seconds. */
 const errorLog = new ErrorLog(env.GARRISON_RELEASE ?? null);
+/** Alerts to staff on their Discord webhook (lib/staff-alerts.ts); off without the URL. */
+const alerts = new StaffAlerts(env.STAFF_ALERT_WEBHOOK_URL ?? null);
 const logger = createLogger(env.LOG_LEVEL, () => (level, msg, data) => {
   errorLog.capture(level, msg, data);
+  if (level === "error") alerts.noteError();
 });
+/** Staff kill switches and blocks (/staff/controls), read every half minute. */
+const controls = new Controls();
 /**
  * The bot's connections renew every 10 to 15 minutes, each at its own time. Until 2026-11-19
  * they lived 30 to 60 minutes (postgres-js's default), and something on the way to the pooler
@@ -126,6 +134,7 @@ const ctx: BotContext = {
   metrics: new Metrics(),
   appUrl: env.APP_URL,
   qmDailyBudgetUsd: env.QM_DAILY_BUDGET_USD,
+  controls,
 };
 if (!ctx.planner) logger.info("AI assistant is off: set ANTHROPIC_API_KEY to enable /qm build");
 const alertKeys = {
@@ -215,6 +224,8 @@ let actionsTimer: NodeJS.Timeout | undefined;
 const HEALTH_EVERY_MS = 30 * 60_000;
 let lastHealthSnapshot = 0;
 let flushTimer: NodeJS.Timeout | undefined;
+let controlsTimer: NodeJS.Timeout | undefined;
+let alertsTimer: NodeJS.Timeout | undefined;
 const ERROR_LOG_EVERY_MS = 10_000;
 const errorLogTimer = setInterval(() => void errorLog.flush(db), ERROR_LOG_EVERY_MS);
 /** Each background job's runs, for /staff/system: written every half minute. */
@@ -239,6 +250,8 @@ const inFlight = new Set<string>();
  * sweep, the next sweeps and the heartbeat carry on.
  */
 async function step(name: string, run: () => Promise<unknown>, everyMs?: number) {
+  // Paused by staff for every server (/staff/controls): skipped until resumed.
+  if (controls.paused(null, { step: name })) return;
   if (inFlight.has(name)) {
     logger.warn("Sweep step still running from before; skipped", { step: name });
     return;
@@ -272,6 +285,35 @@ async function step(name: string, run: () => Promise<unknown>, everyMs?: number)
 
 client.once(Events.ClientReady, async (ready) => {
   logger.info(`Online as ${ready.user.tag} in ${ready.guilds.cache.size} servers`);
+  // Staff controls first, then again every half minute: leave any server staff blocked.
+  const applyControls = async () => {
+    const blocked = await controls.refresh(db).catch((error: unknown) => {
+      logger.warn("Couldn't read staff controls", { error });
+      return new Set<string>();
+    });
+    for (const id of blocked) {
+      const guild = ready.guilds.cache.get(id);
+      if (!guild) continue;
+      logger.info("Leaving a server staff blocked", { guildId: id });
+      await guild
+        .leave()
+        .catch((error: unknown) =>
+          logger.error("Couldn't leave a blocked server", { guildId: id, error }),
+        );
+    }
+  };
+  await applyControls();
+  controlsTimer = setInterval(() => void applyControls(), 30_000);
+  // Alerts to staff, every minute (nothing without STAFF_ALERT_WEBHOOK_URL).
+  if (alerts.enabled)
+    alertsTimer = setInterval(() => {
+      const pausedSteps = new Set(
+        Object.values(SWITCH_AREAS)
+          .flatMap((a) => a.steps as readonly string[])
+          .filter((s) => controls.paused(null, { step: s })),
+      );
+      void alerts.check(db, pausedSteps);
+    }, 60_000);
   // The version now running, for /staff/system and "new since this version" on errors.
   if (env.GARRISON_RELEASE) void recordRelease(db, "bot", env.GARRISON_RELEASE);
   // The heartbeat (and the metrics it carries) on its own timer: it says the bot is up even
@@ -500,6 +542,12 @@ client.on(Events.VoiceStateUpdate, (before, after) =>
 );
 
 client.on(Events.GuildCreate, async (guild) => {
+  // A server staff blocked: leave again at once, without a hello.
+  if (controls.guildBlocked(guild.id)) {
+    logger.info("Added to a blocked server; leaving", { guildId: guild.id });
+    await guild.leave().catch(() => {});
+    return;
+  }
   logger.info("Joined server", { guildId: guild.id, members: guild.memberCount });
   const joined = await upsertGuild(db, { id: guild.id, name: guild.name }).catch((error) => {
     logger.error("Could not register guild", { guildId: guild.id, error });
@@ -565,6 +613,8 @@ async function shutdown(reason: string, code = 0) {
   clearInterval(flushTimer);
   clearInterval(errorLogTimer);
   clearInterval(jobsTimer);
+  clearInterval(controlsTimer);
+  clearInterval(alertsTimer);
   await errorLog.flush(db).catch(() => 0);
   await jobs.flush(db).catch(() => {});
   database.stop();

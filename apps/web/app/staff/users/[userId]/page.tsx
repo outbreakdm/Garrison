@@ -5,6 +5,7 @@ import { StaffSearch } from "@/components/StaffSearch";
 import { StaffShell } from "@/components/StaffShell";
 import { isSnowflake } from "@/lib/security";
 import { auditView, requireStaff } from "@/lib/staff";
+import { staffBlockAction } from "../../controls/actions";
 
 export const metadata: Metadata = { title: "Person · Staff" };
 
@@ -239,6 +240,38 @@ export default async function StaffPersonPage({ params }: { params: Promise<{ us
         ) : (
           <p className="muted staff-empty">None.</p>
         )}
+      </section>
+
+      <section className="g-card card-col" id="block" aria-labelledby="block-title">
+        <h2 className="card-title" id="block-title">
+          Block this person
+        </h2>
+        <p className="g-help">
+          Garrison then answers them only with "You can't use Garrison." Undo it from Controls.
+        </p>
+        <form action={staffBlockAction} className="filter-row">
+          <input type="hidden" name="op" value="block" />
+          <input type="hidden" name="kind" value="user" />
+          <input type="hidden" name="id" value={userId} />
+          <label className="g-field staff-grow" htmlFor="block-reason">
+            <span>Why (kept in the audit)</span>
+            <input className="g-input" id="block-reason" name="reason" maxLength={300} required />
+          </label>
+          <label className="g-field" htmlFor="block-confirm">
+            <span>Type their ID again</span>
+            <input
+              className="g-input mono"
+              id="block-confirm"
+              name="confirm"
+              inputMode="numeric"
+              maxLength={20}
+              required
+            />
+          </label>
+          <button type="submit" className="g-btn g-btn--secondary">
+            Block
+          </button>
+        </form>
       </section>
 
       <section className="g-card card-col" aria-labelledby="audit-title">

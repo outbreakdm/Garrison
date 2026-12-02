@@ -19,6 +19,7 @@ import { createTestDb } from "@garrison/db/testing";
 import { type Client, Collection, PermissionFlagsBits } from "discord.js";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { BotContext } from "../../commands/types.js";
+import { Controls } from "../../lib/controls.js";
 import { createLogger } from "../../lib/logger.js";
 import { actionLane, plainOutcome, processDashboardActions } from "./actions.js";
 
@@ -155,6 +156,21 @@ describe("dashboard actions, run by the bot", () => {
     await as("garrison_bot");
     const staff = await run("980000000000000099", { kind: "staff_health", payload: {} });
     expect(staff?.message ?? "").not.toMatch(/staff|Manage Server/);
+  });
+
+  it("refuses a request in an area staff paused, and runs it again once resumed", async () => {
+    const controls = new Controls();
+    ctx.controls = controls;
+    try {
+      controls.set([{ area: "rally", guildId: G, reason: "fixing" }]);
+      const paused = await run(ADMIN, raid(CH, "Paused Raid"));
+      expect(paused).toMatchObject({ status: "failed" });
+      expect(paused?.message).toMatch(/LFG and raids is paused/);
+      controls.set([{ area: "rally", guildId: "980000000000000999", reason: "elsewhere" }]);
+      expect(await run(ADMIN, raid(CH, "Other Server Paused"))).toMatchObject({ status: "done" });
+    } finally {
+      ctx.controls = undefined;
+    }
   });
 
   it("refuses someone who no longer has Manage Server", async () => {
