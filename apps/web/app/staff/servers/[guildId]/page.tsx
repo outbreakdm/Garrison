@@ -1,4 +1,7 @@
 import {
+  aiAllowance,
+  entitlements,
+  FEATURES,
   getHealthSnapshot,
   getPlanDetails,
   getStaffServer,
@@ -7,7 +10,7 @@ import {
   listErrors,
   listSettingsChanges,
   listStaffAudit,
-  poolInfo,
+  listSupplyGrants,
 } from "@garrison/db";
 import type { Metadata } from "next";
 import { formatShort, formatTime } from "@/components/format";
@@ -19,6 +22,7 @@ import { isSnowflake } from "@/lib/security";
 import { auditView, missingPermissions, requireStaff } from "@/lib/staff";
 import {
   staffCancelRequestAction,
+  staffGiveSuppliesAction,
   staffRetryRequestAction,
   staffRunHealthAction,
   staffUndoSettingAction,
@@ -42,7 +46,12 @@ const DONE: Record<string, { text: string; ok: boolean }> = {
   not_retried: { text: "Only a failed request can be sent again.", ok: false },
   cancelled: { text: "Cancelled.", ok: true },
   not_cancelled: { text: "It had already finished.", ok: false },
+  supplies: { text: "Gave the supplies. They last 30 days.", ok: true },
+  supplies_bad: { text: "Give 1 to 1,000 supplies, and say why.", ok: false },
 };
+
+/** A plan limit as a short word: Yes / No, or the number. */
+const limit = (v: boolean | number) => (typeof v === "boolean" ? (v ? "Yes" : "No") : String(v));
 
 /** A value from a settings change, short enough for a table cell. */
 function shown(value: unknown) {
@@ -87,31 +96,35 @@ export default async function StaffServerPage({
 
   const present = !server.leftAt;
   const since7 = new Date(Date.now() - 7 * 86_400_000);
-  const [plan, health, changes, requests, errors, backups, pool, audit, live] = await Promise.all([
-    getPlanDetails(db, guildId),
-    getHealthSnapshot(db, guildId),
-    listSettingsChanges(db, guildId, 25),
-    listDashboardActions(db, guildId, 25),
-    listErrors(db, { since: since7, guildId }, 25),
-    listBackups(db, guildId),
-    poolInfo(db, guildId),
-    listStaffAudit(db, { targetKind: "guild", targetId: guildId, writesOnly: true }, 15),
-    // Asked of Discord now, not the last saved check. Unknown when Discord doesn't answer.
-    present
-      ? Promise.all([
-          botPermissions(guildId),
-          botTopPosition(guildId),
-          guildCounts(guildId).catch(() => null),
-          moduleStates(guildId).catch(() => []),
-        ])
-      : Promise.resolve(null),
-  ]);
+  const [plan, health, changes, requests, errors, backups, ai, grants, audit, live] =
+    await Promise.all([
+      getPlanDetails(db, guildId),
+      getHealthSnapshot(db, guildId),
+      listSettingsChanges(db, guildId, 25),
+      listDashboardActions(db, guildId, 25),
+      listErrors(db, { since: since7, guildId }, 25),
+      listBackups(db, guildId),
+      // As the server sees it; the person asking is staff, so per-person Free limits don't apply.
+      aiAllowance(db, guildId, session.userId).catch(() => null),
+      listSupplyGrants(db, guildId, 15),
+      listStaffAudit(db, { targetKind: "guild", targetId: guildId, writesOnly: true }, 15),
+      // Asked of Discord now, not the last saved check. Unknown when Discord doesn't answer.
+      present
+        ? Promise.all([
+            botPermissions(guildId),
+            botTopPosition(guildId),
+            guildCounts(guildId).catch(() => null),
+            moduleStates(guildId).catch(() => []),
+          ])
+        : Promise.resolve(null),
+    ]);
   const [perms, topRole, counts, modules] = live ?? [null, null, null, []];
   const missing = perms === null ? null : missingPermissions(perms);
   const checks = [
     ...((health?.checks as { status: string; text: string; title?: string }[]) ?? []),
   ].sort((a, b) => (a.status === "ok" ? 1 : 0) - (b.status === "ok" ? 1 : 0));
   const note = done ? DONE[done] : undefined;
+  const allowed = entitlements(plan.plan);
   const undone = new Set(changes.map((c) => c.revertsChangeId).filter(Boolean));
 
   return (
@@ -225,10 +238,6 @@ export default async function StaffServerPage({
                   : "—"}
               </dd>
             </div>
-            <div>
-              <dt>AI assistant</dt>
-              <dd>{pool.tier}</dd>
-            </div>
             {plan.note ? (
               <div>
                 <dt>Note</dt>
@@ -253,6 +262,120 @@ export default async function StaffServerPage({
           </dl>
         </section>
       </div>
+
+      <section className="g-card card-col" id="ai" aria-labelledby="ai-title">
+        <h2 className="card-title" id="ai-title">
+          AI assistant
+        </h2>
+        {ai ? (
+          <dl className="staff-kv">
+            <div>
+              <dt>Tier</dt>
+              <dd>{ai.tier}</dd>
+            </div>
+            <div>
+              <dt>Monthly pool left</dt>
+              <dd>
+                {ai.poolLeft} of {ai.pool}
+                {ai.shared ? " (shared by an Agency plan)" : ""}
+              </dd>
+            </div>
+            <div>
+              <dt>Packs and gifts left</dt>
+              <dd>{ai.packLeft}</dd>
+            </div>
+            <div>
+              <dt>Pool renews</dt>
+              <dd>{formatShort(ai.resetsAt)}</dd>
+            </div>
+          </dl>
+        ) : (
+          <p className="muted">Couldn't read the AI assistant's allowance.</p>
+        )}
+        {grants.length ? (
+          <ul className="staff-list">
+            {grants.map((g) => (
+              <li key={g.id}>
+                <span>{formatShort(g.createdAt)}</span>
+                <span className="mono">{g.pack}</span>
+                <span>
+                  {g.used} of {g.supplies} used
+                </span>
+                <span className="muted">
+                  {g.amountCents ? `$${(g.amountCents / 100).toFixed(2)}` : "free"}
+                  {g.boughtBy ? ` · ${g.boughtBy}` : ""} · until {formatShort(g.expiresAt)}
+                  {g.revokedAt ? " · refunded" : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <form action={staffGiveSuppliesAction} className="filter-row">
+          <input type="hidden" name="guildId" value={guildId} />
+          <label className="g-field" htmlFor="amount">
+            <span>Give supplies</span>
+            <input
+              className="g-input"
+              id="amount"
+              name="amount"
+              type="number"
+              min={1}
+              max={1000}
+              defaultValue={30}
+              required
+            />
+          </label>
+          <label className="g-field staff-grow" htmlFor="why">
+            <span>Why (kept in the audit)</span>
+            <input
+              className="g-input"
+              id="why"
+              name="why"
+              maxLength={300}
+              placeholder="A bug used up their supplies on Dec 2"
+              required
+            />
+          </label>
+          <button type="submit" className="g-btn g-btn--secondary">
+            Give, for 30 days
+          </button>
+        </form>
+      </section>
+
+      <details className="g-card card-col" id="limits">
+        <summary className="card-title">What this plan allows</summary>
+        <p className="g-help">
+          For "why can't they use X?": every limit on Free and Pro, and what this server has now.
+        </p>
+        <div className="table-wrap">
+          <table className="g-table">
+            <thead>
+              <tr>
+                <th scope="col">Feature</th>
+                <th scope="col">Free</th>
+                <th scope="col">Pro</th>
+                <th scope="col">This server</th>
+              </tr>
+            </thead>
+            <tbody>
+              {Object.entries(FEATURES).map(([key, f]) => (
+                <tr key={key}>
+                  <td>
+                    {f.about}
+                    <br />
+                    <span className="g-help mono">{key}</span>
+                  </td>
+                  <td>{limit(f.free)}</td>
+                  <td>{limit(f.pro)}</td>
+                  <td>
+                    <strong>{limit(allowed[key as keyof typeof allowed])}</strong>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
 
       <section className="g-card card-col" id="health" aria-labelledby="health-title">
         <div className="table-card__head">

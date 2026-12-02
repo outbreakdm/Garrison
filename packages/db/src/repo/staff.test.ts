@@ -7,11 +7,15 @@ import { upsertGuild } from "./guilds";
 import { isStaff } from "./plans";
 import {
   findServers,
+  getStaffPerson,
   getStaffServer,
   listStaffAudit,
+  listSupplyGrants,
   recordStaffAudit,
   staffCancelAction,
+  staffGrantSupplies,
   staffRetryAction,
+  topAiSpenders,
 } from "./staff";
 
 let db: Db;
@@ -114,5 +118,78 @@ describe("staff tools S2 (migration 0107)", () => {
     // Not a pending one, and not in another server.
     expect(await staffRetryAction(db, G, String(copy))).toBeNull();
     expect(await staffRetryAction(db, "200000000000000117", queued.action.id)).toBeNull();
+  });
+});
+
+describe("staff tools S3 (migration 0108)", () => {
+  let t: Awaited<ReturnType<typeof createTestDb>>;
+  const as3 = async (role: string) => {
+    await t.exec("RESET ROLE");
+    await t.exec(`SET ROLE ${role}`);
+  };
+  beforeAll(async () => {
+    t = await createTestDb();
+    await as3("garrison_bot");
+    await upsertGuild(t.db, { id: G, name: "Iron Wolves" });
+    await as3("postgres");
+    await t.exec(`INSERT INTO platform_staff (user_id) VALUES ('${STAFF}')`);
+    await t.exec(`
+      INSERT INTO ai_usage (guild_id, feature, requested_by, model, reserved_micros, cost_micros, supplies, created_at)
+      VALUES ('${G}', 'qm_plan', '${USER}', 'm', 1000, 250000, 3, now()),
+             ('${G}', 'qm_plan', '${USER}', 'm', 1000, 500000, 3, now()),
+             ('${G}', 'qm_plan', '${USER}', 'm', 1000, 900000, 3, now() - interval '40 days')`);
+    await t.exec(`
+      INSERT INTO web_sessions (token_hash, user_id, username, expires_at)
+      VALUES ('h1', '${USER}', 'brakk', now() + interval '1 day'),
+             ('h2', '${USER}', 'brakk_old', now() - interval '1 day')`);
+    await t.exec(`
+      INSERT INTO settings_changes (guild_id, module, changes, user_id, username)
+      VALUES ('${G}', 'watch', '{}', '${USER}', 'brakk')`);
+  });
+  afterAll(() => t.close());
+
+  it("only staff give supplies, 1 to 1,000, to a server Garrison knows", async () => {
+    await as3("garrison_web");
+    const id = await staffGrantSupplies(t.db, STAFF, G, 50);
+    expect(id).toBeTruthy();
+    const grants = await listSupplyGrants(t.db, G);
+    expect(grants[0]).toMatchObject({
+      pack: "staff",
+      supplies: 50,
+      amountCents: 0,
+      boughtBy: STAFF,
+    });
+    expect(await refused(staffGrantSupplies(t.db, USER, G, 50))).toMatch(/not staff/);
+    expect(await refused(staffGrantSupplies(t.db, STAFF, G, 0))).toMatch(/1 to 1000/);
+    expect(await refused(staffGrantSupplies(t.db, STAFF, G, 1001))).toMatch(/1 to 1000/);
+    expect(await refused(staffGrantSupplies(t.db, STAFF, "200000000000000999", 5))).toMatch(
+      /unknown server/,
+    );
+    // The dashboard still can't write grants itself.
+    expect(
+      await refused(
+        t.exec(
+          `INSERT INTO supply_grants (guild_id, pack, supplies, amount_cents, stripe_session_id, expires_at) VALUES ('${G}', 'staff', 5, 0, 'x', now())`,
+        ),
+      ),
+    ).toMatch(/permission denied/);
+  });
+
+  it("adds up AI spend per server since a date", async () => {
+    await as3("garrison_web");
+    const top = await topAiSpenders(t.db, new Date(Date.now() - 30 * 86_400_000));
+    expect(top).toEqual([
+      { guildId: G, name: "Iron Wolves", dollars: 0.75, calls: 2, supplies: 6 },
+    ]);
+  });
+
+  it("shows what Garrison holds about a person, without token hashes", async () => {
+    await as3("garrison_web");
+    const person = await getStaffPerson(t.db, USER);
+    expect(person.username).toBe("brakk");
+    expect(person.sessions.map((x) => x.live)).toContain(true);
+    expect(person.sessions.map((x) => x.live)).toContain(false);
+    expect(JSON.stringify(person)).not.toContain("h1");
+    expect(person.servers).toMatchObject([{ guildId: G, name: "Iron Wolves", changes: 1 }]);
   });
 });

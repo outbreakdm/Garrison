@@ -1,4 +1,4 @@
-import { listAllAgencyPlans, listServerPlans } from "@garrison/db";
+import { listAllAgencyPlans, listServerPlans, topAiSpenders, utcMonthStart } from "@garrison/db";
 import type { Metadata } from "next";
 import { StaffSearch } from "@/components/StaffSearch";
 import { StaffShell } from "@/components/StaffShell";
@@ -24,9 +24,10 @@ export default async function StaffPage({
 }) {
   const { session, db } = await requireStaff("/staff");
   auditView(session, "page", "overview");
-  const [servers, agencies, { done }] = await Promise.all([
+  const [servers, agencies, spenders, { done }] = await Promise.all([
     listServerPlans(db),
     listAllAgencyPlans(db),
+    topAiSpenders(db, utcMonthStart()),
     searchParams,
   ]);
   const pro = servers.filter((s) => s.plan === "pro");
@@ -71,6 +72,44 @@ export default async function StaffPage({
           {DONE[done]}
         </div>
       ) : null}
+
+      <section className="g-card table-wrap" aria-labelledby="spend-title">
+        <div className="table-card__head">
+          <h2 className="card-title" id="spend-title">
+            AI assistant spend this month
+          </h2>
+          <span className="muted">
+            ${spenders.reduce((n, x) => n + x.dollars, 0).toFixed(2)} across the top{" "}
+            {spenders.length}
+          </span>
+        </div>
+        {spenders.length ? (
+          <table className="g-table">
+            <thead>
+              <tr>
+                <th scope="col">Server</th>
+                <th scope="col">Spend</th>
+                <th scope="col">Calls</th>
+                <th scope="col">Supplies</th>
+              </tr>
+            </thead>
+            <tbody>
+              {spenders.map((x) => (
+                <tr key={x.guildId}>
+                  <td>
+                    <a href={`/staff/servers/${x.guildId}`}>{x.name}</a>
+                  </td>
+                  <td>${x.dollars.toFixed(2)}</td>
+                  <td>{x.calls}</td>
+                  <td>{x.supplies}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p className="muted staff-empty">No AI use yet this month.</p>
+        )}
+      </section>
 
       <section className="g-card table-wrap" aria-label="Servers and plans">
         <table className="g-table">

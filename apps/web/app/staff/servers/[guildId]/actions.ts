@@ -3,6 +3,7 @@
 import {
   queueDashboardAction,
   staffCancelAction,
+  staffGrantSupplies,
   staffRetryAction,
   undoSettingsChange,
 } from "@garrison/db";
@@ -82,4 +83,20 @@ export async function staffCancelRequestAction(form: FormData) {
   const cancelled = await staffCancelAction(db, session.userId, id);
   await auditAction(session, "cancel_request", "guild", guildId, `request ${id}`);
   back(guildId, cancelled ? "cancelled" : "not_cancelled", "requests");
+}
+
+/** Give the server AI supplies (1 to 1,000, 30 days), with why, for the audit. */
+export async function staffGiveSuppliesAction(form: FormData) {
+  const { guildId } = ids(form);
+  if (!guildId) redirect("/staff");
+  const { session, db } = await staffActor(`/staff/servers/${guildId}`);
+  const amount = Number(form.get("amount"));
+  const why = String(form.get("why") ?? "")
+    .trim()
+    .slice(0, 300);
+  if (!Number.isInteger(amount) || amount < 1 || amount > 1000 || !why)
+    back(guildId, "supplies_bad", "ai");
+  const grant = await staffGrantSupplies(db, session.userId, guildId, amount);
+  await auditAction(session, "give_supplies", "guild", guildId, `${amount} supplies: ${why}`);
+  back(guildId, grant ? "supplies" : "supplies_bad", "ai");
 }

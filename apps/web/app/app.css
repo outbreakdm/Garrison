@@ -4784,3 +4784,6 @@ button.list-rows__remove:focus-visible {
   font-weight: 650;
   text-decoration: none;
 }
+.staff-grow {
+  flex: 1 1 260px;
+}

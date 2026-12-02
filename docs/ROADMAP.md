@@ -470,10 +470,16 @@ transcripts, no message text): settings, metadata and logs only.
       are listed but **not restorable by staff**: a restore recreates roles and channels and
       stays owner-only, as on the dashboard. Retry sends the request again as its requester
       (the bot re-checks their access). Tabs: Overview, Errors, Audit (more as phases land).
-- [ ] **S3. Users, billing and entitlements.** `/staff/users/[id]`: dashboard sign-ins, linked
+- [x] **S3. Users, billing and entitlements.** `/staff/users/[id]`: dashboard sign-ins, linked
       accounts, votes, Agency plans, servers they acted on. On the server page: plan timeline,
       link to the Stripe customer, the plan's limits next to what the server uses, **Give AI
       supplies** (`staff_grant_supplies()`), and the top AI spenders this month on Overview.
+      Done 2026-12-02 (migration 0108; not deployed). There is no per-server log of plan
+      changes in the database (Stripe keeps the subscription history), so the server page shows
+      the current plan, the Stripe customer link and every supply grant (packs, votes, staff
+      gifts) instead of a timeline. Limits are shown for every feature; usage only for the AI
+      assistant (pool and packs left). Staff gifts: 1 to 1,000 supplies, 30 days, why kept in
+      the audit.
 - [ ] **S4. System health.** `job_runs` (every sweep step: last run, last success, last
       error, duration; overdue when not run in 3× its period), `webhook_health` (Stripe,
       Twitch, Top.gg, DBL: last success, last failure, failures in a row), `releases` (each
@@ -2072,3 +2078,6 @@ Decided (2026-11-12, owner):
   `staff_health`, `staff_cancel_action()`, the bot reads `platform_staff`), search, server page
   with live Discord check, health re-run, undo, retry and cancel, and the audit page. Tests,
   type-check and Biome pass; every button checked in a local preview.
+- 2026-12-02: S3 built (not deployed): migration 0108 `staff_grant_supplies()`, `/staff/users/[id]`,
+  AI allowance, supply grants, Give supplies and plan limits on the server page, top AI
+  spenders on Overview. Tests, type-check and Biome pass; checked in a local preview.

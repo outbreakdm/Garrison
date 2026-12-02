@@ -66,7 +66,7 @@ export default async function StaffErrorPage({ params }: { params: Promise<{ cod
             <div>
               <dt>User</dt>
               <dd className="mono">
-                {e.userId ? <a href={`/staff/find?q=${e.userId}`}>{e.userId}</a> : "—"}
+                {e.userId ? <a href={`/staff/users/${e.userId}`}>{e.userId}</a> : "—"}
               </dd>
             </div>
             <div>

@@ -23,8 +23,7 @@ export default async function StaffFindPage({
   if (q) {
     if (isSnowflake(q)) {
       if (await getStaffServer(db, q)) redirect(`/staff/servers/${q}`);
-      // People get their own page in S3; until then, their errors.
-      redirect(`/staff/errors?user=${q}&days=30`);
+      redirect(`/staff/users/${q}`);
     }
     const ref = readRefCode(q) ?? readWebRef(q);
     if (ref) redirect(`/staff/errors/${encodeURIComponent(ref)}`);

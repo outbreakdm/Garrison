@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Audit · Staff" };
 function target(kind: string, id: string | null) {
   if (!id) return kind;
   if (kind === "guild") return <a href={`/staff/servers/${id}`}>{id}</a>;
-  if (kind === "user") return <a href={`/staff/find?q=${id}`}>{id}</a>;
+  if (kind === "user") return <a href={`/staff/users/${id}`}>{id}</a>;
   if (kind === "error") return <a href={`/staff/errors/${encodeURIComponent(id)}`}>{id}</a>;
   return id;
 }
