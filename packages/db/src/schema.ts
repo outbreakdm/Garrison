@@ -3336,3 +3336,70 @@ export const staffAudit = pgTable(
   ],
 ).enableRLS();
 export type StaffAuditRow = typeof staffAudit.$inferSelect;
+
+/**
+ * The bot's background jobs (each sweep step, the dashboard request queue, the health
+ * snapshot): when each last ran, worked and failed, for /staff/system. One row per job, kept
+ * current by the bot; a job is overdue when it hasn't worked in three of its periods.
+ */
+export const jobRuns = pgTable(
+  "job_runs",
+  {
+    name: text("name").primaryKey(),
+    /** How often it should run, in milliseconds. */
+    everyMs: integer("every_ms").notNull(),
+    lastStartedAt: timestamp("last_started_at", { withTimezone: true }),
+    lastOkAt: timestamp("last_ok_at", { withTimezone: true }),
+    lastErrorAt: timestamp("last_error_at", { withTimezone: true }),
+    lastError: text("last_error"),
+    lastMs: integer("last_ms"),
+    runs: bigint("runs", { mode: "number" }).notNull().default(0),
+    errors: bigint("errors", { mode: "number" }).notNull().default(0),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check(
+      "job_runs_sizes",
+      sql`length(${t.name}) <= 80 AND coalesce(length(${t.lastError}), 0) <= 500`,
+    ),
+  ],
+).enableRLS();
+export type JobRun = typeof jobRuns.$inferSelect;
+
+/**
+ * The webhooks other services send the dashboard (Stripe, Twitch, Top.gg, discordbotlist.com):
+ * the last good and bad delivery, and bad ones in a row, so a silently broken one shows up.
+ */
+export const webhookHealth = pgTable(
+  "webhook_health",
+  {
+    source: text("source").primaryKey(),
+    lastOkAt: timestamp("last_ok_at", { withTimezone: true }),
+    lastFailAt: timestamp("last_fail_at", { withTimezone: true }),
+    lastFail: text("last_fail"),
+    failsInRow: integer("fails_in_row").notNull().default(0),
+    oks: bigint("oks", { mode: "number" }).notNull().default(0),
+    fails: bigint("fails", { mode: "number" }).notNull().default(0),
+  },
+  (t) => [
+    check("webhook_health_source", sql`${t.source} IN ('stripe', 'twitch', 'topgg', 'dbl')`),
+    check("webhook_health_sizes", sql`coalesce(length(${t.lastFail}), 0) <= 300`),
+  ],
+).enableRLS();
+export type WebhookHealth = typeof webhookHealth.$inferSelect;
+
+/** Each version of the bot and the dashboard, when it was first seen running. */
+export const releases = pgTable(
+  "releases",
+  {
+    component: text("component").notNull(),
+    version: text("version").notNull(),
+    firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.component, t.version] }),
+    check("releases_component", sql`${t.component} IN ('bot', 'web')`),
+    check("releases_version", sql`length(${t.version}) BETWEEN 1 AND 64`),
+  ],
+).enableRLS();
+export type Release = typeof releases.$inferSelect;

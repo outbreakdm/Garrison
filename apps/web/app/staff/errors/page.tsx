@@ -1,4 +1,4 @@
-import { listErrorGroups, listErrors, readRefCode, readWebRef } from "@garrison/db";
+import { listErrorGroups, listErrors, listReleases, readRefCode, readWebRef } from "@garrison/db";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { formatShort, formatTime } from "@/components/format";
@@ -31,10 +31,13 @@ export default async function StaffErrorsPage({
   const fingerprint = q.fp && /^[0-9a-f]{16}$/.test(q.fp) ? q.fp : undefined;
   const since = new Date(Date.now() - days * 86_400_000);
   const filter = { since, source, level, guildId, userId, fingerprint } as const;
-  const [groups, single] = await Promise.all([
+  const [groups, single, releases] = await Promise.all([
     fingerprint ? Promise.resolve([]) : listErrorGroups(db, filter),
     fingerprint ? listErrors(db, filter, 100) : Promise.resolve([]),
+    listReleases(db, 1),
   ]);
+  // A problem first seen after the newest version started is likely that version's.
+  const latest = releases[0];
   const total = groups.reduce((n, g) => n + g.count, 0);
   const link = (over: Record<string, string | undefined>) => {
     const p = new URLSearchParams();
@@ -175,6 +178,17 @@ export default async function StaffErrorsPage({
                         {g.source === "web" ? "Dashboard" : "Bot"}
                       </span>{" "}
                       <span className="mono">{g.context ?? ""}</span>
+                      {latest && g.firstAt >= latest.firstSeenAt ? (
+                        <>
+                          {" "}
+                          <span
+                            className="g-badge g-badge--intel"
+                            title={`First seen after ${latest.version} started`}
+                          >
+                            New
+                          </span>
+                        </>
+                      ) : null}
                     </td>
                     <td>
                       <a href={link({ fp: g.fingerprint })}>{g.message}</a>

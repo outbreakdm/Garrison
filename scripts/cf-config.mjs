@@ -53,7 +53,11 @@ function fill(path, swaps) {
   console.log(`Configured ${path}`);
 }
 
+// The commit being deployed (GitHub sets GITHUB_SHA), so errors and jobs show which version.
+const release = JSON.stringify((process.env.GITHUB_SHA ?? "").slice(0, 7) || "dev");
+
 fill("apps/web/wrangler.jsonc", [
+  ['"GARRISON_RELEASE": "dev"', `"GARRISON_RELEASE": ${release}`],
   ['"APP_URL": "https://dash.example.com"', `"APP_URL": ${JSON.stringify(appUrl)}`],
   ['"DISCORD_CLIENT_ID": "000000000000000000"', `"DISCORD_CLIENT_ID": ${JSON.stringify(clientId)}`],
   ['"id": "00000000000000000000000000000000"', `"id": ${JSON.stringify(hyperdriveId)}`],
@@ -75,6 +79,7 @@ fill("apps/web/wrangler.jsonc", [
     : []),
 ]);
 fill("apps/bot-cloudflare/wrangler.jsonc", [
+  ['"GARRISON_RELEASE": "dev"', `"GARRISON_RELEASE": ${release}`],
   ['"DISCORD_CLIENT_ID": "000000000000000000"', `"DISCORD_CLIENT_ID": ${JSON.stringify(clientId)}`],
   ['"APP_URL": "https://dash.example.com"', `"APP_URL": ${JSON.stringify(appUrl)}`],
 ]);

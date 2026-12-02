@@ -123,7 +123,7 @@ export function interactionKind(interaction: Interaction): string {
   if (interaction.isChatInputCommand()) {
     const group = interaction.options.getSubcommandGroup(false);
     const sub = interaction.options.getSubcommand(false);
-    return ["/" + interaction.commandName, group, sub].filter(Boolean).join(" ");
+    return [`/${interaction.commandName}`, group, sub].filter(Boolean).join(" ");
   }
   if (interaction.isButton()) return `button ${interaction.customId.split(":")[0]}`;
   if (interaction.isModalSubmit()) return `form ${interaction.customId.split(":")[0]}`;

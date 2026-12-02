@@ -1,6 +1,6 @@
 import "server-only";
 import { inviteSettings } from "@garrison/brand";
-import { isStaff, recordStaffAudit, type StaffTargetKind } from "@garrison/db";
+import { isStaff, recordRelease, recordStaffAudit, type StaffTargetKind } from "@garrison/db";
 import { notFound, redirect } from "next/navigation";
 import { after } from "next/server";
 import { getDb } from "./db";
@@ -14,6 +14,12 @@ export async function requireStaff(next: string) {
   const session = await requireSession(next);
   const db = await getDb();
   if (!(await isStaff(db, session.userId))) notFound();
+  // The dashboard version now running, first seen when staff next open a page (S4).
+  const release = process.env.GARRISON_RELEASE;
+  if (release)
+    after(async () => {
+      await recordRelease(await getDb(), "web", release);
+    });
   return { session, db };
 }
 
@@ -70,6 +76,7 @@ export async function auditAction(
 export const STAFF_TABS = [
   { href: "/staff", label: "Overview" },
   { href: "/staff/errors", label: "Errors" },
+  { href: "/staff/system", label: "System" },
   { href: "/staff/audit", label: "Audit" },
 ] as const;
 

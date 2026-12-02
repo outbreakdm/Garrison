@@ -22,7 +22,9 @@
   "vars": {
     // Public settings only. APP_URL must match the OAuth2 redirect in the Developer Portal.
     "APP_URL": "https://dash.example.com",
-    "DISCORD_CLIENT_ID": "000000000000000000"
+    "DISCORD_CLIENT_ID": "000000000000000000",
+    // The commit being deployed, filled in by scripts/cf-config.mjs (shown on the staff pages).
+    "GARRISON_RELEASE": "dev"
   },
   // Pooled connection to Supabase as the garrison_web role. Create it with:
   //   wrangler hyperdrive create garrison-web --connection-string="<garrison_web direct string>"

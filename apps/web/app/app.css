@@ -4787,3 +4787,22 @@ button.list-rows__remove:focus-visible {
 .staff-grow {
   flex: 1 1 260px;
 }
+/* Staff system page: errors per hour as SVG bars (S4). Sizes are attributes: the CSP blocks
+   inline styles. */
+.staff-bars {
+  display: block;
+  inline-size: 100%;
+  block-size: 120px;
+  border-bottom: 1px solid var(--line);
+}
+.staff-bars__warn {
+  fill: color-mix(in srgb, var(--caution) 45%, transparent);
+}
+.staff-bars__err {
+  fill: var(--alert);
+}
+.staff-bars__release {
+  stroke: var(--accent-strong);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}

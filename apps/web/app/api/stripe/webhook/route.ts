@@ -7,6 +7,7 @@ import {
   stripe,
   verifyEvent,
 } from "@/lib/billing";
+import { watchWebhook } from "@/lib/webhooks";
 
 export const dynamic = "force-dynamic";
 
@@ -101,7 +102,7 @@ async function riskSubscription(event: Stripe.Event): Promise<string | null> {
  * Writes go through the garrison_billing login, which can do nothing but call the
  * billing functions. Each event is recorded once, after it's applied.
  */
-export async function POST(request: Request) {
+async function receive(request: Request): Promise<Response> {
   let event: Stripe.Event;
   try {
     event = await verifyEvent(await request.text(), request.headers.get("stripe-signature"));
@@ -132,3 +133,6 @@ export async function POST(request: Request) {
   await recordBillingEvent(db, event.id, event.type);
   return Response.json({ received: true });
 }
+
+/** Every delivery counts toward /staff/system (lib/webhooks.ts). */
+export const POST = watchWebhook("stripe", receive);

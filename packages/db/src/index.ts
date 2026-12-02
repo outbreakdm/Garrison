@@ -69,6 +69,7 @@ export * from "./repo/starboard";
 export * from "./repo/stats";
 export * from "./repo/stream-requests";
 export * from "./repo/suggestions";
+export * from "./repo/system";
 export * from "./repo/templates";
 export * from "./repo/ticket-analytics";
 export * from "./repo/tickets";
@@ -104,6 +105,7 @@ export type {
   Guild,
   HealthSnapshot,
   InsightsShare,
+  JobRun,
   LedgerEvent,
   LedgerRow,
   LedgerSettings,
@@ -145,6 +147,7 @@ export type {
   RallySettings,
   RankReward,
   RanksSettings,
+  Release,
   RoleMenuPost,
   RosterCharacter,
   RosterMember,
@@ -172,6 +175,7 @@ export type {
   Voter,
   Wallet,
   WatchSettings,
+  WebhookHealth,
   WebSession,
 } from "./schema";
 export * as schema from "./schema";

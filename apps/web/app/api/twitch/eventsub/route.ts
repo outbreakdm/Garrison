@@ -7,6 +7,7 @@ import {
 import { getDb } from "@/lib/db";
 import { env } from "@/lib/env";
 import { verifyTwitchMessage } from "@/lib/twitch-verify";
+import { watchWebhook } from "@/lib/webhooks";
 
 /**
  * Twitch's webhooks for subscriber roles (EventSub). Only messages signed with Garrison's
@@ -17,7 +18,7 @@ import { verifyTwitchMessage } from "@/lib/twitch-verify";
 const ID = /^\d{1,20}$/;
 const TIERS = new Set(["1000", "2000", "3000"]);
 
-export async function POST(request: Request) {
+async function receive(request: Request): Promise<Response> {
   const secret = env().TWITCH_EVENTSUB_SECRET;
   if (!secret) return new Response("Not set up", { status: 404 });
   const body = await request.text();
@@ -77,3 +78,6 @@ export async function POST(request: Request) {
   }
   return new Response(null, { status: 204 });
 }
+
+/** Every delivery counts toward /staff/system (lib/webhooks.ts). */
+export const POST = watchWebhook("twitch", receive);

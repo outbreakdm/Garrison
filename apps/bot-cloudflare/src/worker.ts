@@ -41,6 +41,8 @@ interface Env {
   QM_DAILY_BUDGET_USD?: string;
   DBL_SLUG?: string;
   LOG_LEVEL?: string;
+  /** The commit being deployed (scripts/cf-config.mjs), for the staff pages. */
+  GARRISON_RELEASE?: string;
 }
 
 const HEALTH_PORT = 8080;
@@ -76,6 +78,7 @@ export class GarrisonBot extends Container<Env> {
     if (env.QM_SMART_MODEL) vars.QM_SMART_MODEL = env.QM_SMART_MODEL;
     if (env.QM_DAILY_BUDGET_USD) vars.QM_DAILY_BUDGET_USD = env.QM_DAILY_BUDGET_USD;
     if (env.APP_URL) vars.APP_URL = env.APP_URL;
+    if (env.GARRISON_RELEASE) vars.GARRISON_RELEASE = env.GARRISON_RELEASE;
     this.envVars = vars;
   }
 

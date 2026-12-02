@@ -10,7 +10,9 @@
   "vars": {
     "DISCORD_CLIENT_ID": "000000000000000000",
     "APP_URL": "https://dash.example.com",
-    "LOG_LEVEL": "info"
+    "LOG_LEVEL": "info",
+    // The commit being deployed, filled in by scripts/cf-config.mjs (shown on the staff pages).
+    "GARRISON_RELEASE": "dev"
   },
   "containers": [
     {

@@ -2,6 +2,7 @@ import { parseTopggVote, recordVote } from "@garrison/db";
 import { getDb } from "@/lib/db";
 import { env } from "@/lib/env";
 import { verifySharedSecret, verifyTopggSignature } from "@/lib/vote-verify";
+import { watchWebhook } from "@/lib/webhooks";
 
 /**
  * Top.gg's vote webhook. Signed v1 webhooks (`x-topgg-signature`) and the older v0 ones (the
@@ -9,7 +10,7 @@ import { verifySharedSecret, verifyTopggSignature } from "@/lib/vote-verify";
  * a 403. The vote is recorded once (a retry is a no-op) and answered at once, since Top.gg
  * stops retrying after a few seconds; the bot pays the reward on its next sweep.
  */
-export async function POST(request: Request) {
+async function receive(request: Request): Promise<Response> {
   const secret = env().TOPGG_WEBHOOK_SECRET;
   if (!secret) return new Response("Not set up", { status: 404 });
   const body = await request.text();
@@ -30,3 +31,6 @@ export async function POST(request: Request) {
   if (vote) await recordVote(await getDb(), vote);
   return new Response(null, { status: 204 });
 }
+
+/** Every delivery counts toward /staff/system (lib/webhooks.ts). */
+export const POST = watchWebhook("topgg", receive);

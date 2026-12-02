@@ -480,11 +480,15 @@ transcripts, no message text): settings, metadata and logs only.
       gifts) instead of a timeline. Limits are shown for every feature; usage only for the AI
       assistant (pool and packs left). Staff gifts: 1 to 1,000 supplies, 30 days, why kept in
       the audit.
-- [ ] **S4. System health.** `job_runs` (every sweep step: last run, last success, last
+- [x] **S4. System health.** `job_runs` (every sweep step: last run, last success, last
       error, duration; overdue when not run in 3× its period), `webhook_health` (Stripe,
       Twitch, Top.gg, DBL: last success, last failure, failures in a row), `releases` (each
       bot and dashboard version as it starts). `/staff/system`: heartbeat, response times,
       waiting dashboard requests, errors per hour against releases, jobs, webhooks.
+      Done 2026-12-02 (migration 0109; not deployed). The deploy fills `GARRISON_RELEASE` with
+      the commit (scripts/cf-config.mjs) for both Workers; the bot records its version at start,
+      the dashboard when staff next open a page. The error log marks problems first seen after
+      the newest version "New". Webhook "bad" includes refused signatures and "not set up".
 - [ ] **S5. Controls.** `platform_switches`: pause an area (AI assistant, economy, tickets,
       giveaways, alerts, voice rooms, LFG and raids, ranks, verification, everything) for all
       servers or one; the bot answers paused commands, buttons and dashboard requests with a
@@ -2081,3 +2085,7 @@ Decided (2026-11-12, owner):
 - 2026-12-02: S3 built (not deployed): migration 0108 `staff_grant_supplies()`, `/staff/users/[id]`,
   AI allowance, supply grants, Give supplies and plan limits on the server page, top AI
   spenders on Overview. Tests, type-check and Biome pass; checked in a local preview.
+- 2026-12-02: S4 built (not deployed): migration 0109 (`job_runs`, `webhook_health`, `releases`),
+  the bot tracks every sweep step and the request queue, the four webhook routes record each
+  delivery, `/staff/system` (heartbeat, uptime, reply time, queue, errors per hour as SVG
+  bars, jobs, webhooks, versions). Tests, type-check and Biome pass; checked in a local preview.

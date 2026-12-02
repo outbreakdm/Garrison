@@ -3,6 +3,7 @@ import {
   describeDbRole,
   markGuildLeft,
   pingDb,
+  recordRelease,
   roleProblem,
   upsertGuild,
 } from "@garrison/db";
@@ -15,6 +16,7 @@ import { ErrorLog } from "./lib/error-log.js";
 import { ensureGuild, forgetGuild } from "./lib/guild-registry.js";
 import { startHealthServer } from "./lib/health.js";
 import { sayHello } from "./lib/hello.js";
+import { JobTracker } from "./lib/jobs.js";
 import { watchDatabase } from "./lib/liveness.js";
 import { createLogger } from "./lib/logger.js";
 import { Metrics, maybePruneOperations } from "./lib/metrics.js";
@@ -215,6 +217,9 @@ let lastHealthSnapshot = 0;
 let flushTimer: NodeJS.Timeout | undefined;
 const ERROR_LOG_EVERY_MS = 10_000;
 const errorLogTimer = setInterval(() => void errorLog.flush(db), ERROR_LOG_EVERY_MS);
+/** Each background job's runs, for /staff/system: written every half minute. */
+const jobs = new JobTracker();
+const jobsTimer = setInterval(() => void jobs.flush(db), 30_000);
 
 /** The longest one sweep step may hold up the others; it keeps running on its own after. */
 const STEP_LIMIT_MS = 45_000;
@@ -233,15 +238,23 @@ const inFlight = new Set<string>();
  * (Discord, a game API) is logged by name and left to finish on its own, so the rest of the
  * sweep, the next sweeps and the heartbeat carry on.
  */
-async function step(name: string, run: () => Promise<unknown>) {
+async function step(name: string, run: () => Promise<unknown>, everyMs?: number) {
   if (inFlight.has(name)) {
     logger.warn("Sweep step still running from before; skipped", { step: name });
     return;
   }
   inFlight.add(name);
   const started = Date.now();
+  // A repeating step (everyMs) is tracked for /staff/system; one-off startup steps aren't.
+  if (everyMs) jobs.started(name, everyMs);
   const work = run()
-    .catch((error: unknown) => logger.error(`${name} failed`, { step: name, error }))
+    .then(() => {
+      if (everyMs) jobs.ok(name, everyMs, Date.now() - started);
+    })
+    .catch((error: unknown) => {
+      if (everyMs) jobs.failed(name, everyMs, Date.now() - started, error);
+      logger.error(`${name} failed`, { step: name, error });
+    })
     .finally(() => {
       inFlight.delete(name);
       const ms = Date.now() - started;
@@ -259,6 +272,8 @@ async function step(name: string, run: () => Promise<unknown>) {
 
 client.once(Events.ClientReady, async (ready) => {
   logger.info(`Online as ${ready.user.tag} in ${ready.guilds.cache.size} servers`);
+  // The version now running, for /staff/system and "new since this version" on errors.
+  if (env.GARRISON_RELEASE) void recordRelease(db, "bot", env.GARRISON_RELEASE);
   // The heartbeat (and the metrics it carries) on its own timer: it says the bot is up even
   // while a slow sweep step is still waiting on someone else.
   flushTimer = setInterval(
@@ -286,36 +301,40 @@ client.once(Events.ClientReady, async (ready) => {
     if (sweeping) return;
     sweeping = true;
     try {
-      await step("Lockdown sweep", () => sweepExpiredLockdowns(ctx, ready));
-      await step("Rally sweep", () => sweepRally(ctx, ready));
-      await step("Ops sweep", () => sweepOps(ctx, ready));
-      await step("Voice XP", () => sweepVoiceXp(ctx, ready));
-      await step("Voice rooms sweep", () => sweepVoiceRooms(ctx, ready));
-      await step("Stat roles", () => sweepStatRoles(ctx, ready));
+      await step("Lockdown sweep", () => sweepExpiredLockdowns(ctx, ready), SWEEP_INTERVAL_MS);
+      await step("Rally sweep", () => sweepRally(ctx, ready), SWEEP_INTERVAL_MS);
+      await step("Ops sweep", () => sweepOps(ctx, ready), SWEEP_INTERVAL_MS);
+      await step("Voice XP", () => sweepVoiceXp(ctx, ready), SWEEP_INTERVAL_MS);
+      await step("Voice rooms sweep", () => sweepVoiceRooms(ctx, ready), SWEEP_INTERVAL_MS);
+      await step("Stat roles", () => sweepStatRoles(ctx, ready), SWEEP_INTERVAL_MS);
       // Run on their own: a rename or a rule Discord makes wait mustn't hold up the rest.
       sweepServerStats(ctx, ready);
       sweepPatterns(ctx, ready);
       sweepEconomy(ctx, ready);
-      await step("Scheduled messages", () => sweepMessages(ctx, ready));
-      await step("Alert sweep", () => sweepAlerts(ctx, ready, alertKeys));
-      await step("Subscriber roles", () => sweepSubRoles(ctx, ready));
-      await step("Weekly backups", () => sweepWeeklyBackups(ctx, ready));
-      await step("Temporary ban sweep", () => liftExpiredBans(ctx, ready));
-      await step("Giveaway sweep", () => sweepGiveaways(ctx, ready));
-      await step("Ticket sweep", () => sweepTickets(ctx, ready));
-      await step("Utilities sweep", () => sweepUtilities(ctx, ready));
-      await step("Birthdays", () => sweepBirthdays(ctx, ready));
-      await step("Votes", () => sweepVotes(ctx, ready));
-      await step("Ledger prune", () => maybePruneLedger(ctx));
-      await step("Verification answers prune", () => maybePruneAnswers(ctx));
-      await step("Applications prune", () => maybePruneApplications(ctx));
-      await step("Stream requests prune", () => maybePruneStreamRequests(ctx));
-      await step("Insights prune", () => maybePruneInsights(ctx));
-      await step("Operations prune", () => maybePruneOperations(ctx));
-      await step("Game stats refresh", () => refreshOsrs(ctx, gameStatKeys));
+      await step("Scheduled messages", () => sweepMessages(ctx, ready), SWEEP_INTERVAL_MS);
+      await step("Alert sweep", () => sweepAlerts(ctx, ready, alertKeys), SWEEP_INTERVAL_MS);
+      await step("Subscriber roles", () => sweepSubRoles(ctx, ready), SWEEP_INTERVAL_MS);
+      await step("Weekly backups", () => sweepWeeklyBackups(ctx, ready), SWEEP_INTERVAL_MS);
+      await step("Temporary ban sweep", () => liftExpiredBans(ctx, ready), SWEEP_INTERVAL_MS);
+      await step("Giveaway sweep", () => sweepGiveaways(ctx, ready), SWEEP_INTERVAL_MS);
+      await step("Ticket sweep", () => sweepTickets(ctx, ready), SWEEP_INTERVAL_MS);
+      await step("Utilities sweep", () => sweepUtilities(ctx, ready), SWEEP_INTERVAL_MS);
+      await step("Birthdays", () => sweepBirthdays(ctx, ready), SWEEP_INTERVAL_MS);
+      await step("Votes", () => sweepVotes(ctx, ready), SWEEP_INTERVAL_MS);
+      await step("Ledger prune", () => maybePruneLedger(ctx), SWEEP_INTERVAL_MS);
+      await step("Verification answers prune", () => maybePruneAnswers(ctx), SWEEP_INTERVAL_MS);
+      await step("Applications prune", () => maybePruneApplications(ctx), SWEEP_INTERVAL_MS);
+      await step("Stream requests prune", () => maybePruneStreamRequests(ctx), SWEEP_INTERVAL_MS);
+      await step("Insights prune", () => maybePruneInsights(ctx), SWEEP_INTERVAL_MS);
+      await step("Operations prune", () => maybePruneOperations(ctx), SWEEP_INTERVAL_MS);
+      await step("Game stats refresh", () => refreshOsrs(ctx, gameStatKeys), SWEEP_INTERVAL_MS);
       if (Date.now() - lastHealthSnapshot > HEALTH_EVERY_MS) {
         lastHealthSnapshot = Date.now();
-        await step("Health snapshot", () => snapshotAllHealth(ctx, ready.guilds.cache.values()));
+        await step(
+          "Health snapshot",
+          () => snapshotAllHealth(ctx, ready.guilds.cache.values()),
+          HEALTH_EVERY_MS,
+        );
       }
     } finally {
       sweeping = false;
@@ -337,9 +356,14 @@ client.once(Events.ClientReady, async (ready) => {
     try {
       do {
         again = false;
-        const pass = processDashboardActions(ctx, ready).catch((error) =>
-          logger.error("Dashboard actions failed", { error }),
-        );
+        const passStarted = Date.now();
+        jobs.started("Dashboard requests", ACTIONS_INTERVAL_MS);
+        const pass = processDashboardActions(ctx, ready)
+          .then(() => jobs.ok("Dashboard requests", ACTIONS_INTERVAL_MS, Date.now() - passStarted))
+          .catch((error) => {
+            jobs.failed("Dashboard requests", ACTIONS_INTERVAL_MS, Date.now() - passStarted, error);
+            logger.error("Dashboard actions failed", { error });
+          });
         let timer: NodeJS.Timeout | undefined;
         const late = new Promise<"late">((resolve) => {
           timer = setTimeout(() => resolve("late"), PASS_LIMIT_MS);
@@ -540,7 +564,9 @@ async function shutdown(reason: string, code = 0) {
   clearInterval(actionsTimer);
   clearInterval(flushTimer);
   clearInterval(errorLogTimer);
+  clearInterval(jobsTimer);
   await errorLog.flush(db).catch(() => 0);
+  await jobs.flush(db).catch(() => {});
   database.stop();
   health?.close();
   await client.destroy().catch(() => {});
