@@ -1,4 +1,5 @@
 import { brand, inviteUrl } from "@garrison/brand";
+import { newRefCode } from "@garrison/db";
 import { type Interaction, MessageFlags } from "discord.js";
 import { buttons, commandsByName, modals, selects } from "./commands/index.js";
 import type { BotContext } from "./commands/types.js";
@@ -8,8 +9,10 @@ import { onModmailPick } from "./modules/tickets/modmail.js";
 import { onVoteButton } from "./modules/votes/command.js";
 import { VOTE_PREFIX } from "./modules/votes/service.js";
 
-// Angle brackets stop Discord unfurling the invite into a large card.
-const FAILURE = `Something went wrong on my side. Try again in a moment.\n-# Keeps happening? Tell us in the support server: <${brand.supportUrl}>`;
+// Angle brackets stop Discord unfurling the invite into a large card. The reference finds this
+// exact error in the staff error log (/staff/errors).
+export const failureText = (ref: string) =>
+  `Something went wrong on my side. Try again in a moment.\n-# Keeps happening? Tell us in the support server with reference \`${ref}\`: <${brand.supportUrl}>`;
 
 export async function handleInteraction(interaction: Interaction, ctx: BotContext) {
   if (interaction.isAutocomplete()) {
@@ -92,21 +95,40 @@ export async function handleInteraction(interaction: Interaction, ctx: BotContex
     const handler = buttons.find((b) => interaction.customId.startsWith(`${b.prefix}:`));
     if (handler) await handler.execute(interaction, ctx);
   } catch (error) {
+    const ref = newRefCode();
     ctx.logger.error("Interaction failed", {
+      ref,
       guildId: interaction.guildId,
-      kind: interaction.isChatInputCommand() ? `/${interaction.commandName}` : interaction.customId,
+      userId: interaction.user.id,
+      kind: interactionKind(interaction),
       error,
     });
     try {
       if (interaction.deferred || interaction.replied) {
-        await interaction.followUp(notice(FAILURE, "alert"));
+        await interaction.followUp(notice(failureText(ref), "alert"));
       } else {
-        await interaction.reply(notice(FAILURE, "alert"));
+        await interaction.reply(notice(failureText(ref), "alert"));
       }
     } catch {
       // The interaction token may have expired; nothing more we can do.
     }
   }
+}
+
+/**
+ * What was used, without anything a member typed: `/ticket close`, or a component's prefix
+ * (`gw:join:42` is `button gw`), so the same problem groups together in the error log.
+ */
+export function interactionKind(interaction: Interaction): string {
+  if (interaction.isChatInputCommand()) {
+    const group = interaction.options.getSubcommandGroup(false);
+    const sub = interaction.options.getSubcommand(false);
+    return ["/" + interaction.commandName, group, sub].filter(Boolean).join(" ");
+  }
+  if (interaction.isButton()) return `button ${interaction.customId.split(":")[0]}`;
+  if (interaction.isModalSubmit()) return `form ${interaction.customId.split(":")[0]}`;
+  if (interaction.isStringSelectMenu()) return `menu ${interaction.customId.split(":")[0]}`;
+  return `interaction ${interaction.type}`;
 }
 
 const FIRST_RESPONSE = ["reply", "deferReply", "update", "deferUpdate", "showModal"] as const;

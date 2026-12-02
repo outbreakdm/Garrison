@@ -12,6 +12,12 @@ const schema = z.object({
     .or(z.literal("").transform(() => undefined)),
   DATABASE_URL: z.string().url("DATABASE_URL must be a Postgres connection string"),
   LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
+  /** The version running (the deploy sets the commit), shown with errors on the staff pages. */
+  GARRISON_RELEASE: z
+    .string()
+    .max(64)
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
   /** Claude API key for Quartermaster. Without it, /qm explains that it isn't set up. */
   ANTHROPIC_API_KEY: z
     .string()

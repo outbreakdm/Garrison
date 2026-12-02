@@ -4659,3 +4659,84 @@ button.list-rows__remove:focus-visible {
   font-size: 12px;
   overflow-wrap: anywhere;
 }
+
+/* Staff pages (docs/ROADMAP.md S1–S6): tabs under the title, key-value facts, raw log data. */
+.staff-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-top: calc(var(--space-6) * -1);
+  border-bottom: 1px solid var(--line);
+}
+.staff-nav a {
+  padding: 8px 12px;
+  border-bottom: 2px solid transparent;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.staff-nav a:hover {
+  color: var(--text);
+}
+.staff-nav a[aria-current="page"] {
+  border-bottom-color: var(--accent-strong);
+  color: var(--text);
+}
+.staff-kv {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-3) var(--space-6);
+  margin: 0;
+}
+.staff-kv > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.staff-kv dt {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.staff-kv dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.staff-pre {
+  max-height: 420px;
+  margin: 0;
+  overflow: auto;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--bg) 50%, var(--surface));
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12px;
+  line-height: 18px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.staff-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.staff-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.staff-empty {
+  padding: var(--space-6);
+}
+.staff .table-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}

@@ -41,6 +41,7 @@ export * from "./repo/barracks";
 export * from "./repo/billing";
 export * from "./repo/cases";
 export * from "./repo/economy";
+export * from "./repo/errors";
 export * from "./repo/fun";
 export * from "./repo/gatehouse";
 export * from "./repo/giveaways";
@@ -93,6 +94,7 @@ export type {
   CaseAction,
   CreateRaidPayload,
   DashboardAction,
+  ErrorEvent,
   EscalationAction,
   EscalationRule,
   GatehouseSettings,
@@ -116,6 +118,7 @@ export type {
   MessageSend,
   ModCase,
   MoveSignupPayload,
+  NewErrorEvent,
   NewLedgerEvent,
   NewModCase,
   OpsEvent,
@@ -173,6 +176,7 @@ export * as schema from "./schema";
 export * from "./server-stats";
 export * from "./server-templates";
 export * from "./setup";
+export * from "./staff";
 export * from "./starboard";
 export * from "./stat-roles";
 export * from "./suggestions";

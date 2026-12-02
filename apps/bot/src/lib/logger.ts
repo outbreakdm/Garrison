@@ -26,9 +26,26 @@ export function serialize(data: Record<string, unknown>) {
 
 const redact = (s: string) => s.replace(SECRET_VALUE, "[redacted]");
 
+/** Warnings and errors also go here (the staff error log, lib/error-log.ts), whatever the level. */
+export type LogSink = (
+  level: "warn" | "error",
+  msg: string,
+  data: Record<string, unknown> | undefined,
+) => void;
+
 /** One line per event: `time level message {json}`. Swap for pino once we ship logs somewhere. */
-export function createLogger(minLevel: LogLevel = "info"): Logger {
+export function createLogger(
+  minLevel: LogLevel = "info",
+  sink?: () => LogSink | undefined,
+): Logger {
   const log = (level: LogLevel) => (msg: string, data?: Record<string, unknown>) => {
+    if (level === "warn" || level === "error") {
+      try {
+        sink?.()?.(level, msg, data);
+      } catch {
+        // The error log must never break logging.
+      }
+    }
     if (levels[level] < levels[minLevel]) return;
     const line = `${new Date().toISOString()} ${level.toUpperCase().padEnd(5)} ${redact(msg)}`;
     const out = data ? `${line} ${serialize(data)}` : line;

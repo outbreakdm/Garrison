@@ -7,6 +7,11 @@ then updates **Status** and the **Log** before stopping.
 
 ## Pick up here
 
+- **Staff support tools (started 2026-12-02).** The owner asked for a dev-only dashboard to
+  support people who run into problems, and for all of the proposed tools on `/staff`. Six
+  phases (checklist under **Phase checklists → Staff tools**), built in order, one commit each,
+  not deployed until the owner says so. Start at the first unchecked phase there.
+
 - **Vote rewards (2026-11-28), deployed (run 46230240002, `5cc364c`).** From the launch list ("what's left"):
   the promotion plan (`reports/Discord bot promotion plan.md`) puts Top.gg and
   discordbotlist.com first, and Garrison couldn't use votes. Votes are a bonus, never a gate.
@@ -342,6 +347,7 @@ then updates **Status** and the **Log** before stopping.
 | — | Final polish (2026-11-23): critique fixes, Pro yearly $89.99, selling points, drafts that build up until applied, bulk actions | **Deployed** 2026-11-23 (migration 0089 applied); the owner swaps the Stripe yearly price (`docs/RELEASE.md`) |
 | — | Ticket inbox and analytics (2026-11-28): inbox, hold, dashboard replies, ratings, analytics | **Deployed** 2026-11-28 (migration 0104 applied); the owner updates the Guild Install permissions to `1547114508022` |
 | — | Vote rewards (2026-11-28): /vote, Top.gg and DBL webhooks, coins per vote, 10 AI supplies a vote (100 a month a server), opt-in reminders, server count | **Deployed** 2026-11-29 (migration 0105 applied); the list keys come after the listings |
+| S1–S6 | Staff support tools (2026-12-02): error log with reference codes, server and user lookup, system health, kill switches, banner, alerts, blocklist, notes, privacy tools | **In progress** (checklist below) |
 | — | Security review (2026-11-23): who can reach each page, action and route, and whether plans can be skipped | **Done**: no gaps found; a test now guards every entry point (not deployed: test only) |
 
 ## How plans work
@@ -432,6 +438,56 @@ Card accent color and footer text come from the same settings, read by `lib/card
   products and prices from Claude; writing the code doesn't need it.
 
 ## Phase checklists
+
+### Staff tools (support dashboard on `/staff`)
+
+Who: `platform_staff` only (one SQL insert by the database owner); everyone else gets a 404,
+as today. Every staff page view and action is written to `staff_audit`. Writes go through
+functions that check the actor is staff, like `plan_set_comp()`. Risky actions (leave a
+server, erase data, kill switches) need the server or user name typed, and any staff write
+needs a sign-in from the last 12 hours. No message content is shown anywhere (no ticket
+transcripts, no message text): settings, metadata and logs only.
+
+- [x] **S1. Error log with reference codes.** `error_events` (30 days, pruned by
+      `operations_prune()`): source (bot, web), level, message, fingerprint, context
+      (command, button, sweep step or page), server, user, redacted detail, release, code.
+      The bot's logger keeps every warning and error that carries a server, user or command
+      (rate-limited per fingerprint) and writes them in batches; a failed command tells the
+      member "Ref `K7QX2M`". The dashboard records server errors with Next's digest (already
+      shown on the error card as "Reference"). `/staff/errors`: grouped by fingerprint with
+      counts and filters; `/staff/errors/[code]` for one. Done 2026-12-02 (migration 0106;
+      not deployed). Failed dashboard requests also carry a reference in their message.
+      "New since the last release" moved to S4, which records releases.
+- [ ] **S2. Server lookup.** Staff layout with tabs (Overview, Errors, System, Controls,
+      Audit) and one search box (server ID or name, user ID, error code).
+      `/staff/servers/[id]`: in the server or not, joined and left, plan and where it came
+      from, the latest health check (failing first), modules on, a **live Discord check**
+      (the bot's permissions and top role now, asked of Discord), recent settings changes
+      with **Undo**, dashboard requests with **Retry** and **Cancel**, recent errors, AI usage,
+      backups with **Restore**, **Re-run health check**.
+- [ ] **S3. Users, billing and entitlements.** `/staff/users/[id]`: dashboard sign-ins, linked
+      accounts, votes, Agency plans, servers they acted on. On the server page: plan timeline,
+      link to the Stripe customer, the plan's limits next to what the server uses, **Give AI
+      supplies** (`staff_grant_supplies()`), and the top AI spenders this month on Overview.
+- [ ] **S4. System health.** `job_runs` (every sweep step: last run, last success, last
+      error, duration; overdue when not run in 3× its period), `webhook_health` (Stripe,
+      Twitch, Top.gg, DBL: last success, last failure, failures in a row), `releases` (each
+      bot and dashboard version as it starts). `/staff/system`: heartbeat, response times,
+      waiting dashboard requests, errors per hour against releases, jobs, webhooks.
+- [ ] **S5. Controls.** `platform_switches`: pause an area (AI assistant, economy, tickets,
+      giveaways, alerts, voice rooms, LFG and raids, ranks, verification, everything) for all
+      servers or one; the bot answers paused commands, buttons and dashboard requests with a
+      polite "paused" line and skips that area's sweeps. `platform_notice`: one banner on the
+      dashboard and `/status`. `platform_blocks`: servers or users the bot refuses (it leaves a
+      blocked server and ignores a blocked user), plus **Leave this server**. Alerts to the
+      owner's Discord webhook (`STAFF_ALERT_WEBHOOK_URL`): error spike, dashboard requests
+      waiting, a job overdue, a webhook failing (from the bot), and the bot not answering
+      (from the Cloudflare Worker's minute cron).
+- [ ] **S6. Support workflow and privacy.** Staff notes on a server or user, saved replies
+      (each with its help page), **Download a user's data** (the same file as Download your
+      data), **Erase a user's data** and **Erase a server's data** (typed confirmation), the
+      12-hour sign-in rule for writes, and one line in the Privacy page: Garrison staff can see
+      a server's settings and logs to help with a problem, never message content.
 
 ### Phase 1: plans foundation
 
@@ -2000,3 +2056,10 @@ Decided (2026-11-12, owner):
   preview.
 - 2026-11-29: Vote rewards deployed: migration 0105 applied to production, then everything with
   register_commands (run 46230240002, `5cc364c`).
+- 2026-12-02: Staff support tools planned (phases S1 to S6 under Phase checklists), at the
+  owner's request for a dev-only support dashboard with every proposed tool.
+- 2026-12-02: S1 error log built (not deployed): migration 0106 `error_events`, the bot's
+  logger keeps warnings and errors (10 a minute per problem) and failed commands show
+  "reference `K7QX2M`"; the dashboard records server errors under Next's digest;
+  `/staff/errors` and `/staff/errors/[code]`. Tests, type-check and Biome pass; checked in a
+  local preview (a thrown page's reference matched its row).

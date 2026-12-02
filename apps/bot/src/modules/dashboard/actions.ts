@@ -18,6 +18,7 @@ import {
   listSignups,
   MANAGER_REQUEST_KINDS,
   mayRequest,
+  newRefCode,
   recordRoleMenuPost,
   resolveAccess,
   saveHealthSnapshot,
@@ -785,6 +786,8 @@ async function runAndFinish(ctx: BotContext, client: Client<true>, action: Dashb
         ctx.logger.error("Dashboard request ran past its deadline", {
           actionId: action.id,
           kind: action.kind,
+          guildId: action.guildId,
+          userId: action.requestedById,
         });
         return fail(
           action.kind === "qm_chat"
@@ -794,12 +797,16 @@ async function runAndFinish(ctx: BotContext, client: Client<true>, action: Dashb
       },
     );
   } catch (error) {
+    const ref = newRefCode();
     ctx.logger.error("Dashboard action failed", {
+      ref,
       actionId: action.id,
       kind: action.kind,
+      guildId: action.guildId,
+      userId: action.requestedById,
       error,
     });
-    outcome = fail("Something went wrong. Try again.");
+    outcome = fail(`Something went wrong. Try again. (Reference ${ref})`);
   }
   await finishDashboardAction(ctx.db, action.id, {
     ok: outcome.ok,

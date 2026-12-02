@@ -11,6 +11,7 @@ import type { BotContext } from "./commands/types.js";
 import { loadEnv } from "./env.js";
 import { handleInteraction } from "./interactions.js";
 
+import { ErrorLog } from "./lib/error-log.js";
 import { ensureGuild, forgetGuild } from "./lib/guild-registry.js";
 import { startHealthServer } from "./lib/health.js";
 import { sayHello } from "./lib/hello.js";
@@ -76,7 +77,11 @@ import { liftExpiredBans } from "./modules/watch/service.js";
 import { welcomeJoin, welcomeLeave } from "./modules/welcome/service.js";
 
 const env = loadEnv();
-const logger = createLogger(env.LOG_LEVEL);
+/** Warnings and errors for the staff error log (/staff/errors), written every few seconds. */
+const errorLog = new ErrorLog(env.GARRISON_RELEASE ?? null);
+const logger = createLogger(env.LOG_LEVEL, () => (level, msg, data) => {
+  errorLog.capture(level, msg, data);
+});
 /**
  * The bot's connections renew every 10 to 15 minutes, each at its own time. Until 2026-11-19
  * they lived 30 to 60 minutes (postgres-js's default), and something on the way to the pooler
@@ -208,6 +213,8 @@ let actionsTimer: NodeJS.Timeout | undefined;
 const HEALTH_EVERY_MS = 30 * 60_000;
 let lastHealthSnapshot = 0;
 let flushTimer: NodeJS.Timeout | undefined;
+const ERROR_LOG_EVERY_MS = 10_000;
+const errorLogTimer = setInterval(() => void errorLog.flush(db), ERROR_LOG_EVERY_MS);
 
 /** The longest one sweep step may hold up the others; it keeps running on its own after. */
 const STEP_LIMIT_MS = 45_000;
@@ -234,7 +241,7 @@ async function step(name: string, run: () => Promise<unknown>) {
   inFlight.add(name);
   const started = Date.now();
   const work = run()
-    .catch((error: unknown) => logger.error(`${name} failed`, { error }))
+    .catch((error: unknown) => logger.error(`${name} failed`, { step: name, error }))
     .finally(() => {
       inFlight.delete(name);
       const ms = Date.now() - started;
@@ -532,6 +539,8 @@ async function shutdown(reason: string, code = 0) {
   clearInterval(sweepTimer);
   clearInterval(actionsTimer);
   clearInterval(flushTimer);
+  clearInterval(errorLogTimer);
+  await errorLog.flush(db).catch(() => 0);
   database.stop();
   health?.close();
   await client.destroy().catch(() => {});

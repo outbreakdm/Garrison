@@ -3259,3 +3259,48 @@ export const suggestionVotes = pgTable(
     check("suggestion_votes_value", sql`${t.value} IN (-1, 1)`),
   ],
 ).enableRLS();
+
+// ---------------------------------------------------------------------------
+// Staff support tools
+// ---------------------------------------------------------------------------
+
+/**
+ * Warnings and errors from the bot and the dashboard, for the staff error log (30 days,
+ * operations_prune). `code` is what the member sees ("Ref K7QX2M" in Discord; Next's digest on
+ * the dashboard's error card), so support can find the exact one. No message content: the
+ * detail is the redacted log data (ids, names of steps, the error and its stack).
+ */
+export const errorEvents = pgTable(
+  "error_events",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    code: text("code").notNull(),
+    source: text("source").notNull(),
+    level: text("level").notNull(),
+    message: text("message").notNull(),
+    /** Same problem, same fingerprint: the message with ids and numbers taken out. */
+    fingerprint: text("fingerprint").notNull(),
+    /** The command, button, sweep step or page it happened in. */
+    context: text("context"),
+    guildId: text("guild_id"),
+    userId: text("user_id"),
+    detail: text("detail"),
+    /** The version running (bot or dashboard), when known. */
+    release: text("release"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("error_events_code").on(t.code),
+    index("error_events_time").on(t.createdAt),
+    index("error_events_guild").on(t.guildId, t.createdAt),
+    index("error_events_fingerprint").on(t.fingerprint, t.createdAt),
+    check("error_events_source", sql`${t.source} IN ('bot', 'web')`),
+    check("error_events_level", sql`${t.level} IN ('error', 'warn')`),
+    check(
+      "error_events_sizes",
+      sql`length(${t.code}) <= 40 AND length(${t.message}) <= 500 AND length(${t.fingerprint}) <= 64 AND coalesce(length(${t.context}), 0) <= 120 AND coalesce(length(${t.detail}), 0) <= 4000 AND coalesce(length(${t.release}), 0) <= 64`,
+    ),
+  ],
+).enableRLS();
+export type ErrorEvent = typeof errorEvents.$inferSelect;
+export type NewErrorEvent = typeof errorEvents.$inferInsert;
