@@ -3467,3 +3467,46 @@ export const platformBlocks = pgTable(
   ],
 ).enableRLS();
 export type PlatformBlock = typeof platformBlocks.$inferSelect;
+
+/** Notes Garrison staff keep about a server or a person, for the next time they ask (S6). */
+export const staffNotes = pgTable(
+  "staff_notes",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    targetKind: text("target_kind").notNull(),
+    targetId: text("target_id").notNull(),
+    body: text("body").notNull(),
+    staffId: text("staff_id").notNull(),
+    staffName: text("staff_name").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("staff_notes_target").on(t.targetKind, t.targetId, t.createdAt),
+    check("staff_notes_kind", sql`${t.targetKind} IN ('guild', 'user')`),
+    check(
+      "staff_notes_sizes",
+      sql`length(${t.body}) BETWEEN 1 AND 1000 AND length(${t.targetId}) <= 20 AND length(${t.staffName}) <= 100`,
+    ),
+  ],
+).enableRLS();
+export type StaffNote = typeof staffNotes.$inferSelect;
+
+/** Saved replies for common fixes, each with the help page that explains it (S6). */
+export const staffReplies = pgTable(
+  "staff_replies",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    helpUrl: text("help_url"),
+    updatedBy: text("updated_by").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check(
+      "staff_replies_sizes",
+      sql`length(${t.title}) BETWEEN 1 AND 100 AND length(${t.body}) BETWEEN 1 AND 2000 AND coalesce(length(${t.helpUrl}), 0) <= 300`,
+    ),
+  ],
+).enableRLS();
+export type StaffReply = typeof staffReplies.$inferSelect;

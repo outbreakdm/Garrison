@@ -144,8 +144,11 @@ const sections: LegalSection[] = [
         <h3>Technical data</h3>
         <p>
           Our hosting provider, Cloudflare, processes IP addresses and request details to deliver
-          pages and block attacks. We keep error logs to fix problems. We do not use advertising,
-          analytics or tracking tools, and we don’t follow you across other sites.
+          pages and block attacks. We keep error logs for 30 days to fix problems; the reference on
+          an error message lets our support team find the one you saw. When you ask for help,
+          Garrison staff can look at a server’s settings, its dashboard requests and these logs,
+          never message content, and every look is recorded. We do not use advertising, analytics or
+          tracking tools, and we don’t follow you across other sites.
         </p>
       </>
     ),

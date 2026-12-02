@@ -10,10 +10,12 @@ import {
   listErrors,
   listSettingsChanges,
   listStaffAudit,
+  listStaffNotes,
   listSupplyGrants,
 } from "@garrison/db";
 import type { Metadata } from "next";
 import { formatShort, formatTime } from "@/components/format";
+import { StaffNotes } from "@/components/StaffNotes";
 import { StaffSearch } from "@/components/StaffSearch";
 import { StaffShell } from "@/components/StaffShell";
 import { botPermissions, botTopPosition, guildCounts } from "@/lib/discord";
@@ -21,6 +23,7 @@ import { moduleStates } from "@/lib/module-states";
 import { isSnowflake } from "@/lib/security";
 import { auditView, missingPermissions, requireStaff } from "@/lib/staff";
 import { staffLeaveAction } from "../../controls/actions";
+import { staffEraseGuildAction } from "../../support-actions";
 import {
   staffCancelRequestAction,
   staffGiveSuppliesAction,
@@ -51,6 +54,16 @@ const DONE: Record<string, { text: string; ok: boolean }> = {
   supplies_bad: { text: "Give 1 to 1,000 supplies, and say why.", ok: false },
   leaving: { text: "Asked Garrison to leave. It does within seconds.", ok: true },
   leave_confirm: { text: "Type the server's name exactly to make Garrison leave.", ok: false },
+  noted: { text: "Note added.", ok: true },
+  note_empty: { text: "Write the note first.", ok: false },
+  erased: { text: "Erased. Payment and AI cost records are kept for the accounts.", ok: true },
+  erase_confirm: { text: "Type the server's name exactly to erase its data.", ok: false },
+  erase_present: { text: "Garrison is still in that server: make it leave first.", ok: false },
+  erase_paid: {
+    text: "That server pays through Stripe. Cancel the subscription first.",
+    ok: false,
+  },
+  erase_failed: { text: "Couldn't erase it. The error log has the reason.", ok: false },
 };
 
 /** A plan limit as a short word: Yes / No, or the number. */
@@ -99,7 +112,7 @@ export default async function StaffServerPage({
 
   const present = !server.leftAt;
   const since7 = new Date(Date.now() - 7 * 86_400_000);
-  const [plan, health, changes, requests, errors, backups, ai, grants, audit, live] =
+  const [plan, health, changes, requests, errors, backups, ai, grants, audit, notes, live] =
     await Promise.all([
       getPlanDetails(db, guildId),
       getHealthSnapshot(db, guildId),
@@ -111,6 +124,7 @@ export default async function StaffServerPage({
       aiAllowance(db, guildId, session.userId).catch(() => null),
       listSupplyGrants(db, guildId, 15),
       listStaffAudit(db, { targetKind: "guild", targetId: guildId, writesOnly: true }, 15),
+      listStaffNotes(db, "guild", guildId),
       // Asked of Discord now, not the last saved check. Unknown when Discord doesn't answer.
       present
         ? Promise.all([
@@ -644,8 +658,34 @@ export default async function StaffServerPage({
               Leave this server
             </button>
           </form>
-        ) : null}
+        ) : (
+          <form action={staffEraseGuildAction} className="filter-row" id="erase">
+            <input type="hidden" name="guildId" value={guildId} />
+            <label className="g-field staff-grow" htmlFor="erase-reason">
+              <span>
+                Erase this server's data (the owner asked; kept: payment and AI cost records)
+              </span>
+              <input className="g-input" id="erase-reason" name="reason" maxLength={300} required />
+            </label>
+            <label className="g-field staff-grow" htmlFor="erase-confirm">
+              <span>Type the server's name: {server.name}</span>
+              <input
+                className="g-input"
+                id="erase-confirm"
+                name="confirm"
+                maxLength={100}
+                autoComplete="off"
+                required
+              />
+            </label>
+            <button type="submit" className="g-btn g-btn--secondary">
+              Erase its data
+            </button>
+          </form>
+        )}
       </section>
+
+      <StaffNotes kind="guild" id={guildId} notes={notes} />
 
       <section className="g-card card-col" id="audit" aria-labelledby="audit-title">
         <h2 className="card-title" id="audit-title">

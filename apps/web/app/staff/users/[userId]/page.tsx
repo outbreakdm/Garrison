@@ -1,11 +1,29 @@
-import { getStaffPerson, listAgencyPlans, listErrors, listStaffAudit } from "@garrison/db";
+import {
+  getStaffPerson,
+  listAgencyPlans,
+  listErrors,
+  listStaffAudit,
+  listStaffNotes,
+} from "@garrison/db";
 import type { Metadata } from "next";
 import { formatShort, formatTime } from "@/components/format";
+import { StaffNotes } from "@/components/StaffNotes";
 import { StaffSearch } from "@/components/StaffSearch";
 import { StaffShell } from "@/components/StaffShell";
 import { isSnowflake } from "@/lib/security";
 import { auditView, requireStaff } from "@/lib/staff";
 import { staffBlockAction } from "../../controls/actions";
+import { staffEraseUserAction } from "../../support-actions";
+
+const DONE: Record<string, { text: string; ok: boolean }> = {
+  noted: { text: "Note added.", ok: true },
+  note_empty: { text: "Write the note first.", ok: false },
+  erased: {
+    text: "Erased what Garrison keeps that is theirs, as Erase your data does.",
+    ok: true,
+  },
+  erase_confirm: { text: "Type their ID again to erase their data.", ok: false },
+};
 
 export const metadata: Metadata = { title: "Person · Staff" };
 
@@ -14,8 +32,16 @@ export const metadata: Metadata = { title: "Person · Staff" };
  * dashboard sign-ins, linked accounts, votes, Agency plans, the servers they changed or asked
  * the bot something in, and their errors. Nothing they wrote in a server.
  */
-export default async function StaffPersonPage({ params }: { params: Promise<{ userId: string }> }) {
+export default async function StaffPersonPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ userId: string }>;
+  searchParams: Promise<Record<string, string | undefined>>;
+}) {
   const { userId } = await params;
+  const { done } = await searchParams;
+  const note = done ? DONE[done] : undefined;
   const here = `/staff/users/${userId}`;
   const { session, db } = await requireStaff(here);
   if (!isSnowflake(userId))
@@ -32,11 +58,12 @@ export default async function StaffPersonPage({ params }: { params: Promise<{ us
     );
   auditView(session, "user", userId);
   const since30 = new Date(Date.now() - 30 * 86_400_000);
-  const [person, agencies, errors, audit] = await Promise.all([
+  const [person, agencies, errors, audit, notes] = await Promise.all([
     getStaffPerson(db, userId),
     listAgencyPlans(db, userId),
     listErrors(db, { since: since30, userId }, 20),
     listStaffAudit(db, { targetKind: "user", targetId: userId, writesOnly: true }, 15),
+    listStaffNotes(db, "user", userId),
   ]);
   const known =
     person.sessions.length ||
@@ -61,6 +88,11 @@ export default async function StaffPersonPage({ params }: { params: Promise<{ us
         </>
       }
     >
+      {note ? (
+        <div className={`notice${note.ok ? " notice--ok" : ""}`} role="status">
+          {note.text}
+        </div>
+      ) : null}
       <dl className="staff-counts">
         <div>
           <dt>Signed in now</dt>
@@ -240,6 +272,45 @@ export default async function StaffPersonPage({ params }: { params: Promise<{ us
         ) : (
           <p className="muted staff-empty">None.</p>
         )}
+      </section>
+
+      <StaffNotes kind="user" id={userId} notes={notes} />
+
+      <section className="g-card card-col" id="erase" aria-labelledby="erase-title">
+        <h2 className="card-title" id="erase-title">
+          Their data
+        </h2>
+        <p className="g-help">
+          When someone asks support for their data, or to delete it: the same file and the same
+          erase as Download your data and Erase your data on their Account page. Records servers
+          keep about them (cases, tickets, logs) belong to those servers.
+        </p>
+        <p>
+          <a className="g-btn g-btn--secondary" href={`/staff/users/${userId}/export`}>
+            Download their data
+          </a>
+        </p>
+        <form action={staffEraseUserAction} className="filter-row">
+          <input type="hidden" name="id" value={userId} />
+          <label className="g-field staff-grow" htmlFor="erase-reason">
+            <span>Why (kept in the audit)</span>
+            <input className="g-input" id="erase-reason" name="reason" maxLength={300} required />
+          </label>
+          <label className="g-field" htmlFor="erase-confirm">
+            <span>Type their ID again</span>
+            <input
+              className="g-input mono"
+              id="erase-confirm"
+              name="confirm"
+              inputMode="numeric"
+              maxLength={20}
+              required
+            />
+          </label>
+          <button type="submit" className="g-btn g-btn--secondary">
+            Erase their data
+          </button>
+        </form>
       </section>
 
       <section className="g-card card-col" id="block" aria-labelledby="block-title">

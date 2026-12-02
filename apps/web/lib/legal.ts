@@ -7,7 +7,7 @@ export const LEGAL = {
   site: "garrisonbot.com",
   dashboard: "dash.garrisonbot.com",
   state: "Texas",
-  updated: "November 20, 2026",
+  updated: "December 2, 2026",
   /** Days after a first payment in which a refund can be asked for. */
   refundDays: 7,
 } as const;

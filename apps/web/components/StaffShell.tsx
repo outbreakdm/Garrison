@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Topbar } from "@/components/Topbar";
-import { STAFF_TABS } from "@/lib/staff";
+import { getSession } from "@/lib/session";
+import { STAFF_TABS, staleForChanges } from "@/lib/staff";
 import { currentTheme } from "@/lib/theme";
 
 /** The frame every staff page shares: the top bar, the title and the staff tabs. */
@@ -20,6 +21,8 @@ export async function StaffShell({
   back: string;
   children: ReactNode;
 }) {
+  const session = await getSession();
+  const stale = session ? staleForChanges(session) : false;
   return (
     <>
       <Topbar username={username} theme={await currentTheme()} back={back} />
@@ -36,6 +39,12 @@ export async function StaffShell({
             </a>
           ))}
         </nav>
+        {stale ? (
+          <div className="notice" role="status">
+            You signed in over 12 hours ago. Looking is fine; to change anything,{" "}
+            <a href={`/login?next=${encodeURIComponent(back)}`}>sign in again</a>.
+          </div>
+        ) : null}
         {children}
       </main>
     </>

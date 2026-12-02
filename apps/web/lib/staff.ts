@@ -23,15 +23,24 @@ export async function requireStaff(next: string) {
   return { session, db };
 }
 
+/** Staff changes need a sign-in this recent, so an old forgotten session can't make them. */
+export const STAFF_FRESH_MS = 12 * 3_600_000;
+
+/** True when this session signed in long enough ago that staff changes need a fresh sign-in. */
+export const staleForChanges = (session: { createdAt: Date }, now = Date.now()) =>
+  now - session.createdAt.getTime() > STAFF_FRESH_MS;
+
 /**
- * The same check for a staff Server Action (a public POST endpoint): a session, and staff, or
- * the 404. The database functions behind the writes check staff again.
+ * The same check for a staff Server Action (a public POST endpoint): a session, staff, and a
+ * sign-in from the last 12 hours, or the 404 (or sign in again). The database functions behind
+ * the writes check staff again.
  */
 export async function staffActor(back: string) {
   const session = await getSession();
   if (!session) redirect(`/login?next=${encodeURIComponent(back)}`);
   const db = await getDb();
   if (!(await isStaff(db, session.userId))) notFound();
+  if (staleForChanges(session)) redirect(`/login?next=${encodeURIComponent(back)}`);
   return { session, db };
 }
 
@@ -78,6 +87,7 @@ export const STAFF_TABS = [
   { href: "/staff/errors", label: "Errors" },
   { href: "/staff/system", label: "System" },
   { href: "/staff/controls", label: "Controls" },
+  { href: "/staff/replies", label: "Replies" },
   { href: "/staff/audit", label: "Audit" },
 ] as const;
 

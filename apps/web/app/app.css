@@ -4823,3 +4823,13 @@ button.list-rows__remove:focus-visible {
 .site-notice--warn {
   background: color-mix(in srgb, var(--caution) 22%, var(--surface));
 }
+/* Staff saved replies and notes (S6). */
+.staff-reply__text {
+  inline-size: 100%;
+  resize: vertical;
+  font: inherit;
+}
+.staff-notes li {
+  display: grid;
+  gap: 2px;
+}

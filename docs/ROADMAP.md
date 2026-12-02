@@ -7,10 +7,14 @@ then updates **Status** and the **Log** before stopping.
 
 ## Pick up here
 
-- **Staff support tools (started 2026-12-02).** The owner asked for a dev-only dashboard to
-  support people who run into problems, and for all of the proposed tools on `/staff`. Six
-  phases (checklist under **Phase checklists → Staff tools**), built in order, one commit each,
-  not deployed until the owner says so. Start at the first unchecked phase there.
+- **Staff support tools (2026-12-02), built, not deployed.** The owner asked for a dev-only
+  dashboard to support people who run into problems, with every proposed tool on `/staff`.
+  All six phases are done (checklist under **Phase checklists → Staff tools**), one commit
+  each. To ship: apply migrations 0106 to 0111 to production, optionally add the
+  `STAFF_ALERT_WEBHOOK_URL` secret (`docs/KEYS.md` section 8), then deploy everything. Not
+  checked yet: the bot side live (reference codes in Discord, job tracking, pauses, blocks,
+  leaving, alerts) and the Worker's "not answering" alert; the dashboard side was checked in a
+  local preview.
 
 - **Vote rewards (2026-11-28), deployed (run 46230240002, `5cc364c`).** From the launch list ("what's left"):
   the promotion plan (`reports/Discord bot promotion plan.md`) puts Top.gg and
@@ -347,7 +351,7 @@ then updates **Status** and the **Log** before stopping.
 | — | Final polish (2026-11-23): critique fixes, Pro yearly $89.99, selling points, drafts that build up until applied, bulk actions | **Deployed** 2026-11-23 (migration 0089 applied); the owner swaps the Stripe yearly price (`docs/RELEASE.md`) |
 | — | Ticket inbox and analytics (2026-11-28): inbox, hold, dashboard replies, ratings, analytics | **Deployed** 2026-11-28 (migration 0104 applied); the owner updates the Guild Install permissions to `1547114508022` |
 | — | Vote rewards (2026-11-28): /vote, Top.gg and DBL webhooks, coins per vote, 10 AI supplies a vote (100 a month a server), opt-in reminders, server count | **Deployed** 2026-11-29 (migration 0105 applied); the list keys come after the listings |
-| S1–S6 | Staff support tools (2026-12-02): error log with reference codes, server and user lookup, system health, kill switches, banner, alerts, blocklist, notes, privacy tools | **In progress** (checklist below) |
+| S1–S6 | Staff support tools (2026-12-02): error log with reference codes, server and user lookup, system health, kill switches, banner, alerts, blocklist, notes, privacy tools | **Code done**, not deployed: needs migrations 0106–0111 |
 | — | Security review (2026-11-23): who can reach each page, action and route, and whether plans can be skipped | **Done**: no gaps found; a test now guards every entry point (not deployed: test only) |
 
 ## How plans work
@@ -503,11 +507,18 @@ transcripts, no message text): settings, metadata and logs only.
       page, blocks (the bot leaves a blocked server and refuses a blocked person; the dashboard
       itself doesn't refuse them yet), **Leave this server** (type its name), and alerts. Owner
       step: the `STAFF_ALERT_WEBHOOK_URL` secret (`docs/KEYS.md` section 8).
-- [ ] **S6. Support workflow and privacy.** Staff notes on a server or user, saved replies
+- [x] **S6. Support workflow and privacy.** Staff notes on a server or user, saved replies
       (each with its help page), **Download a user's data** (the same file as Download your
       data), **Erase a user's data** and **Erase a server's data** (typed confirmation), the
       12-hour sign-in rule for writes, and one line in the Privacy page: Garrison staff can see
       a server's settings and logs to help with a problem, never message content.
+      Done 2026-12-02 (migration 0111; not deployed): `staff_notes` (never edited),
+      `staff_replies` with five starters on `/staff/replies`, Download and Erase on the person
+      page (the same export and erase as the Account page), Erase on the server page once
+      Garrison left (`staff_erase_guild()`: everything keyed by the server except payment and
+      AI cost records, which stay with a tombstone row named "Erased server"; refused while a
+      Stripe subscription is active), the 12-hour sign-in rule in `staffActor` with a note on
+      every staff page, and the Privacy page line (updated December 2, 2026).
 
 ### Phase 1: plans foundation
 
@@ -2100,3 +2111,8 @@ Decided (2026-11-12, owner):
   Worker's cron, `/staff/controls`, Leave and Block on the server and person pages. Tests,
   type-check and Biome pass; checked in a local preview (pause, banner on every page, block,
   leave with a wrong and a right name).
+- 2026-12-02: S6 built (not deployed): migration 0111 (`staff_notes`, `staff_replies`,
+  `staff_erase_guild()`), notes on server and person pages, `/staff/replies`, Download and
+  Erase for a person, Erase for a server Garrison left, the 12-hour sign-in rule, the Privacy
+  line. All six staff phases done; 993 tests, type-check and Biome pass; checked in a local
+  preview (note, replies, download, both erases, the sign-in rule refusing a stale session).

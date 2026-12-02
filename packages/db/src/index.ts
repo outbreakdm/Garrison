@@ -70,6 +70,7 @@ export * from "./repo/starboard";
 export * from "./repo/stats";
 export * from "./repo/stream-requests";
 export * from "./repo/suggestions";
+export * from "./repo/support";
 export * from "./repo/system";
 export * from "./repo/templates";
 export * from "./repo/ticket-analytics";
@@ -161,6 +162,8 @@ export type {
   SettingsDiff,
   SettingsModule,
   StaffAuditRow,
+  StaffNote,
+  StaffReply,
   StarboardPost,
   StartGiveawayPayload,
   StatChannel,
