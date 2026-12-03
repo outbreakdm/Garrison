@@ -7,16 +7,15 @@ then updates **Status** and the **Log** before stopping.
 
 ## Pick up here
 
-- **Staff support tools (2026-12-02), built, not deployed.** The owner asked for a dev-only
+- **Staff support tools (2026-12-02), deployed 2026-12-03 (run 47210463939, `b82c7e5`).** The owner asked for a dev-only
   dashboard to support people who run into problems, with every proposed tool on `/staff`.
   All six phases are done (checklist under **Phase checklists → Staff tools**), one commit
   each, plus a security pass on 2026-12-03 (Discord two-factor required for staff, migration
-  0112; a Staff link only staff see; no caching, indexing or referrer on `/staff`). To ship:
-  apply migrations 0106 to 0112 to production, optionally add the
-  `STAFF_ALERT_WEBHOOK_URL` secret (`docs/KEYS.md` section 8), then deploy everything. Not
-  checked yet: the bot side live (reference codes in Discord, job tracking, pauses, blocks,
-  leaving, alerts) and the Worker's "not answering" alert; the dashboard side was checked in a
-  local preview.
+  0112; a Staff link only staff see; no caching, indexing or referrer on `/staff`). Migrations
+  0106 to 0112 are applied to production and recorded; the bot reports all 25 jobs and its
+  version. Optional: add the `STAFF_ALERT_WEBHOOK_URL` secret (`docs/KEYS.md` section 8),
+  then deploy the bot. Not tried live yet: a reference code in Discord, pauses, blocks, leaving,
+  alerts and the Worker's "not answering" alert.
 
 - **Vote rewards (2026-11-28), deployed (run 46230240002, `5cc364c`).** From the launch list ("what's left"):
   the promotion plan (`reports/Discord bot promotion plan.md`) puts Top.gg and
@@ -353,7 +352,7 @@ then updates **Status** and the **Log** before stopping.
 | — | Final polish (2026-11-23): critique fixes, Pro yearly $89.99, selling points, drafts that build up until applied, bulk actions | **Deployed** 2026-11-23 (migration 0089 applied); the owner swaps the Stripe yearly price (`docs/RELEASE.md`) |
 | — | Ticket inbox and analytics (2026-11-28): inbox, hold, dashboard replies, ratings, analytics | **Deployed** 2026-11-28 (migration 0104 applied); the owner updates the Guild Install permissions to `1547114508022` |
 | — | Vote rewards (2026-11-28): /vote, Top.gg and DBL webhooks, coins per vote, 10 AI supplies a vote (100 a month a server), opt-in reminders, server count | **Deployed** 2026-11-29 (migration 0105 applied); the list keys come after the listings |
-| S1–S6 | Staff support tools (2026-12-02): error log with reference codes, server and user lookup, system health, kill switches, banner, alerts, blocklist, notes, privacy tools | **Code done**, plus a security pass (2026-12-03): needs migrations 0106–0112 |
+| S1–S6 | Staff support tools (2026-12-02): error log with reference codes, server and user lookup, system health, kill switches, banner, alerts, blocklist, notes, privacy tools | **Deployed** 2026-12-03 (migrations 0106–0112 applied; run 47210463939) |
 | — | Security review (2026-11-23): who can reach each page, action and route, and whether plans can be skipped | **Done**: no gaps found; a test now guards every entry point (not deployed: test only) |
 
 ## How plans work
@@ -2132,3 +2131,7 @@ Decided (2026-11-12, owner):
   reply links can't point at another host via `//`, and a **Staff** link in the top bar shows
   only for staff. Production's `platform_staff` holds one row, the owner's. Tests, type-check,
   Biome pass; checked in a local preview (no 2FA, 2FA, a member, signed out, phone width).
+- 2026-12-03: Staff tools deployed: migrations 0106 to 0112 applied to production and recorded in
+  `drizzle.__drizzle_migrations`, then everything (run 47210463939, `b82c7e5`, no command changes).
+  Live: `/staff` signed out goes to sign-in with the staff headers; the bot recorded release
+  `b82c7e5` and all 25 jobs within two minutes, none failing.
