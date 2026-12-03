@@ -60,7 +60,7 @@ export async function staffReplyAction(form: FormData) {
   const title = text(form, "title", 100);
   const body = text(form, "body", 2000);
   const helpUrl = text(form, "helpUrl", 300);
-  if (!title || !body || (helpUrl && !/^(https:\/\/|\/)/.test(helpUrl)))
+  if (!title || !body || (helpUrl && !/^(https:\/\/[^\s]+|\/(?![/\\])[^\s]*)$/.test(helpUrl)))
     redirect("/staff/replies?done=bad");
   await saveStaffReply(db, {
     id: UUID.test(id) ? id : undefined,

@@ -71,6 +71,29 @@ describe("garrison_web", () => {
     expect(await getWebSession(db, "h2")).toBeNull();
   });
 
+  it("records whether the sign-in had two-factor on, off unless Discord said so", async () => {
+    const future = new Date(Date.now() + 86_400_000);
+    await createWebSession(db, {
+      tokenHash: "h-mfa",
+      userId: "u",
+      username: "taner",
+      manageableGuildIds: [],
+      expiresAt: future,
+      mfa: true,
+    });
+    await createWebSession(db, {
+      tokenHash: "h-nomfa",
+      userId: "u",
+      username: "taner",
+      manageableGuildIds: [],
+      expiresAt: future,
+    });
+    expect((await getWebSession(db, "h-mfa"))?.mfa).toBe(true);
+    expect((await getWebSession(db, "h-nomfa"))?.mfa).toBe(false);
+    // Nobody can turn it on after the fact.
+    await denied(exec("UPDATE web_sessions SET mfa = true WHERE token_hash = 'h-nomfa'"));
+  });
+
   it("reads dashboard data", async () => {
     expect((await listActiveGuilds(db, ["900", "nope"])).map((g) => g.id)).toEqual(["900"]);
     expect(await getActiveGuild(db, "900")).toMatchObject({ name: "Scapewatch" });

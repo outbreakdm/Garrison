@@ -6,14 +6,20 @@ import { after } from "next/server";
 import { getDb } from "./db";
 import { getSession, requireSession } from "./session";
 
+/** Where staff go when their sign-in didn't have Discord two-factor authentication on. */
+export const STAFF_TWO_FACTOR_PATH = "/staff/two-factor";
+
 /**
- * Garrison staff only (`platform_staff`). Everyone else gets the same 404 as a page that
- * doesn't exist, so the staff pages don't show up to anyone probing for them.
+ * Garrison staff only (`platform_staff`, which only the database owner can write). Everyone
+ * else gets the same 404 as a page that doesn't exist. Staff also need a sign-in made with
+ * two-factor authentication on their Discord account: a stolen password alone never opens
+ * these pages.
  */
 export async function requireStaff(next: string) {
   const session = await requireSession(next);
   const db = await getDb();
   if (!(await isStaff(db, session.userId))) notFound();
+  if (!session.mfa) redirect(STAFF_TWO_FACTOR_PATH);
   // The dashboard version now running, first seen when staff next open a page (S4).
   const release = process.env.GARRISON_RELEASE;
   if (release)
@@ -31,15 +37,16 @@ export const staleForChanges = (session: { createdAt: Date }, now = Date.now()) 
   now - session.createdAt.getTime() > STAFF_FRESH_MS;
 
 /**
- * The same check for a staff Server Action (a public POST endpoint): a session, staff, and a
- * sign-in from the last 12 hours, or the 404 (or sign in again). The database functions behind
- * the writes check staff again.
+ * The same check for a staff Server Action (a public POST endpoint): a session, staff, a
+ * sign-in with two-factor on, from the last 12 hours, or the 404 (or sign in again). The
+ * database functions behind the writes check staff again.
  */
 export async function staffActor(back: string) {
   const session = await getSession();
   if (!session) redirect(`/login?next=${encodeURIComponent(back)}`);
   const db = await getDb();
   if (!(await isStaff(db, session.userId))) notFound();
+  if (!session.mfa) redirect(STAFF_TWO_FACTOR_PATH);
   if (staleForChanges(session)) redirect(`/login?next=${encodeURIComponent(back)}`);
   return { session, db };
 }

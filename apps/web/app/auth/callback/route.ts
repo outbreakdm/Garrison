@@ -94,6 +94,8 @@ export async function GET(request: Request) {
       tokenHash: hashToken(sessionToken),
       userId: me.id,
       username: me.global_name || me.username,
+      // The staff pages require two-factor authentication on the Discord account.
+      mfa: me.mfa_enabled === true,
       manageableGuildIds: manageableGuilds.map((g) => g.id),
       manageableGuilds,
       // Every server they're in, for ones shared with them by role. Display only.

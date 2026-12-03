@@ -23,6 +23,8 @@ export interface CreateSessionInput {
   /** Every server they were in at login, for servers shared with them by role. */
   memberGuildIds?: string[];
   expiresAt: Date;
+  /** Two-factor authentication was on for the Discord account at sign-in. */
+  mfa?: boolean;
 }
 
 export async function createWebSession(db: Db, input: CreateSessionInput) {

@@ -3,6 +3,7 @@ import { Logo } from "./Logo";
 import { MemberAvatar } from "./MemberAvatar";
 import { SearchBox } from "./SearchBox";
 import { ServerSwitcher } from "./ServerSwitcher";
+import { StaffLink } from "./StaffLink";
 import { ThemeToggle } from "./ThemeToggle";
 
 export interface TopbarProps {
@@ -29,6 +30,7 @@ export function Topbar({ username, theme, back, guild, guilds = [], railed }: To
       {guild ? <ServerSwitcher guild={guild} guilds={guilds} /> : null}
       <span className="topbar__spacer" />
       {guild ? <SearchBox guildId={guild.id} /> : null}
+      <StaffLink />
       <ThemeToggle back={back} theme={theme} />
       <a className="topbar__help" href={brand.supportUrl} title="Garrison support server">
         Help

@@ -602,6 +602,11 @@ export const webSessions = pgTable(
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    /**
+     * The Discord account had two-factor authentication on at sign-in (Discord's mfa_enabled).
+     * The staff pages require it; sessions from before migration 0112 read false.
+     */
+    mfa: boolean("mfa").notNull().default(false),
   },
   (t) => [index("web_sessions_user").on(t.userId)],
 ).enableRLS();

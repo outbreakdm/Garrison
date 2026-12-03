@@ -28,7 +28,6 @@ export async function StaffShell({
       <Topbar username={username} theme={await currentTheme()} back={back} />
       <main id="content" className="picker staff">
         <div className="picker__head">
-          <span className="g-label">Garrison staff</span>
           <h1>{title}</h1>
           {intro ? <p>{intro}</p> : null}
         </div>

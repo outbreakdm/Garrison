@@ -11,7 +11,7 @@ export function StaffSearch({ value = "" }: { value?: string }) {
             name="q"
             defaultValue={value}
             maxLength={100}
-            placeholder="Server ID or name, user ID, or a reference like K7QX2M"
+            placeholder="An ID, a server name or a reference"
             autoComplete="off"
             required
           />

@@ -4833,3 +4833,11 @@ button.list-rows__remove:focus-visible {
   display: grid;
   gap: 2px;
 }
+/* Staff two-factor page: numbered steps (security pass, 2026-12-03). */
+.staff-steps {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: 1.4em;
+  line-height: 1.5;
+}

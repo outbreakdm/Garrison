@@ -10,7 +10,9 @@ then updates **Status** and the **Log** before stopping.
 - **Staff support tools (2026-12-02), built, not deployed.** The owner asked for a dev-only
   dashboard to support people who run into problems, with every proposed tool on `/staff`.
   All six phases are done (checklist under **Phase checklists → Staff tools**), one commit
-  each. To ship: apply migrations 0106 to 0111 to production, optionally add the
+  each, plus a security pass on 2026-12-03 (Discord two-factor required for staff, migration
+  0112; a Staff link only staff see; no caching, indexing or referrer on `/staff`). To ship:
+  apply migrations 0106 to 0112 to production, optionally add the
   `STAFF_ALERT_WEBHOOK_URL` secret (`docs/KEYS.md` section 8), then deploy everything. Not
   checked yet: the bot side live (reference codes in Discord, job tracking, pauses, blocks,
   leaving, alerts) and the Worker's "not answering" alert; the dashboard side was checked in a
@@ -351,7 +353,7 @@ then updates **Status** and the **Log** before stopping.
 | — | Final polish (2026-11-23): critique fixes, Pro yearly $89.99, selling points, drafts that build up until applied, bulk actions | **Deployed** 2026-11-23 (migration 0089 applied); the owner swaps the Stripe yearly price (`docs/RELEASE.md`) |
 | — | Ticket inbox and analytics (2026-11-28): inbox, hold, dashboard replies, ratings, analytics | **Deployed** 2026-11-28 (migration 0104 applied); the owner updates the Guild Install permissions to `1547114508022` |
 | — | Vote rewards (2026-11-28): /vote, Top.gg and DBL webhooks, coins per vote, 10 AI supplies a vote (100 a month a server), opt-in reminders, server count | **Deployed** 2026-11-29 (migration 0105 applied); the list keys come after the listings |
-| S1–S6 | Staff support tools (2026-12-02): error log with reference codes, server and user lookup, system health, kill switches, banner, alerts, blocklist, notes, privacy tools | **Code done**, not deployed: needs migrations 0106–0111 |
+| S1–S6 | Staff support tools (2026-12-02): error log with reference codes, server and user lookup, system health, kill switches, banner, alerts, blocklist, notes, privacy tools | **Code done**, plus a security pass (2026-12-03): needs migrations 0106–0112 |
 | — | Security review (2026-11-23): who can reach each page, action and route, and whether plans can be skipped | **Done**: no gaps found; a test now guards every entry point (not deployed: test only) |
 
 ## How plans work
@@ -424,6 +426,14 @@ Card accent color and footer text come from the same settings, read by `lib/card
   and why) through `plan_set_comp()`, which refuses non-staff and never touches a paid plan.
 - A staff-only admin page lists every server's plan, subscription status and comps.
   Every bypass and comp is logged.
+- **Getting in (owner):** sign in to the dashboard with your Discord account, then press
+  **Staff** in the top bar (only staff see it), or go straight to `/staff`. Your Discord
+  account needs two-factor authentication on (User Settings → My Account → Enable
+  Authenticator App); a sign-in without it lands on `/staff/two-factor`, which says how. Staff
+  changes need a sign-in from the last 12 hours; the pages say when to sign in again.
+- **Who else can get in:** nobody. Only the database owner can add a row to `platform_staff`
+  (production had exactly one, the owner's, on 2026-12-03). Everyone else gets a 404, the same
+  as a page that doesn't exist.
 
 ### Stripe (phase 2)
 
@@ -2116,3 +2126,9 @@ Decided (2026-11-12, owner):
   Erase for a person, Erase for a server Garrison left, the 12-hour sign-in rule, the Privacy
   line. All six staff phases done; 993 tests, type-check and Biome pass; checked in a local
   preview (note, replies, download, both erases, the sign-in rule refusing a stale session).
+- 2026-12-03: Staff tools security pass: staff pages and actions require a sign-in made with
+  Discord two-factor on (`web_sessions.mfa`, migration 0112, from Discord's mfa_enabled; others
+  land on `/staff/two-factor`), `/staff` is never cached, indexed or sent as a referrer, saved
+  reply links can't point at another host via `//`, and a **Staff** link in the top bar shows
+  only for staff. Production's `platform_staff` holds one row, the owner's. Tests, type-check,
+  Biome pass; checked in a local preview (no 2FA, 2FA, a member, signed out, phone width).

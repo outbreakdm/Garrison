@@ -200,7 +200,13 @@ export async function revokeToken(token: string) {
 }
 
 export const fetchMe = (token: string) =>
-  discord<{ id: string; username: string; global_name: string | null }>("/users/@me", {
+  discord<{
+    id: string;
+    username: string;
+    global_name: string | null;
+    /** Two-factor authentication on the account (with the identify scope). */
+    mfa_enabled?: boolean;
+  }>("/users/@me", {
     headers: { Authorization: `Bearer ${token}` },
   });
 
