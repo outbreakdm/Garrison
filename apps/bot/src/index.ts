@@ -285,6 +285,25 @@ async function step(name: string, run: () => Promise<unknown>, everyMs?: number)
     logger.error("Sweep step is stuck; moving on without it", { step: name, ms: STEP_LIMIT_MS });
 }
 
+/**
+ * Record the version now running, for /staff/system. A miss used to vanish without a word, so
+ * it now tries a few times and, if it still can't, says why in the error log.
+ */
+async function noteRelease(version: string) {
+  const waits = [0, 15_000, 60_000, 300_000];
+  let error: unknown = null;
+  for (const wait of waits) {
+    if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
+    error = await recordRelease(db, "bot", version);
+    if (!error) {
+      logger.info("Recorded the running version", { release: version });
+      return;
+    }
+    logger.warn("Couldn't record the running version; trying again", { release: version, error });
+  }
+  logger.error("Couldn't record the running version", { release: version, error });
+}
+
 client.once(Events.ClientReady, async (ready) => {
   logger.info(`Online as ${ready.user.tag} in ${ready.guilds.cache.size} servers`);
   // Staff controls first, then again every half minute: leave any server staff blocked.
@@ -317,7 +336,7 @@ client.once(Events.ClientReady, async (ready) => {
       void alerts.check(db, pausedSteps);
     }, 60_000);
   // The version now running, for /staff/system and "new since this version" on errors.
-  if (env.GARRISON_RELEASE) void recordRelease(db, "bot", env.GARRISON_RELEASE);
+  if (env.GARRISON_RELEASE) void noteRelease(env.GARRISON_RELEASE);
   // The heartbeat (and the metrics it carries) on its own timer: it says the bot is up even
   // while a slow sweep step is still waiting on someone else.
   flushTimer = setInterval(

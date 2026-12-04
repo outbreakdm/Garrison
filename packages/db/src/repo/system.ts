@@ -113,14 +113,25 @@ export function listWebhookHealth(db: Db): Promise<WebhookHealth[]> {
   return db.select().from(webhookHealth).orderBy(asc(webhookHealth.source));
 }
 
-/** Note that this version of the bot or the dashboard is running. Never throws. */
-export async function recordRelease(db: Db, component: "bot" | "web", version: string) {
-  if (!version || version.length > 64) return;
-  await db
+/**
+ * Note that this version of the bot or the dashboard is running. Never throws: gives back the
+ * error instead (null when the version is recorded, or was already), so a caller can retry it
+ * or log why.
+ */
+export async function recordRelease(
+  db: Db,
+  component: "bot" | "web",
+  version: string,
+): Promise<unknown> {
+  if (!version || version.length > 64) return null;
+  return db
     .insert(releases)
     .values({ component, version })
     .onConflictDoNothing()
-    .catch(() => {});
+    .then(
+      () => null,
+      (error: unknown) => error ?? new Error("Recording the version failed"),
+    );
 }
 
 /** Versions, newest first. */

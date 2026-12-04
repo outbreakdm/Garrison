@@ -104,9 +104,10 @@ describe("system health (migration 0109)", () => {
 
   it("each side records only its own versions, once", async () => {
     await as("garrison_bot");
-    await recordRelease(db, "bot", "abc1234");
-    await recordRelease(db, "bot", "abc1234");
-    await recordRelease(db, "web", "abc1234"); // refused, silently
+    expect(await recordRelease(db, "bot", "abc1234")).toBeNull();
+    expect(await recordRelease(db, "bot", "abc1234")).toBeNull();
+    // Refused without throwing; the error comes back for the caller to log.
+    expect(await recordRelease(db, "web", "abc1234")).toBeTruthy();
     await as("garrison_web");
     await recordRelease(db, "web", "abc1234");
     const list = await listReleases(db);
