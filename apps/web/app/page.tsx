@@ -421,6 +421,7 @@ function Feature({
   children,
   visual,
   flip = false,
+  level = 3,
 }: {
   id: string;
   icon: string;
@@ -428,12 +429,15 @@ function Feature({
   children: ReactNode;
   visual: ReactNode;
   flip?: boolean;
+  /** 2 when the feature is a section of its own, 3 inside "One bot instead of five". */
+  level?: 2 | 3;
 }) {
+  const Heading = level === 2 ? "h2" : "h3";
   return (
     <article className={`lp-feature${flip ? " lp-feature--flip" : ""}`} id={id}>
       <div className="lp-feature__copy">
         <Art slot={icon} className="lp-feature__icon" decorative />
-        <h3>{title}</h3>
+        <Heading>{title}</Heading>
         {children}
       </div>
       <div className="lp-feature__visual">{visual}</div>
@@ -508,17 +512,16 @@ export default async function Home() {
                 ) : null}
               </a>
             ) : null}
-            <h1 id="lp-title">Run your Discord server from one dashboard.</h1>
+            <h1 id="lp-title">Raid signups, rosters, and your whole server. One bot.</h1>
             <p className="lp-lede">
-              Moderation, anti-raid, logs, tickets, group finding and raid signups, and an AI
-              assistant that builds your channels and roles. Start by telling it what your server is
-              for.
+              Post a group, fill it with one click, track attendance, and run moderation, all inside
+              Discord. No spreadsheets. No addons. No five bots.
             </p>
             <BuildBox action={`${app}/build`} signedIn={signedIn} />
             <div className="lp-actions lp-hero__actions">
               {invite ? (
                 <a className="lp-btn lp-btn--primary" href={invite}>
-                  Add to Discord
+                  Add Garrison free
                 </a>
               ) : null}
               <Link
@@ -663,6 +666,82 @@ export default async function Home() {
               />
             </DiscordWindow>
           </div>
+        </section>
+
+        {/* The hook for raid guilds, straight after the hero. */}
+        <section className="lp-section lp-raids" aria-label="Groups and raids">
+          <Feature
+            id="groups"
+            icon="lp-icon-rally"
+            title="From LFG post to full squad"
+            level={2}
+            visual={
+              <AppWindow path="Groups and raids" tint="volt">
+                <div className="lp-app lp-app--stack">
+                  <article className="g-card lfg" aria-label="Example group">
+                    <div className="lfg__head">
+                      <div>
+                        <h3 className="card-title">Mythic+ 12 · Ara-Kara</h3>
+                        <div className="lfg__meta">io 2500+ · Thu, 9:30 PM</div>
+                      </div>
+                      <span className="g-badge g-badge--accent">1 left</span>
+                    </div>
+                    <ul className="seats">
+                      <li className="seat-row">
+                        <span className="g-label">Tank</span>
+                        <span className="seat-chips">
+                          <span className="seat">
+                            <span className="seat__mark">T</span>
+                            <span className="seat__name">Taz</span>
+                          </span>
+                        </span>
+                      </li>
+                      <li className="seat-row">
+                        <span className="g-label">Healer</span>
+                        <span className="seat-chips">
+                          <span className="seat">
+                            <span className="seat__mark">O</span>
+                            <span className="seat__name">ostara</span>
+                          </span>
+                        </span>
+                      </li>
+                      <li className="seat-row">
+                        <span className="g-label">DPS</span>
+                        <span className="seat-chips">
+                          <span className="seat">
+                            <span className="seat__mark">K</span>
+                            <span className="seat__name">kestrel</span>
+                          </span>
+                          <span className="seat">
+                            <span className="seat__mark">R</span>
+                            <span className="seat__name">ravn</span>
+                          </span>
+                          <span className="seat seat--open">1 open</span>
+                        </span>
+                      </li>
+                    </ul>
+                    <div className="lfg__actions">
+                      <span className="act-row">
+                        <span className="g-input g-input--sm lp-fake-select">DPS</span>
+                        <span className="g-btn g-btn--secondary">Join</span>
+                      </span>
+                    </div>
+                  </article>
+                </div>
+              </AppWindow>
+            }
+          >
+            <p>
+              Players post a group with role slots and join with one button, from Discord or the
+              dashboard. When the squad fills, Garrison opens a voice channel only they can join.
+              Raids get rosters with caps, a bench that promotes itself, and reminders that ping
+              only the roster.
+            </p>
+            <p className="lp-feature__pro">
+              <span className="lp-feature__tag">Pro</span> Attendance tracking, 10 roster teams, 25
+              LFG templates, group pings, and roles from game stats.
+            </p>
+          </Feature>
         </section>
 
         <section className="lp-section lp-watch" id="watch" aria-labelledby="lp-watch">
@@ -874,75 +953,6 @@ export default async function Home() {
               Discord. Cases are numbered and never reused, members can get a neutral DM with how to
               appeal, and the ladder you set handles repeat offenders. Automod removes scam links
               and blocked words before anyone has to.
-            </p>
-          </Feature>
-
-          <Feature
-            id="groups"
-            icon="lp-icon-rally"
-            title="From LFG post to full squad"
-            flip
-            visual={
-              <AppWindow path="Groups and raids" tint="volt">
-                <div className="lp-app lp-app--stack">
-                  <article className="g-card lfg" aria-label="Example group">
-                    <div className="lfg__head">
-                      <div>
-                        <h3 className="card-title">Mythic+ 12 · Ara-Kara</h3>
-                        <div className="lfg__meta">io 2500+ · Thu, 9:30 PM</div>
-                      </div>
-                      <span className="g-badge g-badge--accent">1 left</span>
-                    </div>
-                    <ul className="seats">
-                      <li className="seat-row">
-                        <span className="g-label">Tank</span>
-                        <span className="seat-chips">
-                          <span className="seat">
-                            <span className="seat__mark">T</span>
-                            <span className="seat__name">Taz</span>
-                          </span>
-                        </span>
-                      </li>
-                      <li className="seat-row">
-                        <span className="g-label">Healer</span>
-                        <span className="seat-chips">
-                          <span className="seat">
-                            <span className="seat__mark">O</span>
-                            <span className="seat__name">ostara</span>
-                          </span>
-                        </span>
-                      </li>
-                      <li className="seat-row">
-                        <span className="g-label">DPS</span>
-                        <span className="seat-chips">
-                          <span className="seat">
-                            <span className="seat__mark">K</span>
-                            <span className="seat__name">kestrel</span>
-                          </span>
-                          <span className="seat">
-                            <span className="seat__mark">R</span>
-                            <span className="seat__name">ravn</span>
-                          </span>
-                          <span className="seat seat--open">1 open</span>
-                        </span>
-                      </li>
-                    </ul>
-                    <div className="lfg__actions">
-                      <span className="act-row">
-                        <span className="g-input g-input--sm lp-fake-select">DPS</span>
-                        <span className="g-btn g-btn--secondary">Join</span>
-                      </span>
-                    </div>
-                  </article>
-                </div>
-              </AppWindow>
-            }
-          >
-            <p>
-              Players post a group with role slots and join with one button, from Discord or the
-              dashboard. When the squad fills, Garrison opens a voice channel only they can join.
-              Raids get rosters with caps, a bench that promotes itself, and reminders that ping
-              only the roster.
             </p>
           </Feature>
 
@@ -1169,8 +1179,8 @@ export default async function Home() {
               Add Garrison to your server
             </h2>
             <p>
-              Free to start, on as many servers as you like. It asks only for the permissions it
-              uses, and every change it makes can be undone.
+              Free to start, on as many servers as you like. Raid signups, moderation, and{" "}
+              {MODULE_COUNT} modules ready on day one.
             </p>
             {actions}
           </div>

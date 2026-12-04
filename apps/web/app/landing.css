@@ -708,7 +708,7 @@ button.lp-btn {
 .lp-feature--flip .lp-feature__copy {
   order: 2;
 }
-.lp-feature__copy h3 {
+.lp-feature__copy :is(h2, h3) {
   margin: 0 0 16px;
   font-size: clamp(26px, 2.6vw, 34px);
   font-weight: 800;
@@ -720,6 +720,23 @@ button.lp-btn {
   margin: 0;
   color: var(--lp-muted);
   font-size: 17px;
+}
+/* What Pro adds to a feature: one line under its copy. */
+.lp-feature__copy .lp-feature__pro {
+  margin-top: 16px;
+  color: var(--lp-text);
+  font-size: 15px;
+}
+.lp-feature__tag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--lp-accent);
+  color: var(--lp-accent-ink);
+  font-size: 12px;
+  font-weight: 700;
+  vertical-align: 1px;
 }
 .lp-feature__icon {
   width: 64px;
