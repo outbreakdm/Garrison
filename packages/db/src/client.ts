@@ -58,6 +58,31 @@ export function datesAsText(serializers: Record<string, unknown>) {
 }
 
 /**
+ * The same Supabase pooler address in session mode (port 5432) instead of transaction mode
+ * (6543). Anything else comes back unchanged.
+ *
+ * For a long-running process with a handful of connections, like the bot. In transaction mode
+ * Supavisor hands each transaction to whichever server connection is free; on 2026-12-03 and
+ * before, it left one of the bot's queries "busy" every 3 to 15 minutes with no reply, while
+ * Postgres's own log showed nothing (no query outlives the role's 30 s statement timeout). The
+ * watchdog then replaced the pool and every query on it failed: 26 times in 3 hours. Session
+ * mode gives each of the bot's connections its own server connection for its whole life, so
+ * there's no per-transaction hand-off to get stuck in. The dashboard, on Workers with many
+ * short-lived clients, stays on transaction mode.
+ */
+export function sessionPoolerUrl(url: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return url;
+  }
+  if (!parsed.hostname.endsWith(".pooler.supabase.com") || parsed.port !== "6543") return url;
+  parsed.port = "5432";
+  return parsed.toString();
+}
+
+/**
  * Connect to Postgres. With Supabase, use the pooled connection string
  * (Supavisor, port 6543): prepared statements are off so transaction mode works.
  */

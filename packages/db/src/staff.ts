@@ -35,12 +35,69 @@ export function readWebRef(raw: string): string | null {
   return /^[0-9]{4,20}(@E[0-9]{1,5})?$/.test(code) ? code : null;
 }
 
+/** An ISO time ("2026-12-04T00:46:57.420Z"), which `\b\d+\b` alone can't take apart. */
+const TIMESTAMP = /\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}(:?\d{2})?)?/g;
+
+/** postgres-js's own error codes, said plainly. */
+const CONNECTION_CODES: Record<string, string> = {
+  CONNECTION_DESTROYED: "the connection was closed while it waited",
+  CONNECTION_CLOSED: "the connection closed",
+  CONNECTION_ENDED: "the connection had already ended",
+  CONNECT_TIMEOUT: "couldn't connect in time",
+};
+
+function messageOf(error: unknown): string | null {
+  if (error instanceof Error) return error.message;
+  if (typeof error === "string") return error;
+  if (error && typeof error === "object" && "message" in error)
+    return String((error as { message: unknown }).message);
+  return null;
+}
+
+/** Why a database error happened: a connection problem by name, or Postgres's own message. */
+function causeText(cause: unknown): string | null {
+  const code =
+    cause && typeof cause === "object" && "code" in cause
+      ? String((cause as { code: unknown }).code)
+      : null;
+  if (code && CONNECTION_CODES[code]) return CONNECTION_CODES[code];
+  const text = messageOf(cause)?.trim();
+  if (!text) return code;
+  return code && !text.includes(code) ? `${text} (${code})` : text;
+}
+
+/** Drizzle's "Failed query: <sql>\nparams: …", up to the table it was about. */
+const FAILED_QUERY =
+  /^Failed query: (?:select\b[\s\S]*?\sfrom|update|insert into|delete from)\s+"?(\w+)"?/i;
+
 /**
- * The same problem with different ids, counts or durations reads the same: Discord ids, other
- * numbers, quoted values and hex ids become placeholders.
+ * An error as one readable line for the staff error log. Drizzle wraps every database error as
+ * "Failed query: <the whole SQL>\nparams: <values>" and keeps the real reason in `cause`; that
+ * read as dozens of different problems, one per timestamp in the params, none saying why. This
+ * gives "Database query on <table> failed: <why>" instead. Other errors keep their message.
+ */
+export function describeError(error: unknown): string | null {
+  const text = messageOf(error);
+  if (text === null) return null;
+  const cause =
+    error && typeof error === "object" && "cause" in error
+      ? causeText((error as { cause: unknown }).cause)
+      : null;
+  if (text.startsWith("Failed query:")) {
+    const table = FAILED_QUERY.exec(text)?.[1];
+    const what = table ? `Database query on ${table} failed` : "Database query failed";
+    return cause ? `${what}: ${cause}` : what;
+  }
+  return cause && !text.includes(cause) ? `${text} (${cause})` : text;
+}
+
+/**
+ * The same problem with different ids, counts, times or durations reads the same: Discord ids,
+ * times, other numbers, quoted values and hex ids become placeholders.
  */
 export function normalizeErrorMessage(message: string): string {
   return message
+    .replace(TIMESTAMP, "<time>")
     .replace(/\b\d{15,21}\b/g, "<id>")
     .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, "<uuid>")
     .replace(/"[^"]{0,200}"|'[^']{0,200}'/g, '"…"')

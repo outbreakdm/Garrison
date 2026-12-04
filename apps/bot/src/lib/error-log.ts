@@ -1,6 +1,7 @@
 import {
   clipText,
   type Db,
+  describeError,
   errorFingerprint,
   type NewErrorEvent,
   newRefCode,
@@ -21,14 +22,6 @@ const WINDOW_MS = 60_000;
 
 const SNOWFLAKE = /^\d{17,20}$/;
 const id = (v: unknown) => (typeof v === "string" && SNOWFLAKE.test(v) ? v : null);
-
-function errorText(error: unknown): string | null {
-  if (error instanceof Error) return error.message;
-  if (typeof error === "string") return error;
-  if (error && typeof error === "object" && "message" in error)
-    return String((error as { message: unknown }).message);
-  return null;
-}
 
 export class ErrorLog {
   private buffer: NewErrorEvent[] = [];
@@ -51,7 +44,7 @@ export class ErrorLog {
       [data?.kind, data?.command, data?.step, data?.module].find(
         (v): v is string => typeof v === "string" && v.length > 0,
       ) ?? null;
-    const reason = errorText(data?.error);
+    const reason = describeError(data?.error);
     const message = clipText(reason ? `${msg}: ${reason}` : msg, 500);
     const fingerprint = errorFingerprint("bot", context, message);
 

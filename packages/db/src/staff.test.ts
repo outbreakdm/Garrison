@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   clipText,
+  describeError,
   errorFingerprint,
   newRefCode,
   normalizeErrorMessage,
@@ -47,6 +48,69 @@ describe("fingerprints", () => {
     );
     expect(clipText("abcdef", 4)).toBe("abc…");
     expect(clipText("abc", 4)).toBe("abc");
+  });
+
+  it("read the same at any time of day", () => {
+    const at = (t: string) =>
+      errorFingerprint(
+        "bot",
+        "Economy sweep",
+        `Failed query: select 1
+params: done,${t},100`,
+      );
+    expect(at("2026-12-04T00:45:55.591Z")).toBe(at("2026-12-03T21:58:55.143Z"));
+    expect(normalizeErrorMessage("at 2026-12-04 00:45:55+00 and 2026-12-04T00:45Z")).toBe(
+      "at <time> and <time>",
+    );
+  });
+});
+
+/** Drizzle's wrapper, as production logged it on 2026-12-04. */
+function failedQuery(sql: string, params: string, cause?: unknown) {
+  return Object.assign(
+    new Error(`Failed query: ${sql}
+params: ${params}`),
+    { cause },
+  );
+}
+
+describe("describing an error", () => {
+  const destroyed = Object.assign(new Error("write CONNECTION_DESTROYED"), {
+    code: "CONNECTION_DESTROYED",
+  });
+
+  it("names the table and the reason for a failed database query", () => {
+    const select = failedQuery(
+      'select "id", "guild_id", "from_id" from "economy_purchases" where ("economy_purchases"."status" = $1) limit $2',
+      "done,2026-12-04T00:45:55.591Z,100",
+      destroyed,
+    );
+    expect(describeError(select)).toBe(
+      "Database query on economy_purchases failed: the connection was closed while it waited",
+    );
+    const update = failedQuery(
+      'update "dashboard_actions" set "status" = $1 where "dashboard_actions"."id" = $2',
+      "failed,1",
+      Object.assign(new Error("canceling statement due to statement timeout"), { code: "57014" }),
+    );
+    expect(describeError(update)).toBe(
+      "Database query on dashboard_actions failed: canceling statement due to statement timeout (57014)",
+    );
+    expect(describeError(failedQuery('insert into "ai_usage" ("x") values ($1)', "1"))).toBe(
+      "Database query on ai_usage failed",
+    );
+    expect(describeError(failedQuery("with x as (select 1) select * from x", ""))).toBe(
+      "Database query failed",
+    );
+  });
+
+  it("keeps other messages, adding a cause they don't already say", () => {
+    expect(describeError(new Error("Missing Permissions"))).toBe("Missing Permissions");
+    expect(describeError(Object.assign(new Error("Fetch failed"), { cause: destroyed }))).toBe(
+      "Fetch failed (the connection was closed while it waited)",
+    );
+    expect(describeError("plain text")).toBe("plain text");
+    expect(describeError(undefined)).toBeNull();
   });
 });
 

@@ -38,6 +38,34 @@ describe("the bot's error log", () => {
     expect(rows[0]).toMatchObject({ guildId: null, context: "Votes", level: "warn" });
   });
 
+  it("says which table and why for a failed database query, and keeps the cause", () => {
+    const log = new ErrorLog();
+    const failed = (at: string) =>
+      Object.assign(
+        new Error(`Failed query: select "id" from "giveaways" where "ends_at" <= $1
+params: ${at}`),
+        {
+          cause: Object.assign(new Error("write CONNECTION_DESTROYED"), {
+            code: "CONNECTION_DESTROYED",
+          }),
+        },
+      );
+    log.capture("error", "Giveaway sweep failed", {
+      step: "Giveaway sweep",
+      error: failed("2026-12-03T23:05:55.792Z"),
+    });
+    log.capture("error", "Giveaway sweep failed", {
+      step: "Giveaway sweep",
+      error: failed("2026-12-03T23:18:56.005Z"),
+    });
+    const rows = (log as unknown as { buffer: Record<string, unknown>[] }).buffer;
+    expect(rows[0]?.message).toBe(
+      "Giveaway sweep failed: Database query on giveaways failed: the connection was closed while it waited",
+    );
+    expect(rows[1]?.fingerprint).toBe(rows[0]?.fingerprint);
+    expect(String(rows[0]?.detail)).toContain("CONNECTION_DESTROYED");
+  });
+
   it("keeps at most 10 of the same problem a minute", () => {
     const log = new ErrorLog();
     const now = 1_000_000;

@@ -17,7 +17,14 @@ export function serialize(data: Record<string, unknown>) {
   return JSON.stringify(data, (key, v) => {
     if (key && SECRET_KEY.test(key)) return "[redacted]";
     if (v instanceof Error)
-      return { name: v.name, message: redact(v.message), stack: redact(v.stack ?? "") };
+      return {
+        name: v.name,
+        message: redact(v.message),
+        // Drizzle keeps the real reason here (a closed connection, a timeout, a constraint).
+        ...(v.cause !== undefined ? { cause: v.cause } : {}),
+        ...("code" in v && v.code !== undefined ? { code: v.code } : {}),
+        stack: redact(v.stack ?? ""),
+      };
     if (typeof v === "string") return redact(v);
     if (typeof v === "bigint") return v.toString();
     return v;

@@ -1,5 +1,11 @@
 import "server-only";
-import { clipText, errorFingerprint, getWebSession, recordErrors } from "@garrison/db";
+import {
+  clipText,
+  describeError,
+  errorFingerprint,
+  getWebSession,
+  recordErrors,
+} from "@garrison/db";
 import { getDb } from "./db";
 import { hashToken, isSnowflake } from "./security";
 import { SESSION_COOKIE } from "./session";
@@ -33,7 +39,7 @@ export async function recordWebError(
     if (session && isSnowflake(session.userId)) userId = session.userId;
   }
   const error = err instanceof Error ? err : null;
-  const reason = redact(error?.message ?? String(err));
+  const reason = redact(describeError(err) ?? String(err));
   const where = `${context.routeType} ${context.routePath}`;
   const message = clipText(reason || "Unknown error", 500);
   await recordErrors(db, [

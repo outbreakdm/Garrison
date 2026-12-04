@@ -2135,3 +2135,9 @@ Decided (2026-11-12, owner):
   `drizzle.__drizzle_migrations`, then everything (run 47210463939, `b82c7e5`, no command changes).
   Live: `/staff` signed out goes to sign-in with the staff headers; the bot recorded release
   `b82c7e5` and all 25 jobs within two minutes, none failing.
+- 2026-12-04: First read of the live error log: 110 bot errors in 3 hours, one cause. Supavisor
+  (transaction mode) left a bot query "busy" with no reply every 3 to 15 minutes, before this
+  release too; the watchdog replaced the pool 26 times and every query on it failed. The bot
+  now uses the pooler's session mode (`sessionPoolerUrl`, port 5432). The error log now groups
+  the same problem at different times (timestamps normalized) and says which table and why
+  (`describeError`, Drizzle's `cause` kept in the detail). Not deployed yet.

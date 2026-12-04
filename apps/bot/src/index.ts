@@ -6,6 +6,7 @@ import {
   recordRelease,
   roleProblem,
   SWITCH_AREAS,
+  sessionPoolerUrl,
   upsertGuild,
 } from "@garrison/db";
 import { Client, Events, GatewayIntentBits, Partials } from "discord.js";
@@ -106,7 +107,8 @@ const controls = new Controls();
  * stuck queries fail, instead of hanging until the request expires (packages/db watchdog.ts).
  */
 const DB_STUCK_AFTER_MS = 60_000;
-const { db, close } = createDb(env.DATABASE_URL, {
+// Session mode on Supabase's pooler: see sessionPoolerUrl (packages/db client.ts).
+const { db, close } = createDb(sessionPoolerUrl(env.DATABASE_URL), {
   maxLifetimeSeconds: () => 600 + Math.random() * 300,
   watchdog: {
     stuckAfterMs: DB_STUCK_AFTER_MS,
