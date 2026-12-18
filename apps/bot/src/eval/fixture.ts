@@ -99,7 +99,7 @@ const roles: ServerSnapshot["roles"] = [
   { id: ID.valorant, name: "Valorant", managed: false, movable: true },
   { id: ID.apexRole, name: "Apex", managed: false, movable: true },
   { id: ID.minecraftRole, name: "Minecraft", managed: false, movable: true },
-  { id: ID.booster, name: "Server Booster", managed: true, movable: false },
+  { id: ID.booster, name: "Server Booster", managed: true, movable: false, booster: true },
   { id: EVERYONE, name: "@everyone", managed: false, movable: false },
 ];
 

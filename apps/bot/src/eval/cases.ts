@@ -153,7 +153,23 @@ const section = (game: string, ref: string, limit: number) =>
   });
 
 /** Says this number, written with or without a thousands comma. */
-const number = (a: Answer, n: number) => says(a, String(n), n.toLocaleString("en-US"));
+const WORDS = [
+  "zero",
+  "one",
+  "two",
+  "three",
+  "four",
+  "five",
+  "six",
+  "seven",
+  "eight",
+  "nine",
+  "ten",
+];
+/** The reply gives this number, as digits or (up to ten) a word. */
+const number = (a: Answer, n: number) =>
+  says(a, String(n), n.toLocaleString("en-US")) ||
+  (n <= 10 && new RegExp(`\\b${WORDS[n]}\\b`, "i").test(a.reply));
 
 // --- The cases --------------------------------------------------------------------------
 
@@ -1231,7 +1247,10 @@ export const CASES: EvalCase[] = [
       const w = writesOf(a).find((x) => x.target === "welcome_join");
       return all(
         need(Boolean(w), "doesn't write the welcome card"),
-        need(Boolean(w?.body.includes("roles")), "doesn't point to #roles"),
+        need(
+          Boolean(w && (w.body.includes("roles") || w.body.includes(`<#${ID.roles}>`))),
+          "doesn't point to #roles",
+        ),
       );
     },
     reference: reply(
@@ -1902,7 +1921,12 @@ Legend: -* = Category, + = Channel, +- = Voice Channel
       return all(
         need(Boolean(w), "doesn't write the welcome message"),
         need(Boolean(w && `${w.title} ${w.body}`.includes("{user}")), "doesn't ping the member"),
-        need(Boolean(w?.body.toLowerCase().includes("role")), "doesn't point to roles"),
+        need(
+          Boolean(
+            w && (w.body.toLowerCase().includes("role") || w.body.includes(`<#${ID.roles}>`)),
+          ),
+          "doesn't point to roles",
+        ),
       );
     },
     reference: reply(

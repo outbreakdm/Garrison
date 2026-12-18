@@ -114,8 +114,11 @@ export type AiPlanInput = AiPlan;
 export interface ServerSnapshot {
   everyoneId: string;
   categories: { id: string; name: string }[];
-  /** Top to bottom. `movable`: Garrison may put it in a new order (see QmOrder). */
-  roles: { id: string; name: string; managed: boolean; movable?: boolean }[];
+  /**
+   * Top to bottom. `movable`: Garrison may put it in a new order (see QmOrder). `booster`:
+   * Discord's Server Booster role, which Garrison can't move but other roles may pass.
+   */
+  roles: { id: string; name: string; managed: boolean; movable?: boolean; booster?: boolean }[];
   /** Channels in each category, top to bottom, for orders and edits. Missing: none known (tests). */
   channels?: { id: string; name: string; parentId: string | null; kind?: ChannelKind }[];
   /** Channels Discord or Garrison depends on, with why, so they can't be deleted. */
@@ -299,8 +302,12 @@ export function validatePlan(
   if (server.roleCount + newRoles > DISCORD_ROLE_LIMIT)
     errors.push("This would pass Discord's limit of 250 roles.");
 
-  const orders = validateOrders(raw.order ?? [], server, ops, errors);
   const edits = validateEdits(raw.edits ?? [], server, ops, errors);
+  // Edits run before orders, so a channel this plan moves is ordered in its new category.
+  const movedTo = new Map<string, string | null>();
+  for (const e of edits)
+    if (e.kind === "edit_channel" && e.parent !== undefined) movedTo.set(e.id, e.parent);
+  const orders = validateOrders(raw.order ?? [], server, ops, errors, movedTo);
   const gone = deletedIds(edits);
   for (const o of orders)
     if ((o.parent && gone.has(o.parent)) || o.items.some((id) => gone.has(id)))
@@ -328,6 +335,8 @@ function validateOrders(
   server: ServerSnapshot,
   ops: QmOperation[],
   errors: string[],
+  /** Channels this plan's edits move: id to the category they end up in (null: none). */
+  movedTo: Map<string, string | null> = new Map(),
 ): QmOrder[] {
   const out: QmOrder[] = [];
   if (raw.length > MAX_ORDERS) errors.push(`A plan can set ${MAX_ORDERS} orders at most.`);
@@ -339,7 +348,8 @@ function validateOrders(
   const ladder = [
     ...server.roles
       .filter((r) => r.id !== server.everyoneId)
-      .map((r) => ({ id: r.id, fixed: !r.movable })),
+      // The Server Booster role isn't staff or a bot: roles may pass it (a new role starts below it).
+      .map((r) => ({ id: r.id, fixed: !r.movable && !r.booster })),
     ...ops.filter((o) => o.kind === "create_role").map((o) => ({ id: o.ref, fixed: false })),
   ];
   const channels = server.channels ?? [];
@@ -378,7 +388,8 @@ function validateOrders(
         if (isChannel && op.parent === parent) name = op.name;
         else {
           const ch = channels.find((c) => c.id === t);
-          if (ch && ch.parentId === parent) name = ch.name;
+          const where = movedTo.has(t) ? movedTo.get(t) : ch?.parentId;
+          if (ch && where === parent) name = ch.name;
         }
       }
       if (!name) {

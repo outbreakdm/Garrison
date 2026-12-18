@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { AiEdit } from "./edits.js";
 import {
   type AiPlan,
   channelName,
@@ -28,6 +29,21 @@ const server: ServerSnapshot = {
 };
 
 type Op = AiPlan["operations"][number];
+const edit = (e: Partial<AiEdit> & Pick<AiEdit, "kind" | "id">): AiEdit => ({
+  name: null,
+  topic: null,
+  slowmode_seconds: null,
+  user_limit: null,
+  nsfw: null,
+  parent: null,
+  access: null,
+  sync_with_category: null,
+  color_hex: null,
+  hoist: null,
+  mentionable: null,
+  permissions: null,
+  ...e,
+});
 const op = (o: Partial<Op> & Pick<Op, "kind" | "ref" | "name">): Op => ({
   text_kind: null,
   parent: null,
@@ -369,6 +385,48 @@ describe("orders", () => {
     expect(fresh.ok).toBe(false);
   });
 
+  it("orders a channel in the category this plan moves it to, and not in the one it leaves", () => {
+    const moved = (order: AiPlan["order"]) =>
+      validatePlan(
+        {
+          ...withOrder(order, [
+            op({ kind: "create_category", ref: "mc", name: "Minecraft" }),
+            op({ kind: "create_text_channel", ref: "mc_news", name: "news", parent: "mc" }),
+          ]),
+          // lfg moves from Games into the new Minecraft category.
+          edits: [edit({ kind: "edit_channel", id: "300000000000000003", parent: "mc" })],
+        },
+        laddered,
+      );
+    const r = moved([
+      { scope: "channels", parent: "mc", items: ["mc_news", "300000000000000003"] },
+    ]);
+    expect(r.ok, r.ok ? "" : r.errors.join(" ")).toBe(true);
+    if (!r.ok) return;
+    expect(r.orders[0]).toMatchObject({ parent: "mc", names: ["news", "lfg"] });
+    // Without the move, Garrison would order a channel in a category it isn't in.
+    const stays = validatePlan(
+      withOrder(
+        [{ scope: "channels", parent: "mc", items: ["mc_news", "300000000000000003"] }],
+        [
+          op({ kind: "create_category", ref: "mc", name: "Minecraft" }),
+          op({ kind: "create_text_channel", ref: "mc_news", name: "news", parent: "mc" }),
+        ],
+      ),
+      laddered,
+    );
+    expect(stays.ok).toBe(false);
+    // Moved out, it no longer orders in Games.
+    const left = moved([
+      {
+        scope: "channels",
+        parent: "100000000000000002",
+        items: ["300000000000000003", "300000000000000001"],
+      },
+    ]);
+    expect(left.ok).toBe(false);
+  });
+
   it("rejects orders across lists, with one item, or with repeats", () => {
     const r = validatePlan(
       withOrder([
@@ -528,5 +586,50 @@ describe("staleReferences (drafts have no time limit, so they're checked again b
         withChannels,
       ),
     ).toEqual([]);
+  });
+});
+
+describe("the Server Booster role in orders", () => {
+  const withRoles = (between: ServerSnapshot["roles"][number]): ServerSnapshot => ({
+    everyoneId: "g",
+    categories: [],
+    roles: [
+      { id: "200000000000000001", name: "Mods", managed: false, movable: false },
+      { id: "200000000000000002", name: "Members", managed: false, movable: true },
+      between,
+      { id: "g", name: "@everyone", managed: false, movable: false },
+    ],
+    channelCount: 1,
+    roleCount: 4,
+  });
+  const veteranAboveMembers = (server: ServerSnapshot) =>
+    validatePlan(
+      {
+        ...plan([op({ kind: "create_role", ref: "vet", name: "Veteran" })]),
+        order: [{ scope: "roles", parent: null, items: ["vet", "200000000000000002"] }],
+      },
+      server,
+    );
+
+  it("lets a new role pass the booster role, which starts above it", () => {
+    const r = veteranAboveMembers(
+      withRoles({
+        id: "200000000000000003",
+        name: "Server Booster",
+        managed: true,
+        movable: false,
+        booster: true,
+      }),
+    );
+    expect(r.ok, r.ok ? "" : r.errors.join(" ")).toBe(true);
+  });
+
+  it("still keeps roles to their side of a bot's role", () => {
+    const r = veteranAboveMembers(
+      withRoles({ id: "200000000000000003", name: "SomeBot", managed: true, movable: false }),
+    );
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.errors.join(" ")).toMatch(/would pass a staff or bot role/);
   });
 });

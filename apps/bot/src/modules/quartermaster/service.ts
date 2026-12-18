@@ -354,6 +354,7 @@ export function snapshot(guild: Guild): {
           r.id !== guild.roles.everyone.id &&
           !roleFixed(r, top) &&
           Boolean(me?.permissions.has(P.ManageRoles)),
+        ...(r.tags?.premiumSubscriberRole ? { booster: true } : {}),
       })),
       channels: channels.map((c) => ({
         id: c.id,
@@ -1199,7 +1200,8 @@ async function setOrder(
     const ladder = [...guild.roles.cache.values()]
       .filter((r) => r.id !== guild.roles.everyone.id)
       .sort((a, b) => b.position - a.position)
-      .map((r) => ({ id: r.id, fixed: roleFixed(r, top) }));
+      // Roles may pass the Server Booster role: it's neither staff nor a bot.
+      .map((r) => ({ id: r.id, fixed: roleFixed(r, top) && !r.tags?.premiumSubscriberRole }));
     const crossing = roleCrossing(ladder, ids);
     if (crossing)
       throw new Error(`@${guild.roles.cache.get(crossing)?.name} would pass a staff or bot role`);
