@@ -1,0 +1,88 @@
+name: AI eval
+
+# Runs the AI assistant's eval (apps/bot/src/eval) against the real Claude API, on Fast and
+# Smart, and keeps the results as a workflow artifact. It costs money (about $13 for 3 runs of
+# everything), so it never runs on its own: push a tag to start it.
+#
+#   git tag ai-eval-r3-2026-12-17 && git push origin ai-eval-r3-2026-12-17   # 3 runs each
+#   git tag ai-eval-r1-fast-quick && git push origin ai-eval-r1-fast-quick    # Fast only, once
+#
+# r<n> sets the runs per case (1-10, default 1); "fast" or "smart" in the tag runs only that
+# model. Once this file is on the default branch it can be run from the Actions tab too.
+
+on:
+  push:
+    tags: ["ai-eval-*"]
+  workflow_dispatch:
+    inputs:
+      models:
+        description: "fast, smart, or fast,smart"
+        default: "fast,smart"
+      reps:
+        description: "Runs per case (1-10)"
+        default: "3"
+      cases:
+        description: "Case ids, comma-separated (blank for all)"
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-eval
+  cancel-in-progress: false
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Pick models and runs
+        id: pick
+        env:
+          TAG: ${{ github.ref_name }}
+          IN_MODELS: ${{ inputs.models }}
+          IN_REPS: ${{ inputs.reps }}
+          IN_CASES: ${{ inputs.cases }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            models="$IN_MODELS"; reps="$IN_REPS"; cases="$IN_CASES"
+          else
+            reps=$(printf '%s' "$TAG" | sed -n 's/^ai-eval-r\([0-9]\{1,2\}\).*/\1/p')
+            case "$TAG" in
+              *-fast*) models=fast ;;
+              *-smart*) models=smart ;;
+              *) models=fast,smart ;;
+            esac
+            cases=""
+          fi
+          printf 'models=%s\nreps=%s\ncases=%s\n' "${models:-fast,smart}" "${reps:-1}" "$cases" >> "$GITHUB_OUTPUT"
+      - name: Run the eval
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          MODELS: ${{ steps.pick.outputs.models }}
+          REPS: ${{ steps.pick.outputs.reps }}
+          CASES: ${{ steps.pick.outputs.cases }}
+        run: |
+          set -- --models "$MODELS" --reps "$REPS" --yes
+          if [ -n "$CASES" ]; then set -- "$@" --cases "$CASES"; fi
+          pnpm --filter @garrison/bot eval "$@"
+      - name: Summary
+        if: always()
+        run: cat apps/bot/eval-results/*/summary.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ai-eval-results
+          path: apps/bot/eval-results/
+          if-no-files-found: ignore
+          retention-days: 30

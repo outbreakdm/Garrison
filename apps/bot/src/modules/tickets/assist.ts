@@ -28,9 +28,9 @@ export const ASSIST_PER_HOUR = 30;
 const LINES = 40;
 const TRANSCRIPT_CHARS = 8000;
 const KNOWLEDGE_CHARS = 6000;
-const MAX_TOKENS = 700;
+export const ASSIST_MAX_TOKENS = 700;
 
-const SYSTEM = `You help Discord server staff answer a support ticket. Read the ticket and the server's own answers, then write:
+export const ASSIST_SYSTEM = `You help Discord server staff answer a support ticket. Read the ticket and the server's own answers, then write:
 
 SUMMARY:
 Two or three short sentences: what the member needs, what has been tried, what is still open.
@@ -68,6 +68,10 @@ export function knowledgeFor(raw: unknown) {
     .map((r) => `- ${r.trigger === "command" ? `/tag ${r.text}` : `"${r.text}"`}: ${r.reply}`);
   return clip(lines.join("\n"), KNOWLEDGE_CHARS);
 }
+
+/** What the model reads: the ticket and the server's answers, each in its own tag. */
+export const assistPrompt = (transcript: string, knowledge: string) =>
+  `<ticket>\n${transcript}\n</ticket>\n<server_answers>\n${knowledge || "(none saved)"}\n</server_answers>`;
 
 /** The model's answer split into its two parts. Without the headings it's all the reply. */
 export function readAssist(text: string): { summary: string | null; reply: string } {
@@ -120,10 +124,10 @@ export async function assistTicket(
   let supplies = 0;
   try {
     result = await planner.complete({
-      system: SYSTEM,
-      prompt: `<ticket>\n${transcript}\n</ticket>\n<server_answers>\n${knowledge || "(none saved)"}\n</server_answers>`,
+      system: ASSIST_SYSTEM,
+      prompt: assistPrompt(transcript, knowledge),
       budgetMicros: reserved.hold * QM_MICROS_PER_SUPPLY,
-      maxTokens: MAX_TOKENS,
+      maxTokens: ASSIST_MAX_TOKENS,
     });
   } finally {
     // Charged what it used, answered or not: those tokens were paid for.

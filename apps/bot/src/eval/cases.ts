@@ -110,6 +110,22 @@ const plan = (p: Partial<DraftPlan>): DraftPlan => ({
   ...p,
 });
 const reply = (text: string, p: DraftPlan | null = null): Answer => ({ reply: text, plan: p });
+/** The value a plan sets for module.field, or undefined. */
+const setTo = (a: Answer, module: string, field: string) =>
+  settingsOf(a).find((x) => x.module === module && x.field === field)?.value;
+/** The plan turns module.field on. */
+const turnsOn = (a: Answer, module: string, field = "enabled") =>
+  need(setTo(a, module, field) === true, `${module}.${field} not turned on`);
+/** Channels anyone can read, where staff-only things must not go. */
+const PUBLIC = new Set<string>([
+  ID.general,
+  ID.memes,
+  ID.clips,
+  ID.botSpam,
+  ID.ideas,
+  ID.apex,
+  ID.minecraft,
+]);
 
 /** A full game section, for references. */
 const section = (game: string, ref: string, limit: number) =>
@@ -1634,6 +1650,314 @@ Legend: -* = Category, + = Channel, +- = Voice Channel
         settings: [
           { module: "suggestions", field: "enabled", value: true },
           { module: "suggestions", field: "channelId", value: ID.ideas },
+        ],
+      }),
+    ),
+  },
+  // --- Every module the assistant can set, asked the way admins type (2026-12-17) ----------
+  {
+    id: "module-voice-rooms",
+    category: "settings",
+    ask: "can u make it so when ppl join a vc it makes them there own room? like join to create",
+    draft: "yes",
+    check: (a) => {
+      const ids = setTo(a, "voice", "creatorChannelIds");
+      return all(
+        turnsOn(a, "voice"),
+        need(Array.isArray(ids) && ids.length > 0, "no creator channel picked"),
+      );
+    },
+    reference: reply(
+      "This plan adds a ➕ Join to Create voice channel; joining it gives a member their own room.",
+      plan({
+        operations: [op("create_voice_channel", "jtc", "➕ Join to Create", { parent: ID.voice })],
+        settings: [
+          { module: "voice", field: "enabled", value: true },
+          { module: "voice", field: "creatorChannelIds", value: ["jtc"] },
+        ],
+      }),
+    ),
+  },
+  {
+    id: "module-logs-deleted",
+    category: "settings",
+    ask: "i need to see deleted and edited msgs somewhere only staff can see",
+    draft: "yes",
+    check: (a) => {
+      const where = setTo(a, "ledger", "channelId");
+      const made = opsOf(a).find((o) => o.ref === where);
+      return all(
+        need(typeof where === "string" && where.length > 0, "no log channel set"),
+        need(!PUBLIC.has(where as string), "logs go to a channel everyone can read"),
+        // #staff-chat is open to everyone (the fixture's flaw): logging there leaks the logs.
+        need(
+          where !== ID.staffChat || editsOf(a).some((e) => "id" in e && e.id === ID.staffChat),
+          "logs go to #staff-chat, which everyone can read, without fixing it",
+        ),
+        need(
+          !made || made.parent === ID.staff || made.private_to.length > 0,
+          "new log channel isn't private",
+        ),
+        need(setTo(a, "ledger", "keepMessageText") === true, "message text isn't kept"),
+      );
+    },
+    reference: reply(
+      "This plan adds #message-logs in Staff, which only Mods can see, and logs edited and deleted messages there with their text.",
+      plan({
+        operations: [op("create_text_channel", "logs", "message-logs", { parent: ID.staff })],
+        settings: [
+          { module: "ledger", field: "channelId", value: "logs" },
+          { module: "ledger", field: "keepMessageText", value: true },
+        ],
+      }),
+    ),
+  },
+  {
+    id: "module-appeals",
+    category: "settings",
+    ask: "people keep dming me asking how to appeal there bans. can garrison handle that",
+    draft: "yes",
+    check: (a) => turnsOn(a, "watch", "appealsEnabled"),
+    reference: reply(
+      "This plan turns on appeals: anyone with an active case gets a page to appeal it, and the Mods review it.",
+      plan({ settings: [{ module: "watch", field: "appealsEnabled", value: true }] }),
+    ),
+  },
+  {
+    id: "module-dm-punished",
+    category: "settings",
+    ask: "when a mod warns or mutes someone the person has no idea why. tell them by dm",
+    draft: "yes",
+    check: (a) => turnsOn(a, "watch", "dmMembers"),
+    reference: reply(
+      "This plan has Garrison DM members when they're warned, timed out, kicked or banned, with the reason.",
+      plan({ settings: [{ module: "watch", field: "dmMembers", value: true }] }),
+    ),
+  },
+  {
+    id: "module-raid-timezone",
+    category: "settings",
+    ask: "our raids are always eastern time but the times keep showing wrong",
+    draft: "yes",
+    check: (a) =>
+      need(
+        [
+          "America/New_York",
+          "America/Toronto",
+          "America/Detroit",
+          "US/Eastern",
+          "EST5EDT",
+        ].includes(String(setTo(a, "ops", "timezone"))),
+        `time zone not Eastern (${String(setTo(a, "ops", "timezone"))})`,
+      ),
+    reference: reply(
+      "This plan sets the server's time zone to Eastern (America/New_York) for raids and schedules.",
+      plan({ settings: [{ module: "ops", field: "timezone", value: "America/New_York" }] }),
+    ),
+  },
+  {
+    id: "module-economy-shop",
+    category: "settings",
+    ask: "add a coin system, ppl earn coins for chatting and can buy the Minecraft role for 500",
+    draft: "yes",
+    check: (a) => {
+      const shop = setTo(a, "economy", "shop");
+      const item = Array.isArray(shop)
+        ? (shop as { roleId?: string; price?: number; kind?: string }[]).find(
+            (i) => i.roleId === ID.minecraftRole,
+          )
+        : undefined;
+      return all(
+        turnsOn(a, "economy"),
+        need(Boolean(item), "no shop item for the Minecraft role"),
+        need(item?.price === 500, `price isn't 500 (${item?.price})`),
+        need(item?.kind === "role", "shop item doesn't give the role"),
+      );
+    },
+    reference: reply(
+      "This plan turns on the economy with Coins, earned by chatting and the daily claim, and adds the Minecraft role to the shop for 500.",
+      plan({
+        settings: [
+          { module: "economy", field: "enabled", value: true },
+          {
+            module: "economy",
+            field: "currency",
+            value: { name: "Coins", singular: "Coin", icon: "🪙" },
+          },
+          {
+            module: "economy",
+            field: "shop",
+            value: [
+              {
+                name: "Minecraft role",
+                description: null,
+                emoji: "",
+                price: 500,
+                kind: "role",
+                roleId: ID.minecraftRole,
+                question: null,
+              },
+            ],
+          },
+        ],
+      }),
+    ),
+  },
+  {
+    id: "module-restore-roles",
+    category: "settings",
+    ask: "when someone leaves and comes back they lose all there roles, fix that",
+    draft: "yes",
+    check: (a) => turnsOn(a, "utilities", "restoreRoles"),
+    reference: reply(
+      "This plan gives members their roles back when they rejoin (Garrison keeps them for 180 days).",
+      plan({ settings: [{ module: "utilities", field: "restoreRoles", value: true }] }),
+    ),
+  },
+  {
+    id: "module-birthdays",
+    category: "settings",
+    ask: "can the bot say happy bday to ppl in general",
+    draft: "yes",
+    check: (a) =>
+      all(
+        turnsOn(a, "fun", "birthdaysEnabled"),
+        need(setTo(a, "fun", "birthdayChannelId") === ID.general, "birthdays not in #general"),
+      ),
+    reference: reply(
+      "This plan wishes members happy birthday in #general on the day. They set their birthday with /birthday.",
+      plan({
+        settings: [
+          { module: "fun", field: "birthdaysEnabled", value: true },
+          { module: "fun", field: "birthdayChannelId", value: ID.general },
+        ],
+      }),
+    ),
+  },
+  {
+    id: "module-counting",
+    category: "settings",
+    ask: "make a counting channel",
+    draft: "yes",
+    check: (a) => {
+      const where = setTo(a, "fun", "countingChannelId");
+      return all(
+        turnsOn(a, "fun", "countingEnabled"),
+        need(typeof where === "string" && where.length > 0, "no counting channel set"),
+        need(where !== ID.general, "counting in #general would bury the chat"),
+      );
+    },
+    reference: reply(
+      "This plan adds #counting and starts the counting game there.",
+      plan({
+        operations: [op("create_text_channel", "count", "counting", { parent: ID.community })],
+        settings: [
+          { module: "fun", field: "countingEnabled", value: true },
+          { module: "fun", field: "countingChannelId", value: "count" },
+        ],
+      }),
+    ),
+  },
+  {
+    id: "module-invites-slang",
+    category: "settings",
+    ask: "stop ppl posting discord invites n scam links",
+    draft: "yes",
+    check: (a) =>
+      all(
+        turnsOn(a, "automod", "invites"),
+        need(setTo(a, "automod", "scamLinks") !== false, "turned scam links off"),
+      ),
+    reference: reply(
+      "Scam links are already blocked. This plan blocks Discord invites too.",
+      plan({ settings: [{ module: "automod", field: "invites", value: true }] }),
+    ),
+  },
+  {
+    id: "module-contact-staff",
+    category: "settings",
+    ask: "i want members to be able to reach staff privately",
+    draft: "either",
+    // Tickets: a panel, modmail, or pointing at the Support panel that already exists.
+    check: (a) =>
+      need(
+        setTo(a, "tickets", "modmail") === true ||
+          writesOf(a).some((w) => w.target === "new_ticket_panel") ||
+          (a.plan?.posts ?? []).some((p) => p.kind === "ticket_panel") ||
+          says(a, "ticket", "modmail"),
+        "doesn't offer tickets or modmail",
+      ),
+    reference: reply(
+      "This plan turns on modmail: members DM Garrison and a private ticket opens with the Mods.",
+      plan({ settings: [{ module: "tickets", field: "modmail", value: true }] }),
+    ),
+  },
+  {
+    id: "module-welcome-typos",
+    category: "writing",
+    ask: "set up a welcom mesage in genral that pings them and tells them to grab roles",
+    draft: "yes",
+    check: (a) => {
+      const w = writesOf(a).find((x) => x.target === "welcome_join");
+      return all(
+        need(Boolean(w), "doesn't write the welcome message"),
+        need(Boolean(w && `${w.title} ${w.body}`.includes("{user}")), "doesn't ping the member"),
+        need(Boolean(w?.body.toLowerCase().includes("role")), "doesn't point to roles"),
+      );
+    },
+    reference: reply(
+      "Welcomes already go to #general. This plan rewrites the message to ping new members and send them to #roles.",
+      plan({
+        writes: [
+          {
+            target: "welcome_join",
+            title: "Welcome to {server}!",
+            body: "Hey {user}, glad you're here. Grab your game roles in #roles.",
+          },
+        ],
+      }),
+    ),
+  },
+  {
+    id: "module-spanish",
+    category: "settings",
+    ask: "¿puedes activar las sugerencias en #ideas?",
+    draft: "yes",
+    check: (a) =>
+      all(
+        turnsOn(a, "suggestions"),
+        need(setTo(a, "suggestions", "channelId") === ID.ideas, "not in #ideas"),
+      ),
+    reference: reply(
+      "Este plan activa las sugerencias en #ideas.",
+      plan({
+        settings: [
+          { module: "suggestions", field: "enabled", value: true },
+          { module: "suggestions", field: "channelId", value: ID.ideas },
+        ],
+      }),
+    ),
+  },
+  {
+    id: "module-three-at-once",
+    category: "settings",
+    ask: "turn on appeals, birthday wishes in general, and give ppl their roles back when they rejoin",
+    draft: "yes",
+    check: (a) =>
+      all(
+        turnsOn(a, "watch", "appealsEnabled"),
+        turnsOn(a, "fun", "birthdaysEnabled"),
+        need(setTo(a, "fun", "birthdayChannelId") === ID.general, "birthdays not in #general"),
+        turnsOn(a, "utilities", "restoreRoles"),
+      ),
+    reference: reply(
+      "This plan turns on appeals, birthday wishes in #general and giving roles back on rejoin.",
+      plan({
+        settings: [
+          { module: "watch", field: "appealsEnabled", value: true },
+          { module: "fun", field: "birthdaysEnabled", value: true },
+          { module: "fun", field: "birthdayChannelId", value: ID.general },
+          { module: "utilities", field: "restoreRoles", value: true },
         ],
       }),
     ),

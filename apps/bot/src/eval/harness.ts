@@ -140,7 +140,7 @@ const quantile = (xs: number[], q: number) => {
 };
 
 /** The report: per model, overall and per property, per category, cost and time, failures. */
-export function summarize(rows: Row[], errors: ErrorRow[], cases: EvalCase[]) {
+export function summarize(rows: Row[], errors: ErrorRow[], cases: { category: string }[]) {
   const models = [...new Set([...rows.map((r) => r.model), ...errors.map((e) => e.model)])];
   const lines: string[] = ["# AI assistant eval", ""];
   lines.push(

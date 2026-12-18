@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChatResult, Planner } from "../modules/quartermaster/planner.js";
+import { ASSIST_CASES, gradeAssist } from "./assist.js";
 import { type Answer, CASES } from "./cases.js";
 import { CHANNELS, ID } from "./fixture.js";
 import { grade } from "./grade.js";
@@ -105,5 +106,14 @@ describe("the AI assistant eval", () => {
     const { rows, errors } = await runEval({ fast: planner }, CASES.slice(0, 1), 1);
     expect(rows).toEqual([]);
     expect(errors[0]?.kind).toBe("wrong-model");
+  });
+
+  it("passes every ticket assist reference, and fails an empty or headless answer", () => {
+    for (const c of ASSIST_CASES) {
+      expect(gradeAssist(c, c.reference).reasons, c.id).toEqual([]);
+      expect(gradeAssist(c, "").pass, c.id).toBe(false);
+      expect(gradeAssist(c, "Sure, I can help with that.").pass, c.id).toBe(false);
+    }
+    expect(new Set(ASSIST_CASES.map((c) => c.id)).size).toBe(ASSIST_CASES.length);
   });
 });
