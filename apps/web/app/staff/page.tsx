@@ -1,4 +1,11 @@
-import { listAllAgencyPlans, listServerPlans, topAiSpenders, utcMonthStart } from "@garrison/db";
+import {
+  listAllAgencyPlans,
+  listServerPlans,
+  REFERRAL_MATCH_MINUTES,
+  referralSummary,
+  topAiSpenders,
+  utcMonthStart,
+} from "@garrison/db";
 import type { Metadata } from "next";
 import { StaffSearch } from "@/components/StaffSearch";
 import { StaffShell } from "@/components/StaffShell";
@@ -16,6 +23,9 @@ const DONE: Record<string, string> = {
   agency_bad: "Use a Discord user ID and 1 to 25 seats.",
 };
 
+/** How far back the marketing-links table looks. */
+const REFERRAL_DAYS = 30;
+
 /** Garrison staff only (platform_staff): every server's plan, and free Pro for any of them. */
 export default async function StaffPage({
   searchParams,
@@ -24,10 +34,12 @@ export default async function StaffPage({
 }) {
   const { session, db } = await requireStaff("/staff");
   auditView(session, "page", "overview");
-  const [servers, agencies, spenders, { done }] = await Promise.all([
+  const [servers, agencies, spenders, referrals, { done }] = await Promise.all([
     listServerPlans(db),
     listAllAgencyPlans(db),
     topAiSpenders(db, utcMonthStart()),
+    // Null until migration 0113 is applied: the rest of the page still loads.
+    referralSummary(db, new Date(Date.now() - REFERRAL_DAYS * 86_400_000)).catch(() => null),
     searchParams,
   ]);
   const pro = servers.filter((s) => s.plan === "pro");
@@ -108,6 +120,52 @@ export default async function StaffPage({
           </table>
         ) : (
           <p className="muted staff-empty">No AI use yet this month.</p>
+        )}
+      </section>
+
+      <section className="g-card table-wrap" aria-labelledby="refs-title">
+        <div className="table-card__head">
+          <h2 className="card-title" id="refs-title">
+            Where new servers come from
+          </h2>
+          <span className="muted">
+            Last {REFERRAL_DAYS} days · a server counts for the Add to Discord click up to{" "}
+            {REFERRAL_MATCH_MINUTES} minutes before it joined
+          </span>
+        </div>
+        {referrals === null ? (
+          <p className="muted staff-empty">
+            Couldn't read the marketing links. The referral_events table (migration 0113) may not be
+            set up yet.
+          </p>
+        ) : referrals.length ? (
+          <table className="g-table">
+            <thead>
+              <tr>
+                <th scope="col">Link</th>
+                <th scope="col">Visits</th>
+                <th scope="col">Add clicks</th>
+                <th scope="col">Servers</th>
+              </tr>
+            </thead>
+            <tbody>
+              {referrals.map((r) => (
+                <tr key={r.ref}>
+                  <td className="mono">
+                    {r.ref === "direct" ? "direct (no ?ref=)" : `?ref=${r.ref}`}
+                  </td>
+                  <td>{r.ref === "direct" ? "" : r.visits}</td>
+                  <td>{r.adds}</td>
+                  <td>{r.servers}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p className="muted staff-empty">
+            No visits or Add to Discord clicks yet. Share links like garrisonbot.com/?ref=tiktok to
+            count them.
+          </p>
         )}
       </section>
 

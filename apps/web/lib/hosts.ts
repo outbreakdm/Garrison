@@ -14,6 +14,8 @@ const PUBLIC_PATHS = new Set([
   "/privacy",
   "/refunds",
   "/healthz",
+  // Add to Discord: counts the click under its ?ref=, then forwards to Discord.
+  "/add",
   "/icon.svg",
   "/favicon.ico",
   "/robots.txt",

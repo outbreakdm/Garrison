@@ -3515,3 +3515,24 @@ export const staffReplies = pgTable(
   ],
 ).enableRLS();
 export type StaffReply = typeof staffReplies.$inferSelect;
+
+/**
+ * Where visitors come from: a garrisonbot.com visit with ?ref= (kind 'visit') and each Add to
+ * Discord click through /add (kind 'add', ref 'direct' when there was none). The staff page
+ * matches a new server to the add click just before it. Only the dashboard writes and reads it.
+ */
+export const referralEvents = pgTable(
+  "referral_events",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    ref: text("ref").notNull(),
+    kind: text("kind").notNull(),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("referral_events_kind_at").on(t.kind, t.at),
+    check("referral_events_kind", sql`${t.kind} IN ('visit', 'add')`),
+    check("referral_events_ref", sql`${t.ref} ~ '^[a-z0-9][a-z0-9-]{0,39}$'`),
+  ],
+).enableRLS();
+export type ReferralEvent = typeof referralEvents.$inferSelect;

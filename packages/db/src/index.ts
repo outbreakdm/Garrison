@@ -59,6 +59,7 @@ export * from "./repo/plans";
 export * from "./repo/quartermaster";
 export * from "./repo/rally";
 export * from "./repo/ranks";
+export * from "./repo/referrals";
 export * from "./repo/role-menus";
 export * from "./repo/roster";
 export * from "./repo/search";

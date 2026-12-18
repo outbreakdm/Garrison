@@ -43,6 +43,8 @@ const OPEN_PAGES: Record<string, string> = {
   "servers/[guildId]/rally/templates/page.tsx": "an old address that only redirects",
 };
 const OPEN_ROUTES: Record<string, string> = {
+  "add/route.ts":
+    "counts an Add to Discord click (a ref and a time, nothing about the visitor) and forwards to Discord",
   "auth/logout/route.ts": "POST from this site only; ends the visitor's own session",
   "build/route.ts": "holds the landing page's idea in a cookie; the page it lands on checks access",
   "healthz/route.ts": "says the site is up, nothing else",

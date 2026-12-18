@@ -1,5 +1,12 @@
-import { brand, inviteUrl } from "@garrison/brand";
-import { formatPrice, PRICING, SUPPLY_PACKS, yearlySaving } from "@garrison/db";
+import { brand } from "@garrison/brand";
+import {
+  cleanRef,
+  formatPrice,
+  PRICING,
+  recordReferral,
+  SUPPLY_PACKS,
+  yearlySaving,
+} from "@garrison/db";
 import type { Metadata } from "next";
 import { Gabarito, Geist, Geist_Mono } from "next/font/google";
 import { cookies } from "next/headers";
@@ -13,6 +20,7 @@ import { Sparkline } from "@/components/insights/Sparkline";
 import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { BUILD_IDEAS } from "@/lib/build-prompt";
+import { getDb } from "@/lib/db";
 import { siteUrl } from "@/lib/hosts";
 import { LEGAL } from "@/lib/legal";
 import { publicMetrics } from "@/lib/public-metrics";
@@ -26,7 +34,7 @@ const sans = Geist({ subsets: ["latin"], variable: "--lp-sans" });
 const mono = Geist_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--lp-mono" });
 
 export const metadata: Metadata = {
-  title: { absolute: "Garrison · Run your Discord server from one dashboard" },
+  title: { absolute: "Garrison · The AI builder for Discord servers" },
   description: brand.oneLiner,
   robots: { index: true, follow: true },
 };
@@ -421,7 +429,6 @@ function Feature({
   children,
   visual,
   flip = false,
-  level = 3,
 }: {
   id: string;
   icon: string;
@@ -429,15 +436,12 @@ function Feature({
   children: ReactNode;
   visual: ReactNode;
   flip?: boolean;
-  /** 2 when the feature is a section of its own, 3 inside "One bot instead of five". */
-  level?: 2 | 3;
 }) {
-  const Heading = level === 2 ? "h2" : "h3";
   return (
     <article className={`lp-feature${flip ? " lp-feature--flip" : ""}`} id={id}>
       <div className="lp-feature__copy">
         <Art slot={icon} className="lp-feature__icon" decorative />
-        <Heading>{title}</Heading>
+        <h3>{title}</h3>
         {children}
       </div>
       <div className="lp-feature__visual">{visual}</div>
@@ -445,7 +449,11 @@ function Feature({
   );
 }
 
-export default async function Home() {
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const signedIn = Boolean((await cookies()).get(SESSION_COOKIE));
   // On garrisonbot.com the dashboard lives at dash.garrisonbot.com; locally it's this host.
   const appUrl = process.env.APP_URL;
@@ -453,15 +461,26 @@ export default async function Home() {
   const dashboard = `${app}/servers`;
   const ideaHref = (prompt: string) => `${app}/build?idea=${encodeURIComponent(prompt)}`;
   const clientId = process.env.DISCORD_CLIENT_ID;
-  const invite = clientId && /^\d+$/.test(clientId) ? inviteUrl(clientId) : null;
-  const [metrics, theme] = await Promise.all([publicMetrics(), currentTheme()]);
+  const raw = (await searchParams).ref;
+  // Marketing links (?ref=tiktok): count the visit, and carry the ref through Add to Discord.
+  const ref = cleanRef(Array.isArray(raw) ? raw[0] : raw);
+  const invite = clientId && /^\d+$/.test(clientId) ? (ref ? `/add?ref=${ref}` : "/add") : null;
+  const [metrics, theme] = await Promise.all([
+    publicMetrics(),
+    currentTheme(),
+    ref
+      ? getDb()
+          .then((db) => recordReferral(db, ref, "visit"))
+          .catch(() => null)
+      : null,
+  ]);
   const openLabel = signedIn ? "Open your dashboard" : "Open the dashboard";
   const faq = [...FAQ, { q: "What does it cost?", a: COST_ANSWER }];
 
   const actions = (
     <div className="lp-actions">
       {invite ? (
-        <a className="lp-btn lp-btn--primary" href={invite}>
+        <a className="lp-btn lp-btn--primary" href={invite} rel="nofollow">
           Add to Discord
         </a>
       ) : null}
@@ -491,7 +510,7 @@ export default async function Home() {
             {signedIn ? "Dashboard" : "Sign in"}
           </Link>
           {invite ? (
-            <a className="lp-btn lp-btn--primary lp-btn--sm" href={invite}>
+            <a className="lp-btn lp-btn--primary lp-btn--sm" href={invite} rel="nofollow">
               Add to Discord
             </a>
           ) : null}
@@ -512,16 +531,17 @@ export default async function Home() {
                 ) : null}
               </a>
             ) : null}
-            <h1 id="lp-title">Raid signups, rosters, and your whole server. One bot.</h1>
+            <h1 id="lp-title">Describe your Discord server. Garrison builds it.</h1>
             <p className="lp-lede">
-              Post a group, fill it with one click, track attendance, and run moderation, all inside
-              Discord. No spreadsheets. No addons. No five bots.
+              Tell the AI assistant what your server is for. It drafts the channels and roles, shows
+              you each one before anything changes, and any build can be undone. Moderation,
+              anti-raid, logs, tickets and raid signups come ready too.
             </p>
             <BuildBox action={`${app}/build`} signedIn={signedIn} />
             <div className="lp-actions lp-hero__actions">
               {invite ? (
-                <a className="lp-btn lp-btn--primary" href={invite}>
-                  Add Garrison free
+                <a className="lp-btn lp-btn--primary" href={invite} rel="nofollow">
+                  Add to Discord
                 </a>
               ) : null}
               <Link
@@ -666,82 +686,6 @@ export default async function Home() {
               />
             </DiscordWindow>
           </div>
-        </section>
-
-        {/* The hook for raid guilds, straight after the hero. */}
-        <section className="lp-section lp-raids" aria-label="Groups and raids">
-          <Feature
-            id="groups"
-            icon="lp-icon-rally"
-            title="From LFG post to full squad"
-            level={2}
-            visual={
-              <AppWindow path="Groups and raids" tint="volt">
-                <div className="lp-app lp-app--stack">
-                  <article className="g-card lfg" aria-label="Example group">
-                    <div className="lfg__head">
-                      <div>
-                        <h3 className="card-title">Mythic+ 12 · Ara-Kara</h3>
-                        <div className="lfg__meta">io 2500+ · Thu, 9:30 PM</div>
-                      </div>
-                      <span className="g-badge g-badge--accent">1 left</span>
-                    </div>
-                    <ul className="seats">
-                      <li className="seat-row">
-                        <span className="g-label">Tank</span>
-                        <span className="seat-chips">
-                          <span className="seat">
-                            <span className="seat__mark">T</span>
-                            <span className="seat__name">Taz</span>
-                          </span>
-                        </span>
-                      </li>
-                      <li className="seat-row">
-                        <span className="g-label">Healer</span>
-                        <span className="seat-chips">
-                          <span className="seat">
-                            <span className="seat__mark">O</span>
-                            <span className="seat__name">ostara</span>
-                          </span>
-                        </span>
-                      </li>
-                      <li className="seat-row">
-                        <span className="g-label">DPS</span>
-                        <span className="seat-chips">
-                          <span className="seat">
-                            <span className="seat__mark">K</span>
-                            <span className="seat__name">kestrel</span>
-                          </span>
-                          <span className="seat">
-                            <span className="seat__mark">R</span>
-                            <span className="seat__name">ravn</span>
-                          </span>
-                          <span className="seat seat--open">1 open</span>
-                        </span>
-                      </li>
-                    </ul>
-                    <div className="lfg__actions">
-                      <span className="act-row">
-                        <span className="g-input g-input--sm lp-fake-select">DPS</span>
-                        <span className="g-btn g-btn--secondary">Join</span>
-                      </span>
-                    </div>
-                  </article>
-                </div>
-              </AppWindow>
-            }
-          >
-            <p>
-              Players post a group with role slots and join with one button, from Discord or the
-              dashboard. When the squad fills, Garrison opens a voice channel only they can join.
-              Raids get rosters with caps, a bench that promotes itself, and reminders that ping
-              only the roster.
-            </p>
-            <p className="lp-feature__pro">
-              <span className="lp-feature__tag">Pro</span> Attendance tracking, 10 roster teams, 25
-              LFG templates, group pings, and roles from game stats.
-            </p>
-          </Feature>
         </section>
 
         <section className="lp-section lp-watch" id="watch" aria-labelledby="lp-watch">
@@ -956,6 +900,75 @@ export default async function Home() {
             </p>
           </Feature>
 
+          <Feature
+            id="groups"
+            icon="lp-icon-rally"
+            title="From LFG post to full squad"
+            flip
+            visual={
+              <AppWindow path="Groups and raids" tint="volt">
+                <div className="lp-app lp-app--stack">
+                  <article className="g-card lfg" aria-label="Example group">
+                    <div className="lfg__head">
+                      <div>
+                        <h3 className="card-title">Mythic+ 12 · Ara-Kara</h3>
+                        <div className="lfg__meta">io 2500+ · Thu, 9:30 PM</div>
+                      </div>
+                      <span className="g-badge g-badge--accent">1 left</span>
+                    </div>
+                    <ul className="seats">
+                      <li className="seat-row">
+                        <span className="g-label">Tank</span>
+                        <span className="seat-chips">
+                          <span className="seat">
+                            <span className="seat__mark">T</span>
+                            <span className="seat__name">Taz</span>
+                          </span>
+                        </span>
+                      </li>
+                      <li className="seat-row">
+                        <span className="g-label">Healer</span>
+                        <span className="seat-chips">
+                          <span className="seat">
+                            <span className="seat__mark">O</span>
+                            <span className="seat__name">ostara</span>
+                          </span>
+                        </span>
+                      </li>
+                      <li className="seat-row">
+                        <span className="g-label">DPS</span>
+                        <span className="seat-chips">
+                          <span className="seat">
+                            <span className="seat__mark">K</span>
+                            <span className="seat__name">kestrel</span>
+                          </span>
+                          <span className="seat">
+                            <span className="seat__mark">R</span>
+                            <span className="seat__name">ravn</span>
+                          </span>
+                          <span className="seat seat--open">1 open</span>
+                        </span>
+                      </li>
+                    </ul>
+                    <div className="lfg__actions">
+                      <span className="act-row">
+                        <span className="g-input g-input--sm lp-fake-select">DPS</span>
+                        <span className="g-btn g-btn--secondary">Join</span>
+                      </span>
+                    </div>
+                  </article>
+                </div>
+              </AppWindow>
+            }
+          >
+            <p>
+              Players post a group with role slots and join with one button, from Discord or the
+              dashboard. When the squad fills, Garrison opens a voice channel only they can join.
+              Raids get rosters with caps, a bench that promotes itself, and reminders that ping
+              only the roster.
+            </p>
+          </Feature>
+
           <div className="lp-catalog" id="modules">
             <div className="lp-catalog__head">
               <h3>All {MODULE_COUNT} modules</h3>
@@ -1121,7 +1134,7 @@ export default async function Home() {
                         </span>
                       </>
                     ) : invite ? (
-                      <a className="lp-btn lp-btn--ghost lp-btn--sm" href={invite}>
+                      <a className="lp-btn lp-btn--ghost lp-btn--sm" href={invite} rel="nofollow">
                         Add to Discord, free
                       </a>
                     ) : (
@@ -1179,8 +1192,8 @@ export default async function Home() {
               Add Garrison to your server
             </h2>
             <p>
-              Free to start, on as many servers as you like. Raid signups, moderation, and{" "}
-              {MODULE_COUNT} modules ready on day one.
+              Free to start, on as many servers as you like. It asks only for the permissions it
+              uses, and every change it makes can be undone.
             </p>
             {actions}
           </div>
