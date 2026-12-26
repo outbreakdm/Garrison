@@ -222,6 +222,7 @@ export default async function VoiceRoomsPage({
                   triggerLabel="Edit the room name"
                   fields={["nameTemplate"]}
                   saveLabel="Save name"
+                  pro={ent["voice.names"] || config.nameTemplate ? null : "Room names"}
                   narrow
                 >
                   <div className="g-field">

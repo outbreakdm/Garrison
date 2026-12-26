@@ -86,5 +86,11 @@ export async function changeAccess(form: FormData): Promise<AutoResult> {
   return back({ ok, changeId: result.change.id });
 }
 
+/** Take someone's access away, from the foot of their popup. */
+export async function removeAccess(form: FormData): Promise<AutoResult> {
+  form.set("op", "remove");
+  return changeAccess(form);
+}
+
 const label = (g: AccessGrant) => (g.kind === "role" ? `Everyone with @${g.name}` : g.name);
 const article = (level: string) => (level === "editor" ? "an editor" : "a viewer");

@@ -605,16 +605,6 @@ a.topbar__help:hover {
 }
 
 /* Access groups */
-.access-group > summary {
-  cursor: pointer;
-  list-style: none;
-}
-.access-group > summary::-webkit-details-marker {
-  display: none;
-}
-.access-group__body {
-  margin-top: var(--space-3);
-}
 .access-areas {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
@@ -1259,15 +1249,6 @@ select[multiple].g-input option {
   overflow-wrap: anywhere;
 }
 /* What the assistant can do, in an empty conversation. */
-.qm-msg__can {
-  display: grid;
-  gap: var(--space-1);
-  margin: 0;
-  padding-left: 1.1em;
-}
-.qm-msg__can li::marker {
-  color: var(--accent-strong);
-}
 .qm-msg--me .qm-msg__bubble {
   border-color: color-mix(in srgb, var(--accent-strong) 35%, var(--line));
   border-radius: var(--radius-lg) var(--radius-lg) var(--radius-mark);
@@ -1421,70 +1402,6 @@ select[multiple].g-input option {
   color: var(--text-muted);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
-}
-
-.qm-history__toggle {
-  display: flex;
-  gap: var(--space-3);
-  align-items: center;
-  padding: var(--space-3) var(--space-4);
-  font-weight: 600;
-  list-style: none;
-  cursor: pointer;
-}
-.qm-history__toggle:hover {
-  background: var(--surface-raised);
-}
-.qm-history__toggle:focus-visible {
-  outline: 2px solid var(--accent-strong);
-  outline-offset: -2px;
-}
-.qm-history__toggle .muted {
-  /* Pushes the open/close cue to the right edge. */
-  margin-right: auto;
-  font-size: 13px;
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
-}
-.qm-history__toggle::-webkit-details-marker {
-  display: none;
-}
-.qm-history[open] .panel__cue {
-  transform: translateY(2px) rotate(-135deg);
-}
-
-.qm-history {
-  padding: 0;
-}
-.qm-history__list {
-  margin: 0;
-  padding: 0;
-  border-top: 1px solid var(--line);
-  list-style: none;
-}
-.qm-history__row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-3) var(--space-4);
-}
-.qm-history__row + .qm-history__row {
-  border-top: 1px solid var(--line);
-}
-.qm-history__main {
-  display: grid;
-  flex: 1 1 280px;
-  gap: 2px;
-  min-width: 0;
-  font-size: 14px;
-}
-.qm-history__main .muted {
-  font-size: 13px;
-}
-.qm-history__row .confirm[open] {
-  flex-basis: 100%;
 }
 
 .qm-notes {
@@ -3991,14 +3908,6 @@ button.list-rows__remove:focus-visible {
 }
 .supplies__pro strong {
   color: var(--text);
-}
-.supplies__toggle {
-  cursor: pointer;
-  font-size: 14px;
-  font-weight: 600;
-}
-.supplies__bought .table-wrap {
-  margin-top: var(--space-3);
 }
 @media (max-width: 720px) {
   .packs {

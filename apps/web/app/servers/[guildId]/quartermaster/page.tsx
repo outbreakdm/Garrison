@@ -29,11 +29,16 @@ import {
 import type { Metadata } from "next";
 import { WaitingForBot } from "@/components/BotOffline";
 import { ProTag } from "@/components/cards/CardEditor";
+import { EmptyState } from "@/components/EmptyState";
 import { FeaturesPanel } from "@/components/FeaturesPanel";
 import { formatTime } from "@/components/format";
+import { HowItWorks } from "@/components/HowItWorks";
+import { ListHead, PlusIcon } from "@/components/ListHead";
+import { ListRows, RowInside } from "@/components/ListRow";
 import { ModelPicker } from "@/components/ModelPicker";
 import { PageTabs, TabPanel } from "@/components/PageTabs";
 import { PlanDetails } from "@/components/PlanDetails";
+import { RecordFacts, RecordSheet } from "@/components/RecordSheet";
 import { ReplyFeedback } from "@/components/ReplyFeedback";
 import { REQUEST_ERRORS, RequestsPanel } from "@/components/RequestsPanel";
 import { ScrollToEnd } from "@/components/ScrollToEnd";
@@ -84,13 +89,13 @@ const STARTERS = [
   "What's missing on my server?",
 ];
 
-/** What the assistant does, shown in an empty conversation. */
+/** What the assistant does, under "How this works". */
 const CAN_DO = [
-  "Design channels, categories, roles, forums and announcement channels",
-  "Fix permissions, rename, reorder and tidy what you have",
-  "Set up anti-raid, verification, automod, warnings, welcome, leveling and more",
-  "Write rules, announcements and welcome cards, and post them",
-  "Tell you how the server is doing, and how any Garrison feature works",
+  "Design channels, categories, roles, forums and announcement channels.",
+  "Fix permissions, rename, reorder and tidy what you have.",
+  "Set up anti-raid, verification, automod, warnings, welcome, leveling and more.",
+  "Write rules, announcements and welcome cards, and post them.",
+  "Tell you how the server is doing, and how any Garrison feature works.",
 ];
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -431,6 +436,7 @@ export default async function QuartermasterPage({
         <div>
           <h1>AI assistant</h1>
           <p>Say what you need in plain words; Garrison drafts it, and you apply or undo it.</p>
+          <HowItWorks>{CAN_DO.join(" ")}</HowItWorks>
         </div>
       </div>
 
@@ -480,17 +486,13 @@ export default async function QuartermasterPage({
               </div>
               <ol className="qm-chat__log" aria-live="polite" aria-label="Conversation">
                 {messages.length === 0 && !queued.length ? (
-                  <li className="qm-msg qm-msg--bot">
+                  <li className="qm-start">
                     <span className="qm-msg__mark" aria-hidden="true" />
-                    <div className="qm-msg__bubble">
-                      <p>Hi! What's your community about, and what do you need? I can:</p>
-                      <ul className="qm-msg__can">
-                        {CAN_DO.map((c) => (
-                          <li key={c}>{c}</li>
-                        ))}
-                      </ul>
-                      <p>Nothing changes until you apply it.</p>
-                    </div>
+                    <p className="qm-start__title">What should we build?</p>
+                    <p className="qm-start__about">
+                      Say it in plain words, or start from one of these. It's drafted beside the
+                      chat, and nothing changes in Discord until you apply it.
+                    </p>
                   </li>
                 ) : null}
                 {messages.map((m) => {
@@ -574,7 +576,10 @@ export default async function QuartermasterPage({
               {thinking ? <WaitingForBot every={2000} forMs={10 * 60_000} /> : null}
               <ScrollToEnd marker={`${messages.length}:${queued.length}:${thinking}`} />
               {choices.length ? (
-                <form action={requestAction} className="qm-chat__choices">
+                <form
+                  action={requestAction}
+                  className={`qm-chat__choices${messages.length ? "" : " qm-chat__choices--start"}`}
+                >
                   {chatHidden}
                   <input type="hidden" name="model" value={initialModel} data-model-sync />
                   {choices.map((c) => (
@@ -1043,72 +1048,143 @@ export default async function QuartermasterPage({
           />
 
           {history.length ? (
-            <details className="g-card qm-history" open>
-              <summary className="qm-history__toggle">
-                <span>Build history</span>
-                <span className="muted">{plural(history.length, "build")}</span>
-                <span className="panel__cue" aria-hidden="true" />
-              </summary>
-              <ol className="qm-history__list">
-                {history.map((b) => (
-                  <li className="qm-history__row" key={b.id}>
-                    <div className="qm-history__main">
-                      <strong>{b.summary}</strong>
-                      <span className="muted">
-                        {plural(b.created.length, "change")} · {b.requestedByTag} ·{" "}
-                        {formatTime(b.appliedAt ?? b.createdAt)}
-                        {b.status === "applied" ? "" : ` · ${OUTCOME[b.status]}`}
-                      </span>
-                    </div>
-                    {b.status === "applied" || b.status === "failed" ? (
-                      <details className="confirm">
-                        <summary className="confirm__toggle g-btn g-btn--ghost g-btn--sm">
-                          Undo…
-                        </summary>
-                        <form action={requestAction} className="card-col">
-                          <input type="hidden" name="guildId" value={guild.id} />
-                          <input type="hidden" name="page" value="quartermaster" />
-                          <input type="hidden" name="kind" value="undo_build" />
-                          <input type="hidden" name="version" value={b.version} />
-                          <p className="g-help">
-                            Deletes the channels and roles it made, with any messages posted in them
-                            since, and puts its settings and any order it changed back. Posts stay.
-                            Nothing else is touched.
-                          </p>
-                          <button type="submit" className="g-btn g-btn--danger g-btn--sm">
-                            Yes, undo it
-                          </button>
-                        </form>
-                      </details>
-                    ) : null}
-                  </li>
-                ))}
-              </ol>
-            </details>
-          ) : null}
-          {history.length ? null : (
-            <p className="g-help">Nothing built yet. Builds you apply show here, each with Undo.</p>
+            <section className="g-card" aria-labelledby="builds-title">
+              <div className="card-head">
+                <h2 className="card-title" id="builds-title">
+                  Builds <span className="count">{history.length}</span>
+                </h2>
+              </div>
+              <ListRows>
+                {history.map((b) => {
+                  const canUndo = b.status === "applied" || b.status === "failed";
+                  return (
+                    <li className="rec-row" key={b.id}>
+                      <RecordSheet
+                        id={`build-${b.version}`}
+                        title={b.summary}
+                        about={`${b.requestedByTag}, ${formatTime(b.appliedAt ?? b.createdAt)}`}
+                        row={
+                          <RowInside
+                            name={b.summary}
+                            detail={`${plural(b.created.length, "change")} · ${b.requestedByTag}`}
+                            meta={
+                              <>
+                                {b.status === "applied" ? null : (
+                                  <span className="g-badge">{OUTCOME[b.status]}</span>
+                                )}{" "}
+                                {formatTime(b.appliedAt ?? b.createdAt)}
+                              </>
+                            }
+                          />
+                        }
+                        foot={
+                          canUndo ? (
+                            <button
+                              type="submit"
+                              form={`undo-build-${b.version}`}
+                              className="g-btn g-btn--danger"
+                            >
+                              Undo this build
+                            </button>
+                          ) : undefined
+                        }
+                      >
+                        <RecordFacts
+                          facts={[
+                            ["Made", plural(b.created.length, "change")],
+                            ["Status", OUTCOME[b.status]],
+                          ]}
+                        />
+                        {canUndo ? (
+                          <form action={requestAction} id={`undo-build-${b.version}`}>
+                            <input type="hidden" name="guildId" value={guild.id} />
+                            <input type="hidden" name="page" value="quartermaster" />
+                            <input type="hidden" name="kind" value="undo_build" />
+                            <input type="hidden" name="version" value={b.version} />
+                            <p className="g-help">
+                              Undoing deletes the channels and roles it made, with any messages
+                              posted in them since, and puts its settings and any order it changed
+                              back. Posts stay. Nothing else is touched.
+                            </p>
+                          </form>
+                        ) : null}
+                      </RecordSheet>
+                    </li>
+                  );
+                })}
+              </ListRows>
+            </section>
+          ) : (
+            <EmptyState mark="log" title="Nothing built yet">
+              Builds you apply show here, each with Undo.
+            </EmptyState>
           )}
         </div>
       </TabPanel>
       <TabPanel id="templates" tabs={AI_TABS}>
         <section className="card-col" id="templates" aria-labelledby="templates-title">
-          <div className="list-head">
-            <h2 className="list-head__title" id="templates-title">
-              Your templates
-            </h2>
-            <span className="list-head__end">
-              <span className="list-head__count">
-                {templates.length} of {TEMPLATES_PER_USER} saved
-              </span>
-              <ProTag on={ent["qm.templates"]} />
-            </span>
-          </div>
-          <p className="g-help">
-            Save this server's roles, categories, channels and their role permissions to your
-            account, then copy them into another server you own. Applying only adds what that server
-            doesn't already have by name; it never changes or deletes anything.
-          </p>
+          <ListHead
+            title="Server templates"
+            titleId="templates-title"
+            count={`${templates.length} of ${TEMPLATES_PER_USER} saved`}
+            action={
+              <RecordSheet
+                id="save-template"
+                title="Save this server"
+                about="Its roles, categories, channels and permissions, as they are now."
+                button={{
+                  label: (
+                    <>
+                      <PlusIcon /> Save this server
+                    </>
+                  ),
+                  primary: true,
+                  disabled:
+                    templates.length >= TEMPLATES_PER_USER
+                      ? `${TEMPLATES_PER_USER} of ${TEMPLATES_PER_USER} saved: delete one first.`
+                      : undefined,
+                }}
+                openFor="save"
+                foot={
+                  ent["qm.templates"] ? (
+                    <button type="submit" form="template-form" className="g-btn g-btn--primary">
+                      Save as a template
+                    </button>
+                  ) : (
+                    <a
+                      className="g-btn g-btn--primary"
+                      href={`/servers/${guild.id}/plan#plans`}
+                      data-pro="Server templates: save a server's layout and copy it into another server you own."
+                    >
+                      See what Pro adds
+                    </a>
+                  )
+                }
+              >
+                <form action={requestAction} id="template-form" className="sheet-form">
+                  <input type="hidden" name="guildId" value={guild.id} />
+                  <input type="hidden" name="page" value="quartermaster" />
+                  <input type="hidden" name="kind" value="template_save" />
+                  <label className="g-field" htmlFor="template-name">
+                    <span className="field-label">
+                      Name <ProTag on={ent["qm.templates"]} />
+                    </span>
+                    <input
+                      className="g-input"
+                      id="template-name"
+                      name="name"
+                      maxLength={TEMPLATE_NAME_MAX}
+                      placeholder={guild.name}
+                    />
+                  </label>
+                  <p className="g-help">
+                    It's kept on your account, to copy into another server you own. No messages or
+                    members are saved.
+                  </p>
+                </form>
+              </RecordSheet>
+            }
+          />
           {flash?.ok ? (
             <div className="notice notice--ok" role="status">
               {flash.ok}
@@ -1119,96 +1195,72 @@ export default async function QuartermasterPage({
               {flash.error}
             </div>
           ) : null}
-          <ul className="tpl-grid">
-            {templates.map((t) => (
-              <li key={t.id} className="g-card tpl-card">
-                <span className="tpl-card__mark" aria-hidden="true" />
-                <span className="tpl-card__name">{t.name}</span>
-                <span className="tpl-card__from">
-                  From {t.sourceGuildName || "a server"} · {formatTime(t.createdAt)}
-                </span>
-                <span className="tpl-card__counts">
-                  <span className="g-badge">{t.roleCount} roles</span>
-                  <span className="g-badge">{t.channelCount} channels</span>
-                  {t.sourceGuildId === guild.id ? (
-                    <span className="g-badge g-badge--go">This server</span>
-                  ) : null}
-                </span>
-                <span className="tpl-card__actions">
-                  {isOwner && ent["qm.templates"] && t.sourceGuildId !== guild.id ? (
-                    <details className="confirm">
-                      <summary className="confirm__toggle g-btn g-btn--secondary g-btn--sm">
-                        Apply here…
-                      </summary>
-                      <form action={requestAction} className="card-col">
+          {templates.length ? (
+            <ul className="tpl-grid">
+              {templates.map((t) => {
+                const here = t.sourceGuildId === guild.id;
+                return (
+                  <li key={t.id} className="g-card tpl-card">
+                    <span className="tpl-card__name">{t.name}</span>
+                    <span className="tpl-card__from">
+                      From {t.sourceGuildName || "a server"} · {formatTime(t.createdAt)}
+                    </span>
+                    <span className="tpl-card__counts">
+                      <span className="g-badge">{t.roleCount} roles</span>
+                      <span className="g-badge">{t.channelCount} channels</span>
+                      {here ? <span className="g-badge g-badge--go">This server</span> : null}
+                    </span>
+                    <span className="tpl-card__actions">
+                      {isOwner && ent["qm.templates"] && !here ? (
+                        <RecordSheet
+                          id={`apply-${t.id}`}
+                          title={`Apply ${t.name}?`}
+                          about="It only adds what this server doesn't have by name. Nothing here changes or goes."
+                          button={{ label: "Apply here", small: true }}
+                          foot={
+                            <button
+                              type="submit"
+                              form={`apply-${t.id}-form`}
+                              className="g-btn g-btn--primary"
+                            >
+                              Apply it
+                            </button>
+                          }
+                        >
+                          <form action={requestAction} id={`apply-${t.id}-form`}>
+                            <input type="hidden" name="guildId" value={guild.id} />
+                            <input type="hidden" name="page" value="quartermaster" />
+                            <input type="hidden" name="kind" value="template_apply" />
+                            <input type="hidden" name="templateId" value={t.id} />
+                            <p>
+                              Up to {t.roleCount} roles and {t.channelCount} channels, with their
+                              categories and permissions.
+                            </p>
+                          </form>
+                        </RecordSheet>
+                      ) : null}
+                      <form action={removeTemplate}>
                         <input type="hidden" name="guildId" value={guild.id} />
-                        <input type="hidden" name="page" value="quartermaster" />
-                        <input type="hidden" name="kind" value="template_apply" />
                         <input type="hidden" name="templateId" value={t.id} />
-                        <p className="g-help">
-                          Creates the roles, categories and channels from “{t.name}” that this
-                          server doesn't have yet.
-                        </p>
-                        <button type="submit" className="g-btn g-btn--primary g-btn--sm">
-                          Yes, apply it
+                        <button type="submit" className="g-btn g-btn--ghost g-btn--sm">
+                          Delete
                         </button>
                       </form>
-                    </details>
-                  ) : null}
-                  <form action={removeTemplate}>
-                    <input type="hidden" name="guildId" value={guild.id} />
-                    <input type="hidden" name="templateId" value={t.id} />
-                    <button type="submit" className="g-btn g-btn--ghost g-btn--sm">
-                      Delete
-                    </button>
-                  </form>
-                </span>
-              </li>
-            ))}
-            <li className="tpl-card tpl-card--new">
-              {ent["qm.templates"] ? (
-                <form action={requestAction} className="card-col">
-                  <input type="hidden" name="guildId" value={guild.id} />
-                  <input type="hidden" name="page" value="quartermaster" />
-                  <input type="hidden" name="kind" value="template_save" />
-                  <span className="tpl-card__name">Save this server</span>
-                  <span className="tpl-card__from">
-                    Its roles, categories, channels and permissions, as they are now.
-                  </span>
-                  <input
-                    className="g-input"
-                    name="name"
-                    maxLength={TEMPLATE_NAME_MAX}
-                    placeholder={guild.name}
-                    aria-label="Template name"
-                  />
-                  <button
-                    type="submit"
-                    className="g-btn g-btn--primary g-btn--sm"
-                    disabled={templates.length >= TEMPLATES_PER_USER}
-                  >
-                    {templates.length >= TEMPLATES_PER_USER
-                      ? `${TEMPLATES_PER_USER} of ${TEMPLATES_PER_USER} saved`
-                      : "Save as a template"}
-                  </button>
-                </form>
-              ) : (
-                <>
-                  <span className="tpl-card__name">Save this server</span>
-                  <span className="tpl-card__from">
-                    On Pro: save a server's layout and copy it into another server you own.
-                  </span>
-                  <a
-                    className="g-btn g-btn--secondary g-btn--sm"
-                    href={`/servers/${guild.id}/plan#plans`}
-                    data-pro="Server templates: save a server's layout and copy it into another server you own."
-                  >
-                    See what Pro adds
-                  </a>
-                </>
-              )}
-            </li>
-          </ul>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <EmptyState
+              mark="server"
+              title="No templates yet"
+              action={{ label: "Save this server", href: "?tab=templates&edit=save" }}
+            >
+              Save a server's roles, channels and permissions, then copy them into another server
+              you own.
+            </EmptyState>
+          )}
           {templates.length && !isOwner ? (
             <p className="g-help">Only the server owner can apply a template here.</p>
           ) : null}

@@ -1,6 +1,6 @@
 # Revamp v3: the whole dashboard, at the level of PeakBot's December update
 
-Written 2026-12-26, approved the same day. Phases 0 to 6 are done; phase 7 is next. Builds on `PEAK_REVIEW_2026-12.md` (what we
+Written 2026-12-26, approved the same day. Phases 0 to 7 are done; phase 8 is next. Builds on `PEAK_REVIEW_2026-12.md` (what we
 saw) and replaces its build order. The rule stands: match how well it's made, never PeakBot's
 brand, words, art or exact pages.
 
@@ -84,7 +84,7 @@ The popup (`EditSheet`), the setting row (`SettingRow`), and Settings, rewards a
 | Applications | Applications chart; forms as cards; an application opens in place with Accept and Decline |
 | Messages, Stream alerts, Server stats | Cards with a mini preview; editors in the popup. The message builder stays a full page: it needs the room |
 
-### 7. AI assistant, Settings and Plan
+### 7. AI assistant, Settings and Plan (done)
 | Page | Change |
 |---|---|
 | AI assistant | New shell, ghost start screen, plan panel on the new rows. The chat itself stays |

@@ -1,5 +1,7 @@
+import { EDITABLE_FIELDS } from "@garrison/db";
 import { describe, expect, it } from "vitest";
 import {
+  FIELD_LABELS,
   gatehouseForm,
   ladderText,
   ledgerForm,
@@ -265,5 +267,16 @@ describe("templatesChangeText", () => {
       { id: "4", name: "Fireteam" },
     ];
     expect(templatesChangeText(a, b)).toBe("Added Fireteam; edited Ranked (now Comp); removed Old");
+  });
+});
+
+describe("Settings history", () => {
+  it("has a plain name for every setting that can change", () => {
+    const missing = Object.entries(EDITABLE_FIELDS).flatMap(([module, fields]) =>
+      fields
+        .filter((f) => !FIELD_LABELS[`${module}.${f}`] && !FIELD_LABELS[f])
+        .map((f) => `${module}.${f}`),
+    );
+    expect(missing).toEqual([]);
   });
 });

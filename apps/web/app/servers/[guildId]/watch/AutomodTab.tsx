@@ -444,55 +444,54 @@ export function AutomodTab({
                 .join(", ")}
               value={tuning ? STRICT[am.aiStrictness] : "Balanced"}
               control={
-                tuning ? (
-                  <EditSheet
-                    {...saves}
-                    id="ai-edit"
-                    title="What AI moderation looks for"
-                    trigger="Edit"
-                    triggerLabel="Edit what AI moderation looks for"
-                    fields={["aiCategories", "aiStrictness"]}
-                    saveLabel="Save"
-                  >
-                    <div className="sheet-form">
-                      <fieldset className="choice">
-                        <legend className="choice__legend">Look for</legend>
-                        <div className="chip-row">
-                          {(Object.keys(AI_CATEGORIES) as AiCategory[]).map((c) => (
-                            <label className="check" key={c}>
-                              <input
-                                type="checkbox"
-                                name="aiCategories"
-                                value={c}
-                                defaultChecked={am.aiCategories.includes(c)}
-                              />
-                              <span>{AI_CATEGORIES[c].label}</span>
-                            </label>
-                          ))}
-                        </div>
-                      </fieldset>
-                      <LevelCards
-                        name="aiStrictness"
-                        label="How strict"
-                        value={am.aiStrictness}
-                        options={[
-                          { value: "low", label: "Relaxed", line: "Only clear cases" },
-                          {
-                            value: "medium",
-                            label: "Balanced",
-                            line: "Clear and likely cases",
-                            recommended: true,
-                          },
-                          {
-                            value: "high",
-                            label: "Strict",
-                            line: "Catches more, more false alarms",
-                          },
-                        ]}
-                      />
-                    </div>
-                  </EditSheet>
-                ) : null
+                <EditSheet
+                  {...saves}
+                  id="ai-edit"
+                  title="What AI moderation looks for"
+                  trigger="Edit"
+                  triggerLabel="Edit what AI moderation looks for"
+                  fields={["aiCategories", "aiStrictness"]}
+                  saveLabel="Save"
+                  pro={tuning ? null : "What AI moderation looks for"}
+                >
+                  <div className="sheet-form">
+                    <fieldset className="choice">
+                      <legend className="choice__legend">Look for</legend>
+                      <div className="chip-row">
+                        {(Object.keys(AI_CATEGORIES) as AiCategory[]).map((c) => (
+                          <label className="check" key={c}>
+                            <input
+                              type="checkbox"
+                              name="aiCategories"
+                              value={c}
+                              defaultChecked={am.aiCategories.includes(c)}
+                            />
+                            <span>{AI_CATEGORIES[c].label}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </fieldset>
+                    <LevelCards
+                      name="aiStrictness"
+                      label="How strict"
+                      value={am.aiStrictness}
+                      options={[
+                        { value: "low", label: "Relaxed", line: "Only clear cases" },
+                        {
+                          value: "medium",
+                          label: "Balanced",
+                          line: "Clear and likely cases",
+                          recommended: true,
+                        },
+                        {
+                          value: "high",
+                          label: "Strict",
+                          line: "Catches more, more false alarms",
+                        },
+                      ]}
+                    />
+                  </div>
+                </EditSheet>
               }
             />
           </SettingRows>

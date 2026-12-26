@@ -2216,3 +2216,14 @@ Decided (2026-11-12, owner):
   (utilities had it too), and the theme button dropped the open tab. Checked with sample data on
   desktop, phone, both themes and an empty Free server. Posting to a real Discord wasn't tried.
   Not deployed.
+- 2026-12-26: Dashboard revamp phase 7: assistant, settings, plan, help. Settings is rows with a
+  popup each (time zone, language, the public page's address, Join button and About); people,
+  roles and access groups are lists edited in popups; Garrison's profile shows as Discord draws it;
+  history opens in place with Undo, and every setting now has a plain name there (a test checks it).
+  Pro-only popups for XP boosts, stat roles, welcome cards, earning rules, room names and AI
+  moderation open on Free to look around, with a banner and "See what Pro adds" where Save would be.
+  The assistant has a new start screen, builds as rows and templates in popups. Plans come before
+  supplies, with every limit in a popup. Help is a card per menu group. Checked with sample data on
+  desktop and phone, both themes and as a viewer; not tried: finding a person by name (the test
+  Discord has no search), changing Garrison's profile, undoing a build or applying a template for
+  real. Next: phase 8, member pages, account, sign-in and the landing pictures.

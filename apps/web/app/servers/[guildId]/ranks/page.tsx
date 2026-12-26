@@ -180,15 +180,16 @@ export default async function RanksPage({
       guildId={guild.id}
       stamp={contentKey(boosts)}
       saveLabel="Save boosts"
+      pro={boostsOn || boosts.length ? null : "XP boosts"}
     >
       <BoostFields
         saved={boosts}
         places={boostPlaces}
         placeNames={Object.fromEntries(placeName)}
         max={BOOSTS_MAX}
-        canEdit={boostsOn}
+        canEdit={boostsOn || !boosts.length}
         note={
-          boostsOn ? null : (
+          boostsOn || !boosts.length ? null : (
             <p className="sheet-note">
               These are paused: boosts need Pro. On Free you can remove them all, not change them.
             </p>
@@ -550,7 +551,7 @@ export default async function RanksPage({
                 })}
               </SettingRows>
             ) : (
-              <SettingEmpty action={boostsOn ? boostSheet("Add a boost") : null}>
+              <SettingEmpty action={boostSheet(boostsOn ? "Add a boost" : "Look around")}>
                 Double XP for boosters, or none in a bot-commands channel.
               </SettingEmpty>
             )}

@@ -44,7 +44,7 @@ const setting = (panel: string, module: string, title: string, keywords: string)
 const HELP_ENTRIES: SearchEntry[] = HELP_TOPICS.map((t) => ({
   title: HELP[t].title,
   where: "Help",
-  path: `/help#${t}`,
+  path: `/help?edit=${t}`,
   keywords: `help how ${HELP[t].keywords}`,
 }));
 

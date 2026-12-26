@@ -1,5 +1,6 @@
 import { cleanQuery } from "@garrison/db";
 import type { Metadata } from "next";
+import { EmptyState } from "@/components/EmptyState";
 import { ListRow, ListRows } from "@/components/ListRow";
 import { searchServer } from "@/lib/search";
 import { requireGuildAccess } from "@/lib/session";
@@ -47,8 +48,10 @@ export default async function SearchPage({
       {groups.length ? (
         <div className="grid-cards">
           {groups.map((g) => (
-            <section key={g.name} className="g-card card-col" aria-label={g.name}>
-              <h2 className="card-title">{g.name}</h2>
+            <section key={g.name} className="g-card" aria-label={g.name}>
+              <div className="card-head">
+                <h2 className="card-title">{g.name}</h2>
+              </div>
               <ListRows>
                 {g.hits.map((h) => (
                   <ListRow
@@ -63,7 +66,11 @@ export default async function SearchPage({
           ))}
         </div>
       ) : (
-        <div className="g-card muted">Nothing matches. Try a shorter word or a case number.</div>
+        <EmptyState mark="log" title={q ? "Nothing matches" : "Search this server"}>
+          {q
+            ? "Try a shorter word, a member's ID, or a case number like #12."
+            : "Type a setting, a page, a member's name or ID, or a case number like #12."}
+        </EmptyState>
       )}
     </>
   );

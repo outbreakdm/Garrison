@@ -32,7 +32,6 @@ import {
   parseRanks,
   parseRewards,
   parseStaffRoles,
-  pick,
   readOwn,
   verificationForm,
   watchForm,
@@ -52,6 +51,8 @@ interface Place {
   page: "settings" | "watch" | "gatehouse" | "ranks" | "ledger";
   /** The panel's element ID on that page, and its ?edit= value. */
   panel: string;
+  /** The page's tab it lives on, when it isn't the first. */
+  tab?: string;
 }
 
 const PLACES = {
@@ -65,7 +66,7 @@ const PLACES = {
   rewards: { page: "ranks", panel: "rewards" },
   ledger: { page: "ledger", panel: "settings" },
   ops: { page: "settings", panel: "server" },
-  history: { page: "settings", panel: "history" },
+  history: { page: "settings", panel: "history", tab: "history" },
   members: { page: "settings", panel: "members" },
   publicPage: { page: "settings", panel: "public-page" },
 } as const satisfies Record<string, Place>;
@@ -85,7 +86,9 @@ function saved(
     refresh();
     return { status: "saved", message: SAVED[what] ?? "Saved.", changeId };
   }
-  redirect(`/servers/${guildId}/${place.page}?${new URLSearchParams({ saved: what })}`);
+  redirect(
+    `/servers/${guildId}/${place.page}?${new URLSearchParams({ ...(place.tab ? { tab: place.tab } : {}), saved: what })}`,
+  );
 }
 
 function failed(form: FormData, guildId: string, place: Place, error: string): AutoResult {
@@ -250,7 +253,7 @@ export async function saveRewards(form: FormData): Promise<AutoResult> {
 
 export async function saveOps(form: FormData): Promise<AutoResult> {
   const { guild } = await authorize(form, "rally");
-  const parsed = opsForm.safeParse(pick(form, ["timezone", "language"]));
+  const parsed = readOwn(opsForm, form, ownedFields(form));
   if (!parsed.success) return failed(form, guild.id, PLACES.ops, "timezone");
   else return save("ops", form, parsed.data, PLACES.ops);
 }
@@ -306,10 +309,6 @@ export async function undoChange(form: FormData): Promise<AutoResult> {
 }
 
 /**
- * Which member pages show (docs/MEMBER_PAGES.md). A manager's call, like who has access: it
- * decides what members see about themselves, their own cases included.
- */
-/**
  * The server's public page (packages/db public-page.ts): its switches, name, About text and
  * invite. Managers only, like the member pages; a name another server has is refused.
  */
@@ -326,13 +325,19 @@ export async function savePublicPage(form: FormData): Promise<AutoResult> {
     if (isAuto(form)) return { status: "error", message };
     redirect(`/servers/${guildId}/settings?edit=public-page#public-page`);
   };
+  // A popup or a switch sends its own part; the rest stays as it's saved.
+  const own = ownedFields(form);
+  const flag = (k: "publicPage" | "publicLeaderboard") =>
+    !own || own.has(k) ? form.get(k) === "on" : before[k];
+  const text = (k: "publicSlug" | "publicAbout" | "publicInvite") =>
+    (!own || own.has(k) ? form.get(k) : null) ?? before[k] ?? "";
   const checked = checkPublicPage(
     {
-      publicPage: form.get("publicPage") === "on",
-      publicLeaderboard: form.get("publicLeaderboard") === "on",
-      publicSlug: form.get("publicSlug") ?? before.publicSlug ?? "",
-      publicAbout: form.get("publicAbout") ?? "",
-      publicInvite: form.get("publicInvite") ?? "",
+      publicPage: flag("publicPage"),
+      publicLeaderboard: flag("publicLeaderboard"),
+      publicSlug: text("publicSlug"),
+      publicAbout: text("publicAbout"),
+      publicInvite: text("publicInvite"),
     },
     entitlements(plan),
     before,
@@ -343,6 +348,10 @@ export async function savePublicPage(form: FormData): Promise<AutoResult> {
   return save("members", form, { ...checked.value }, PLACES.publicPage, "publicPage");
 }
 
+/**
+ * Which member pages show (docs/MEMBER_PAGES.md). A manager's call, like who has access: it
+ * decides what members see about themselves, their own cases included.
+ */
 export async function saveMemberPages(form: FormData): Promise<AutoResult> {
   const guildId = String(form.get("guildId") ?? "");
   const access = await checkGuildAccess(guildId, "manager");

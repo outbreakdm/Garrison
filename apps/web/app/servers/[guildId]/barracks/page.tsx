@@ -70,11 +70,13 @@ export default async function BarracksPage({ params }: { params: Promise<{ guild
       guildId={guild.id}
       stamp={contentKey(rules)}
       saveLabel="Save rules"
+      pro={pro || rules.length ? null : "Roles from game stats"}
     >
       <div className="boost-rows" id="stat-rows">
         {Array.from({ length: Math.min(STAT_ROLES_MAX, rules.length + 2) }, (_, i) => {
           const r = rules[i];
-          const locked = !ent["barracks.statRoles"] && !r;
+          // Rules saved on Pro stay readable on Free; with none, the popup opens to look around.
+          const locked = !pro && !r && rules.length > 0;
           return (
             <div
               className="stat-row"
@@ -259,7 +261,7 @@ export default async function BarracksPage({ params }: { params: Promise<{ guild
                 })}
               </SettingRows>
             ) : (
-              <SettingEmpty action={pro ? rulesSheet("Add a rule") : undefined}>
+              <SettingEmpty action={rulesSheet(pro ? "Add a rule" : "Look around")}>
                 Give a role while an account someone shares here meets a stat, like a total level or
                 a rank.
               </SettingEmpty>

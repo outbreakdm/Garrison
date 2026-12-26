@@ -17,6 +17,7 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PlanCards } from "@/components/PlanCards";
+import { RecordSheet } from "@/components/RecordSheet";
 import { billingReady, packsReady } from "@/lib/billing";
 import { getDb } from "@/lib/db";
 import { requireGuildAccess } from "@/lib/session";
@@ -242,11 +243,92 @@ export default async function PlanPage({
         ) : null}
       </section>
 
+      <section className="block" aria-labelledby="plans">
+        <div className="block-head">
+          <h2 className="block-title" id="plans">
+            Plans
+          </h2>
+          <p>
+            {live
+              ? "Prices in US dollars, before tax. Checkout and billing are run by Stripe. Cancel any time; nothing is deleted."
+              : "Prices in US dollars, before tax. Checkout isn't available right now, so nothing can be bought or charged."}
+          </p>
+        </div>
+        <div className="act-row" id="limits">
+          <RecordSheet
+            id="all-limits"
+            title="Every limit, side by side"
+            about="Agency has Pro on each of its servers."
+            button={{ label: `Compare all ${Object.keys(FEATURES).length} features`, small: true }}
+            openFor="limits"
+            wide
+          >
+            <div className="table-wrap">
+              <table className="g-table g-table--fit limits-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Feature</th>
+                    <th scope="col">Free</th>
+                    <th scope="col">Pro and Agency</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Object.values(FEATURES).map((f) => (
+                    <tr key={f.about}>
+                      <td>{f.about}</td>
+                      <td>{show(f.free)}</td>
+                      <td className={f.pro !== f.free ? "limits-table__up" : undefined}>
+                        {show(f.pro)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </RecordSheet>
+        </div>
+        <PlanCards current={current} live={live} actions={tierActions} />
+      </section>
+
       <section className="g-card supplies" id="supplies" aria-labelledby="supplies-title">
         <div className="supplies__head">
-          <h2 className="card-title" id="supplies-title">
-            AI assistant supplies
-          </h2>
+          <div className="card-head">
+            <h2 className="card-title" id="supplies-title">
+              AI assistant supplies
+            </h2>
+            {packs.length ? (
+              <RecordSheet
+                id="bought"
+                title="Packs bought for this server"
+                about="Used after the monthly supplies run out, oldest first."
+                button={{ label: "Packs bought", small: true }}
+                wide
+              >
+                <div className="table-wrap">
+                  <table className="g-table g-table--fit">
+                    <thead>
+                      <tr>
+                        <th scope="col">Bought</th>
+                        <th scope="col">Pack</th>
+                        <th scope="col">Lasts until</th>
+                        <th scope="col">Now</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {packs.map((g) => (
+                        <tr key={g.id}>
+                          <td>{day(g.createdAt)}</td>
+                          <td>{num(g.supplies)} supplies</td>
+                          <td>{day(g.expiresAt)}</td>
+                          <td>{packState(g, now)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </RecordSheet>
+            ) : null}
+          </div>
           <p className="card-sub">
             What the AI assistant runs on. A message uses what its AI really costs, so Smart uses
             more than Fast; each change a plan makes uses 1.
@@ -318,80 +400,7 @@ export default async function PlanPage({
             : "Supply packs aren't on sale right now, so nothing can be bought or charged. "}
           See the <a href="/refunds">Refund Policy</a>.
         </p>
-        {packs.length ? (
-          <details className="supplies__bought">
-            <summary className="supplies__toggle">Packs bought for this server</summary>
-            <div className="table-wrap">
-              <table className="g-table g-table--fit">
-                <thead>
-                  <tr>
-                    <th scope="col">Bought</th>
-                    <th scope="col">Pack</th>
-                    <th scope="col">Lasts until</th>
-                    <th scope="col">Now</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {packs.map((g) => (
-                    <tr key={g.id}>
-                      <td>{day(g.createdAt)}</td>
-                      <td>{num(g.supplies)} supplies</td>
-                      <td>{day(g.expiresAt)}</td>
-                      <td>{packState(g, now)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </details>
-        ) : null}
       </section>
-
-      <section className="block" aria-labelledby="plans">
-        <div className="block-head">
-          <h2 className="block-title" id="plans">
-            Plans
-          </h2>
-          <p>
-            {live
-              ? "Prices in US dollars, before tax. Checkout and billing are run by Stripe. Cancel any time; nothing is deleted."
-              : "Prices in US dollars, before tax. Checkout isn't available right now, so nothing can be bought or charged."}
-          </p>
-        </div>
-        <PlanCards current={current} live={live} actions={tierActions} />
-      </section>
-
-      <details className="g-card panel" id="limits">
-        <summary className="panel__summary">
-          <span className="panel__title panel__title--lg">Every limit, side by side</span>
-          <span className="panel__hint">
-            {Object.keys(FEATURES).length} features. Agency has Pro on each server.
-          </span>
-          <span className="panel__cue" aria-hidden="true" />
-        </summary>
-        <div className="panel__body table-wrap">
-          <table className="g-table g-table--fit limits-table">
-            <thead>
-              <tr>
-                <th scope="col">Feature</th>
-                <th scope="col">Free</th>
-                <th scope="col">Pro and Agency</th>
-              </tr>
-            </thead>
-            <tbody>
-              {Object.values(FEATURES).map((f) => (
-                <tr key={f.about}>
-                  <td>{f.about}</td>
-                  <td>{show(f.free)}</td>
-                  <td className={f.pro !== f.free ? "limits-table__up" : undefined}>
-                    {show(f.pro)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </details>
 
       {staff ? (
         <form

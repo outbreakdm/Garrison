@@ -15,9 +15,10 @@ import {
   newId,
 } from "@garrison/db";
 import { redirect } from "next/navigation";
+import type { AutoResult } from "@/lib/autosave";
 import { getDb } from "@/lib/db";
 import { fetchMemberCard, listGuildRoles } from "@/lib/discord";
-import { flashBack } from "@/lib/flash";
+import { answer, type Outcome } from "@/lib/outcome";
 import { isSnowflake } from "@/lib/security";
 import { checkGuildAccess } from "@/lib/session";
 
@@ -29,6 +30,9 @@ import { checkGuildAccess } from "@/lib/session";
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "");
 
+/** The page with a group's People popup open. */
+const inPeople = (groupId: string) => `?tab=access&edit=people-${groupId}`;
+
 async function load(form: FormData) {
   const access = await checkGuildAccess(text(form, "guildId"), "manager");
   if (!access) redirect("/servers");
@@ -37,13 +41,13 @@ async function load(form: FormData) {
     getDashboardAccess(db, access.guild.id),
     getGuildPlan(db, access.guild.id),
   ]);
-  const back = (outcome: { ok: string } | { error: string }, anchor = "groups") =>
-    flashBack(`/servers/${access.guild.id}/settings`, outcome, `?tab=access#${anchor}`);
-  const save = async (next: AccessGroup[], ok: string, anchor = "groups") => {
+  const back = (outcome: Outcome, suffix = "?tab=access#groups") =>
+    answer(form, `/servers/${access.guild.id}/settings`, outcome, suffix);
+  const save = async (next: AccessGroup[], ok: string, suffix?: string) => {
     // Checked with the plan's number of groups only when adding, so a downgrade never locks editing.
     const limit = Math.max(entitlements(plan)["access.groups"], groups.length);
     const checked = checkAccessGroups(next, limit);
-    if (!checked.ok) return back({ error: checked.error }, anchor);
+    if (!checked.ok) return back({ error: checked.error }, suffix);
     const result = await applySettingsChange(db, {
       guildId: access.guild.id,
       module: "access",
@@ -53,15 +57,15 @@ async function load(form: FormData) {
     });
     if (!result.ok)
       return back(
-        { error: result.reason === "unchanged" ? "Nothing changed." : "Try again in a minute." },
-        anchor,
+        result.reason === "unchanged" ? "unchanged" : { error: "Try again in a minute." },
+        suffix,
       );
-    return back({ ok }, anchor);
+    return back({ ok, changeId: result.change.id }, suffix);
   };
   return { ...access, db, plan, groups, back, save };
 }
 
-export async function createGroup(form: FormData) {
+export async function createGroup(form: FormData): Promise<AutoResult> {
   const { plan, groups, back, save } = await load(form);
   const limit = entitlements(plan)["access.groups"];
   if (groups.length >= limit)
@@ -76,12 +80,11 @@ export async function createGroup(form: FormData) {
   return save(
     [...groups, { id, name, areas: {}, switches: [], members: [] }],
     `Made ${name}. Pick what it can open, then add people.`,
-    `group-${id}`,
   );
 }
 
 /** Saves a group's name, its areas (None, View or Edit each) and its switches. */
-export async function saveGroup(form: FormData) {
+export async function saveGroup(form: FormData): Promise<AutoResult> {
   const { groups, back, save } = await load(form);
   const id = text(form, "groupId");
   const group = groups.find((g) => g.id === id);
@@ -98,11 +101,10 @@ export async function saveGroup(form: FormData) {
   return save(
     groups.map((g) => (g.id === id ? { ...g, name, areas, switches } : g)),
     `Saved ${name}.`,
-    `group-${id}`,
   );
 }
 
-export async function deleteGroup(form: FormData) {
+export async function deleteGroup(form: FormData): Promise<AutoResult> {
   const { groups, back, save } = await load(form);
   const id = text(form, "groupId");
   const group = groups.find((g) => g.id === id);
@@ -114,14 +116,15 @@ export async function deleteGroup(form: FormData) {
 }
 
 /** Adds a person (one found by name) or a role from this server to a group. */
-export async function addGroupMember(form: FormData) {
+export async function addGroupMember(form: FormData): Promise<AutoResult> {
   const { guild, groups, back, save } = await load(form);
   const groupId = text(form, "groupId");
   const kind = text(form, "kind");
   const id = text(form, "id");
   const group = groups.find((g) => g.id === groupId);
   if (!group) return back({ error: "That group is gone." });
-  const anchor = `group-${groupId}`;
+  // Back to the same popup, to add the next one.
+  const anchor = inPeople(groupId);
   if ((kind !== "user" && kind !== "role") || !isSnowflake(id))
     return back({ error: "Pick a person or a role from this server." }, anchor);
   let member: AccessGroupMember;
@@ -150,7 +153,7 @@ export async function addGroupMember(form: FormData) {
   );
 }
 
-export async function removeGroupMember(form: FormData) {
+export async function removeGroupMember(form: FormData): Promise<AutoResult> {
   const { groups, back, save } = await load(form);
   const groupId = text(form, "groupId");
   const kind = text(form, "kind");
@@ -164,6 +167,6 @@ export async function removeGroupMember(form: FormData) {
         : g,
     ),
     `Removed them from ${group.name}.`,
-    `group-${groupId}`,
+    inPeople(groupId),
   );
 }

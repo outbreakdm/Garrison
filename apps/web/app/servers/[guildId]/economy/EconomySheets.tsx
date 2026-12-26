@@ -148,6 +148,7 @@ export function EarnSheet({
       triggerLabel={`Edit ${title.toLowerCase()}`}
       fields={["earn"]}
       saveLabel="Save"
+      pro={locked && !earn[source].on ? title : null}
       narrow
       lazy
     >
@@ -273,7 +274,6 @@ function EarnFields({
         <input
           type="checkbox"
           checked={on}
-          disabled={locked && !on}
           onChange={(e) => set(source, { on: e.target.checked })}
         />
         <span className="switch__text">

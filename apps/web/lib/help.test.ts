@@ -27,7 +27,7 @@ describe("Garrison's help", () => {
   });
 
   it("is found by the dashboard search", () => {
-    expect(searchIndex("how verify").map((e) => e.path)).toContain("/help#verification");
+    expect(searchIndex("how verify").map((e) => e.path)).toContain("/help?edit=verification");
     expect(searchIndex("twitch").some((e) => e.where === "Help")).toBe(true);
   });
 });

@@ -8,6 +8,7 @@ import {
 } from "@garrison/db/cards";
 import { useState } from "react";
 import { ProNotice, ProTag } from "@/components/cards/CardEditor";
+import { RecordSheet } from "@/components/RecordSheet";
 
 type Action = (form: FormData) => Promise<void>;
 type Kind = keyof typeof PROFILE_IMAGE_SIZE;
@@ -116,9 +117,55 @@ function ImageField({
   );
 }
 
+/** Garrison's profile in this server, as Discord draws it. */
+export function ProfileLook({
+  name,
+  avatar,
+  banner,
+  bio,
+}: {
+  name: string;
+  avatar: string | null;
+  banner: string | null;
+  bio?: string;
+}) {
+  return (
+    <figure className="dc dc-profile" aria-label="Garrison's profile in this server">
+      <div className="dc-profile__banner">
+        {banner ? (
+          // biome-ignore lint/performance/noImgElement: a data URI or Discord CDN image
+          <img src={banner} alt="" />
+        ) : null}
+      </div>
+      <div className="dc-profile__avatar">
+        {avatar ? (
+          // biome-ignore lint/performance/noImgElement: a data URI or Discord CDN image
+          <img src={avatar} alt="" />
+        ) : (
+          <svg viewBox="0 0 64 64" width="44" height="44" aria-hidden="true">
+            <path
+              d="M58 20V12L52 6H12L6 12V38C6 50 18 56 32 61C46 56 58 50 58 38V34H33"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="6"
+            />
+          </svg>
+        )}
+      </div>
+      <div className="dc-profile__body">
+        <div className="dc__author">
+          <span className="dc-profile__name">{name}</span>
+          <span className="dc__app">App</span>
+        </div>
+        <div className="dc-sub">garrison</div>
+        {bio?.trim() ? <p className="dc-profile__bio">{bio.trim()}</p> : null}
+      </div>
+    </figure>
+  );
+}
+
 /**
- * How Garrison looks in this server: nickname (Free), avatar, banner and bio
- * (Pro). Sent as one request the bot applies in Discord; only what changed is
+ * The popup that changes it: nickname (Free), avatar, banner and bio (Pro). Sent as one request the bot applies in Discord; only what changed is
  * sent, and "Garrison's own" puts each part back.
  */
 export function BotProfileForm({
@@ -166,134 +213,112 @@ export function BotProfileForm({
     banner.mode === "new" ? banner.data : banner.mode === "reset" ? null : current.bannerUrl;
 
   return (
-    <form action={requestAction}>
-      <input type="hidden" name="guildId" value={guildId} />
-      <input type="hidden" name="page" value="settings" />
-      <input type="hidden" name="kind" value="bot_profile" />
-      <input type="hidden" name="profile" value={JSON.stringify(payload)} />
-      <div className="editor-layout">
-        <div className="editor-fields">
-          <label className="g-field" htmlFor="bot-nick">
-            <span>Nickname</span>
-            <input
-              className="g-input"
-              id="bot-nick"
-              value={nick}
-              maxLength={PROFILE_LIMITS.nick}
-              placeholder="Garrison"
-              onChange={(e) => setNick(e.target.value)}
-            />
-            <span className="g-help">What members see in this server. Empty uses Garrison.</span>
-          </label>
-          <ImageField
-            kind="avatar"
-            label="Avatar"
-            help="Cropped to a square. Only this server sees it."
-            current={current.avatarUrl}
-            change={avatar}
-            onChange={setAvatar}
-            pro={pro}
-          />
-          <ImageField
-            kind="banner"
-            label="Banner"
-            help="Cropped to 5 : 2, shown at the top of Garrison's profile."
-            current={current.bannerUrl}
-            change={banner}
-            onChange={setBanner}
-            pro={pro}
-          />
-          <div className="g-field">
-            <label className="field-label" htmlFor="bot-bio">
-              Bio <ProTag on={pro} />
+    <RecordSheet
+      id="profile-edit"
+      title="Garrison in this server"
+      about="Only this server sees it. Other servers keep their own."
+      button={{ label: "Edit", small: true }}
+      triggerLabel="Edit Garrison's profile"
+      openFor="profile"
+      wide
+      foot={
+        <>
+          {changed ? null : <span className="g-help">Change something to update it.</span>}
+          <button
+            type="submit"
+            form="profile-form"
+            className="g-btn g-btn--primary"
+            disabled={!changed || locked.length > 0}
+          >
+            Update in Discord
+          </button>
+        </>
+      }
+    >
+      <form action={requestAction} id="profile-form">
+        <input type="hidden" name="guildId" value={guildId} />
+        <input type="hidden" name="page" value="settings" />
+        <input type="hidden" name="kind" value="bot_profile" />
+        <input type="hidden" name="profile" value={JSON.stringify(payload)} />
+        <div className="sheet-split">
+          <div className="editor-fields">
+            <label className="g-field" htmlFor="bot-nick">
+              <span className="field-label">Nickname</span>
+              <input
+                className="g-input"
+                id="bot-nick"
+                value={nick}
+                maxLength={PROFILE_LIMITS.nick}
+                placeholder="Garrison"
+                onChange={(e) => setNick(e.target.value)}
+              />
+              <span className="g-help">What members see in this server. Empty uses Garrison.</span>
             </label>
-            <textarea
-              className="g-input block__text"
-              id="bot-bio"
-              rows={3}
-              maxLength={PROFILE_LIMITS.bio}
-              placeholder="Left as it is"
-              value={bio ?? ""}
-              onChange={(e) => setBio(e.target.value)}
+            <ImageField
+              kind="avatar"
+              label="Avatar"
+              help="Cropped to a square. Only this server sees it."
+              current={current.avatarUrl}
+              change={avatar}
+              onChange={setAvatar}
+              pro={pro}
             />
-            <span className="editor-row">
-              <span className="g-help">
-                Discord doesn't share the current bio, so what you write here replaces it.
+            <ImageField
+              kind="banner"
+              label="Banner"
+              help="Cropped to 5 : 2, shown at the top of Garrison's profile."
+              current={current.bannerUrl}
+              change={banner}
+              onChange={setBanner}
+              pro={pro}
+            />
+            <div className="g-field">
+              <label className="field-label" htmlFor="bot-bio">
+                Bio <ProTag on={pro} />
+              </label>
+              <textarea
+                className="g-input block__text"
+                id="bot-bio"
+                rows={3}
+                maxLength={PROFILE_LIMITS.bio}
+                placeholder="Left as it is"
+                value={bio ?? ""}
+                onChange={(e) => setBio(e.target.value)}
+              />
+              <span className="editor-row">
+                <span className="g-help">
+                  Discord doesn't share the current bio, so what you write here replaces it.
+                </span>
+                {bio !== undefined ? (
+                  <button
+                    type="button"
+                    className="g-btn g-btn--ghost g-btn--sm"
+                    onClick={() => setBio(undefined)}
+                  >
+                    Leave as it is
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="g-btn g-btn--ghost g-btn--sm"
+                    onClick={() => setBio("")}
+                  >
+                    Clear the bio
+                  </button>
+                )}
               </span>
-              {bio !== undefined ? (
-                <button
-                  type="button"
-                  className="g-btn g-btn--ghost g-btn--sm"
-                  onClick={() => setBio(undefined)}
-                >
-                  Leave as it is
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="g-btn g-btn--ghost g-btn--sm"
-                  onClick={() => setBio("")}
-                >
-                  Clear the bio
-                </button>
-              )}
-            </span>
+            </div>
+            <ProNotice labels={locked} onReset={undoPro} planHref={planHref} />
           </div>
-          <ProNotice labels={locked} onReset={undoPro} planHref={planHref} />
-          <div className="form-foot">
-            <button
-              type="submit"
-              className="g-btn g-btn--primary"
-              disabled={!changed || locked.length > 0}
-            >
-              Update Garrison in Discord
-            </button>
-            <span className="g-help">
-              {changed
-                ? "Garrison changes itself in this server, usually within seconds."
-                : "Change something to update it."}
-            </span>
-          </div>
-        </div>
 
-        <div className="preview-pane">
-          <div className="preview-pane__head">
-            <span className="g-label">Preview in Discord</span>
-            <span className="g-help">Garrison's profile in this server</span>
+          <div className="preview-pane">
+            <div className="preview-pane__head">
+              <span className="g-label">Preview in Discord</span>
+            </div>
+            <ProfileLook name={name} avatar={avatarShown} banner={bannerShown} bio={bio} />
           </div>
-          <figure className="dc dc-profile" aria-label="Preview of Garrison's profile">
-            <div className="dc-profile__banner">
-              {bannerShown ? (
-                // biome-ignore lint/performance/noImgElement: live preview of a chosen image
-                <img src={bannerShown} alt="" />
-              ) : null}
-            </div>
-            <div className="dc-profile__avatar">
-              {avatarShown ? (
-                // biome-ignore lint/performance/noImgElement: live preview of a chosen image
-                <img src={avatarShown} alt="" />
-              ) : (
-                <svg viewBox="0 0 64 64" width="44" height="44" aria-hidden="true">
-                  <path
-                    d="M58 20V12L52 6H12L6 12V38C6 50 18 56 32 61C46 56 58 50 58 38V34H33"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="6"
-                  />
-                </svg>
-              )}
-            </div>
-            <div className="dc-profile__body">
-              <div className="dc__author">
-                <span className="dc-profile__name">{name}</span>
-                <span className="dc__app">App</span>
-              </div>
-              <div className="dc-sub">garrison</div>
-              {bio?.trim() ? <p className="dc-profile__bio">{bio.trim()}</p> : null}
-            </div>
-          </figure>
         </div>
-      </div>
-    </form>
+      </form>
+    </RecordSheet>
   );
 }

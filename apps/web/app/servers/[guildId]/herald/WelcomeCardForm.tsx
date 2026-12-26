@@ -128,6 +128,7 @@ export function WelcomeCardForm({ guildId, action, undo, stamp, ...fields }: Pro
       guildId={guildId}
       stamp={stamp}
       saveLabel="Save card"
+      pro={fields.locked && !fields.saved.enabled ? title : null}
       lazy
     >
       <WelcomeCardFields {...fields} />

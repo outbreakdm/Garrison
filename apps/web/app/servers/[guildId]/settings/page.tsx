@@ -19,23 +19,34 @@ import {
 import type { Metadata } from "next";
 import { AutoSaveCard } from "@/components/AutoSave";
 import { ProTag } from "@/components/cards/CardEditor";
+import { EditSheet } from "@/components/EditSheet";
+import { EmptyState } from "@/components/EmptyState";
 import { formatTime } from "@/components/format";
-import { SetupLayout } from "@/components/PageLayouts";
+import { ListRows, RowInside } from "@/components/ListRow";
 import { PageTabs, TabPanel } from "@/components/PageTabs";
+import { RecordFacts, RecordSheet } from "@/components/RecordSheet";
 import { RequestsPanel } from "@/components/RequestsPanel";
-import { SettingsNotice, Switch } from "@/components/settings";
+import { RowSwitch, SettingRow, SettingRows } from "@/components/SettingRow";
+import { SettingsNotice } from "@/components/settings";
 import { formAction } from "@/lib/autosave";
 import { getDb } from "@/lib/db";
-import { botLook, listGuildRoles, listTextChannels, searchMembers } from "@/lib/discord";
+import {
+  botLook,
+  getServerLayout,
+  listGuildRoles,
+  listTextChannels,
+  searchMembers,
+} from "@/lib/discord";
 import { contentKey, readFlash } from "@/lib/flash";
 import { siteUrl } from "@/lib/hosts";
 import { requireGuildAccess } from "@/lib/session";
 import { FIELD_LABELS, ladderText, templatesChangeText } from "@/lib/settings-schema";
+import { ago } from "../parley/when";
 import { requestAction } from "../requests";
 import { AccessGroupsPanel } from "./AccessGroupsPanel";
 import { AccessPanel } from "./AccessPanel";
 import { saveMemberPages, saveOps, savePublicPage, undoChange } from "./actions";
-import { BotProfileForm } from "./BotProfileForm";
+import { BotProfileForm, ProfileLook } from "./BotProfileForm";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -180,6 +191,21 @@ const ANNOUNCE: Record<string, string> = {
   channel: "a set channel",
 };
 
+/** Lists of saved things: history names what was added, changed or removed in them. */
+const LISTS = new Set([
+  "templates",
+  "menus",
+  "messages",
+  "panels",
+  "feeds",
+  "responders",
+  "forms",
+  "groups",
+]);
+
+const labelOf = (module: string, field: string) =>
+  FIELD_LABELS[`${module}.${field}`] ?? FIELD_LABELS[field] ?? field;
+
 /** Settings' tabs. Each module's own settings stay on its page. */
 const SETTINGS_TABS = ["general", "access", "profile", "history"] as const;
 
@@ -205,7 +231,7 @@ export default async function SettingsPage({
     readFlash(),
     getMemberPages(db, guild.id),
   ]);
-  const [timezone, language, history, channels, roles, plan, look] = await Promise.all([
+  const [timezone, language, history, channels, roles, plan, look, layout] = await Promise.all([
     getOpsTimezone(db, guild.id),
     getGuildLanguage(db, guild.id),
     listSettingsChanges(db, guild.id),
@@ -213,7 +239,9 @@ export default async function SettingsPage({
     listGuildRoles(guild.id).catch(() => []),
     getGuildPlan(db, guild.id),
     botLook(guild.id),
+    getServerLayout(guild.id).catch(() => null),
   ]);
+  const colors = new Map((layout?.roles ?? []).map((r) => [r.id, r.color]));
   const names = new Map(channels.map((c) => [c.id, c.name]));
   const roleNames = new Map(roles.map((r) => [r.id, r.name]));
   const undone = new Set(history.map((h) => h.revertsChangeId).filter(Boolean));
@@ -222,6 +250,31 @@ export default async function SettingsPage({
   const publicPath = `/s/${memberPages.publicSlug ?? guild.id}`;
   const publicHref = `${siteUrl(process.env.APP_URL)}${publicPath}`;
 
+  const serverSaves = {
+    action: saveOps,
+    undo: undoChange,
+    guildId: guild.id,
+    stamp: `${timezone}-${language}`,
+    narrow: true,
+  };
+  const pageSaves = {
+    action: savePublicPage,
+    undo: undoChange,
+    guildId: guild.id,
+    stamp: contentKey(memberPages),
+    need: "manager" as const,
+  };
+  /** One change's lines: "Log channel", "none → #mod-log". */
+  const linesOf = (h: SettingsChange): [string, string][] =>
+    Object.entries(h.changes).map(([field, { from, to }]) => [
+      labelOf(h.module, field),
+      LISTS.has(field)
+        ? templatesChangeText(from, to)
+        : historyLine(
+            describe(field, from, names, roleNames),
+            describe(field, to, names, roleNames),
+          ),
+    ]);
   return (
     <>
       <div className="page-head">
@@ -253,162 +306,278 @@ export default async function SettingsPage({
       ) : null}
 
       <TabPanel id="general" tabs={SETTINGS_TABS}>
-        <SetupLayout index={false}>
-          <AutoSaveCard
-            id="server"
-            title="Server"
-            action={saveOps}
-            undo={undoChange}
-            guildId={guild.id}
-            stamp={`${timezone}-${language}`}
-            saveLabel="Save time zone"
-          >
-            <div className="field-row field-row--top">
-              <label className="g-field" htmlFor="timezone">
-                <span>Time zone</span>
-                <input
-                  className="g-input"
-                  id="timezone"
-                  name="timezone"
-                  maxLength={64}
-                  defaultValue={timezone}
-                  placeholder="America/Chicago"
+        <section className="g-card" id="server" aria-labelledby="server-title">
+          <div className="card-head">
+            <h2 className="card-title" id="server-title">
+              Server
+            </h2>
+          </div>
+          <SettingRows>
+            <SettingRow
+              name="Time zone"
+              help="For raids and messages scheduled without one of their own."
+              value={timezone.replaceAll("_", " ")}
+              control={
+                <EditSheet
+                  {...serverSaves}
+                  id="timezone-edit"
+                  title="Time zone"
+                  trigger="Edit"
+                  triggerLabel="Edit the time zone"
+                  fields={["timezone"]}
+                  saveLabel="Save time zone"
+                >
+                  <label className="g-field" htmlFor="timezone">
+                    <span className="field-label">Time zone</span>
+                    <input
+                      className="g-input"
+                      id="timezone"
+                      name="timezone"
+                      list="timezones"
+                      maxLength={64}
+                      defaultValue={timezone}
+                      placeholder="America/Chicago"
+                    />
+                    <datalist id="timezones">
+                      {Intl.supportedValuesOf("timeZone").map((z) => (
+                        <option key={z} value={z} />
+                      ))}
+                    </datalist>
+                    <span className="g-help">Type a city, like Chicago or Berlin.</span>
+                  </label>
+                </EditSheet>
+              }
+            />
+            <SettingRow
+              name="Language"
+              help="What Garrison says to members: level-ups, alerts and your public page. Slash commands follow each member's own Discord language."
+              value={LANGUAGES[language].label}
+              control={
+                <EditSheet
+                  {...serverSaves}
+                  id="language-edit"
+                  title="Language"
+                  trigger="Edit"
+                  triggerLabel="Edit the language"
+                  fields={["language"]}
+                  saveLabel="Save language"
+                >
+                  <label className="g-field" htmlFor="language">
+                    <span className="field-label">Language</span>
+                    <select
+                      className="g-input"
+                      id="language"
+                      name="language"
+                      defaultValue={language}
+                    >
+                      {LANGUAGE_LIST.map((l) => (
+                        <option key={l} value={l}>
+                          {LANGUAGES[l].label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </EditSheet>
+              }
+            />
+          </SettingRows>
+        </section>
+        <AutoSaveCard
+          id="members"
+          title="Member pages"
+          action={saveMemberPages}
+          undo={undoChange}
+          guildId={guild.id}
+          stamp={`${memberPages.showYou}-${memberPages.showRecord}`}
+          saveLabel="Save member pages"
+          need="manager"
+          aside={<a href={`/play/${guild.id}/you`}>See it as a member</a>}
+        >
+          <SettingRows>
+            <SettingRow
+              name="You"
+              help="Their level, rank card details and the leaderboard. Shows while Leveling is on."
+              htmlFor="showYou"
+              control={
+                <RowSwitch id="showYou" name="showYou" defaultChecked={memberPages.showYou} />
+              }
+            />
+            <SettingRow
+              name="Your record"
+              help="Their own warnings, timeouts, kicks and bans, never who acted. With your appeal page, if it's on."
+              htmlFor="showRecord"
+              control={
+                <RowSwitch
+                  id="showRecord"
+                  name="showRecord"
+                  defaultChecked={memberPages.showRecord}
                 />
-                <span className="g-help">
-                  Used when /raid create gets a date without a time zone.
-                </span>
-              </label>
-              <label className="g-field" htmlFor="language">
-                <span>Language</span>
-                <select className="g-input" id="language" name="language" defaultValue={language}>
-                  {LANGUAGE_LIST.map((l) => (
-                    <option key={l} value={l}>
-                      {LANGUAGES[l].label}
-                    </option>
-                  ))}
-                </select>
-                <span className="g-help">
-                  What Garrison says to members: level-ups, alerts and your public page. Slash
-                  commands follow each member's own Discord language.
-                </span>
-              </label>
-            </div>
-          </AutoSaveCard>
-          <AutoSaveCard
-            id="members"
-            title="Member pages"
-            action={saveMemberPages}
-            undo={undoChange}
-            guildId={guild.id}
-            stamp={`${memberPages.showYou}-${memberPages.showRecord}`}
-            saveLabel="Save member pages"
-            need="manager"
-          >
-            <p className="g-help">
-              Members can sign in to their own space: groups, raids and the pages turned on below.
-              Each sees only themselves. <a href={`/play/${guild.id}/you`}>See it as a member</a>.
-            </p>
-            <Switch
-              name="showYou"
-              defaultChecked={memberPages.showYou}
-              label="You: their level, rank card details and the leaderboard"
-              help="Shows while Leveling is on. Their card details are the same ones /rankcard fills in."
+              }
             />
-            <Switch
-              name="showRecord"
-              defaultChecked={memberPages.showRecord}
-              label="Your record: their own warnings, timeouts, kicks and bans"
-              help="Each member sees only their own cases, never who acted, with your appeal page if it's on."
-            />
-          </AutoSaveCard>
-          <AutoSaveCard
-            id="public-page"
-            title="Public page"
-            action={savePublicPage}
-            undo={undoChange}
-            guildId={guild.id}
-            stamp={contentKey(memberPages)}
-            saveLabel="Save public page"
-            need="manager"
-          >
-            <p className="g-help">
-              A page anyone can open, without signing in: the server's name, icon and member count,
-              your About text, a Join button and, if you allow it, the leaderboard.{" "}
-              {memberPages.publicPage ? (
-                <a href={publicHref} target="_blank" rel="noreferrer">
-                  Open it
-                </a>
-              ) : (
-                "Off until you turn it on."
-              )}
-            </p>
-            <Switch
-              name="publicPage"
-              defaultChecked={memberPages.publicPage}
-              label="Public page"
-              help={`At ${publicPath}.`}
-            />
-            {/* What the page shows, only while it's on (the fields still save when hidden). */}
-            <div className="public-page__more">
-              <Switch
-                name="publicLeaderboard"
-                defaultChecked={memberPages.publicLeaderboard}
-                label="Show the leaderboard on it"
-                help={`The top ${publicBoardSize(ent)} by XP: their Discord names, levels and XP. Leave it off if your members wouldn't want that public.`}
-              />
-              <div className="field-row field-row--top">
-                <label className="g-field" htmlFor="publicSlug">
-                  <span>
-                    Its own name <ProTag on={ent["members.publicSlug"]} />
-                  </span>
-                  <input
-                    className="g-input"
-                    id="publicSlug"
-                    name="publicSlug"
-                    maxLength={32}
-                    defaultValue={memberPages.publicSlug ?? ""}
-                    placeholder="raid-team"
-                    disabled={!ent["members.publicSlug"] && !memberPages.publicSlug}
-                  />
-                  <span className="g-help">
-                    Lower-case letters, numbers and dashes. Without one, the page uses the server's
-                    ID.
-                  </span>
-                </label>
-                <label className="g-field" htmlFor="publicInvite">
-                  <span>Invite link for the Join button</span>
-                  <input
-                    className="g-input"
-                    id="publicInvite"
-                    name="publicInvite"
-                    maxLength={60}
-                    defaultValue={
-                      memberPages.publicInvite
-                        ? `https://discord.gg/${memberPages.publicInvite}`
-                        : ""
+          </SettingRows>
+        </AutoSaveCard>
+        <AutoSaveCard
+          {...pageSaves}
+          id="public-page"
+          title="Public page"
+          saveLabel="Save public page"
+          fields={["publicPage", "publicLeaderboard"]}
+          aside={
+            memberPages.publicPage ? (
+              <a href={publicHref} target="_blank" rel="noreferrer">
+                Open it
+              </a>
+            ) : null
+          }
+          footer={
+            <SettingRows>
+              <SettingRow
+                name={
+                  <>
+                    Address <ProTag on={ent["members.publicSlug"]} />
+                  </>
+                }
+                help="A name of its own, or the server's ID."
+                value={publicPath}
+                control={
+                  <EditSheet
+                    {...pageSaves}
+                    id="slug-edit"
+                    title="The page's address"
+                    trigger="Edit"
+                    triggerLabel="Edit the page's address"
+                    fields={["publicSlug"]}
+                    saveLabel="Save address"
+                    pro={
+                      ent["members.publicSlug"] || memberPages.publicSlug
+                        ? null
+                        : "An address of its own"
                     }
-                    placeholder="https://discord.gg/…"
-                  />
-                  <span className="g-help">
-                    Use one that doesn't expire. Empty: no Join button.
-                  </span>
-                </label>
-              </div>
-              <label className="g-field" htmlFor="publicAbout">
-                <span>About</span>
-                <textarea
-                  className="g-input"
-                  id="publicAbout"
-                  name="publicAbout"
-                  rows={2}
-                  maxLength={PUBLIC_ABOUT_MAX}
-                  defaultValue={memberPages.publicAbout ?? ""}
-                  placeholder="A friendly raiding guild. Mythic+ every night, all welcome."
+                    narrow
+                  >
+                    <label className="g-field" htmlFor="publicSlug">
+                      <span className="field-label">Name in the address</span>
+                      <input
+                        className="g-input"
+                        id="publicSlug"
+                        name="publicSlug"
+                        maxLength={32}
+                        defaultValue={memberPages.publicSlug ?? ""}
+                        placeholder="raid-team"
+                      />
+                      <span className="g-help">
+                        Lower-case letters, numbers and dashes. Empty uses the server's ID.
+                      </span>
+                    </label>
+                  </EditSheet>
+                }
+              />
+              <SettingRow
+                name="Join button"
+                help="Opens your invite link."
+                value={
+                  memberPages.publicInvite ? `discord.gg/${memberPages.publicInvite}` : "No button"
+                }
+                off={!memberPages.publicInvite}
+                control={
+                  <EditSheet
+                    {...pageSaves}
+                    id="invite-edit"
+                    title="Join button"
+                    trigger={memberPages.publicInvite ? "Edit" : "Add a link"}
+                    triggerLabel={memberPages.publicInvite ? "Edit the Join button" : undefined}
+                    fields={["publicInvite"]}
+                    saveLabel="Save link"
+                    narrow
+                  >
+                    <label className="g-field" htmlFor="publicInvite">
+                      <span className="field-label">Invite link</span>
+                      <input
+                        className="g-input"
+                        id="publicInvite"
+                        name="publicInvite"
+                        maxLength={60}
+                        defaultValue={
+                          memberPages.publicInvite
+                            ? `https://discord.gg/${memberPages.publicInvite}`
+                            : ""
+                        }
+                        placeholder="https://discord.gg/…"
+                      />
+                      <span className="g-help">
+                        Use one that doesn't expire. Empty: no Join button.
+                      </span>
+                    </label>
+                  </EditSheet>
+                }
+              />
+              <SettingRow
+                name="About"
+                help={
+                  memberPages.publicAbout ? (
+                    <span className="clip-line">{memberPages.publicAbout}</span>
+                  ) : (
+                    "A few words under the server's name."
+                  )
+                }
+                value={memberPages.publicAbout ? undefined : "Empty"}
+                off
+                control={
+                  <EditSheet
+                    {...pageSaves}
+                    id="about-edit"
+                    title="About"
+                    trigger={memberPages.publicAbout ? "Edit" : "Write it"}
+                    triggerLabel={memberPages.publicAbout ? "Edit the About text" : undefined}
+                    fields={["publicAbout"]}
+                    saveLabel="Save text"
+                    narrow
+                  >
+                    <label className="g-field" htmlFor="publicAbout">
+                      <span className="field-label">About this server</span>
+                      <textarea
+                        className="g-input"
+                        id="publicAbout"
+                        name="publicAbout"
+                        rows={5}
+                        maxLength={PUBLIC_ABOUT_MAX}
+                        defaultValue={memberPages.publicAbout ?? ""}
+                        placeholder="A friendly raiding guild. Mythic+ every night, all welcome."
+                      />
+                    </label>
+                  </EditSheet>
+                }
+              />
+            </SettingRows>
+          }
+        >
+          <SettingRows>
+            <SettingRow
+              name="Anyone can open it"
+              help="No sign-in: the server's name, icon, member count, About text and a Join button."
+              htmlFor="publicPage"
+              control={
+                <RowSwitch
+                  id="publicPage"
+                  name="publicPage"
+                  defaultChecked={memberPages.publicPage}
                 />
-              </label>
-            </div>
-          </AutoSaveCard>
-        </SetupLayout>
+              }
+            />
+            <SettingRow
+              name="Show the leaderboard"
+              help={`The top ${publicBoardSize(ent)} by XP: Discord names, levels and XP. Leave it off if your members wouldn't want that public.`}
+              htmlFor="publicLeaderboard"
+              control={
+                <RowSwitch
+                  id="publicLeaderboard"
+                  name="publicLeaderboard"
+                  defaultChecked={memberPages.publicLeaderboard}
+                />
+              }
+            />
+          </SettingRows>
+        </AutoSaveCard>
       </TabPanel>
       <TabPanel id="access" tabs={SETTINGS_TABS}>
         <AccessPanel
@@ -416,6 +585,7 @@ export default async function SettingsPage({
           role={role}
           grants={grants}
           roles={roles}
+          colors={colors}
           query={accessQuery}
           found={found}
         />
@@ -425,27 +595,67 @@ export default async function SettingsPage({
           plan={plan}
           groups={groups}
           roles={roles}
+          colors={colors}
+          query={accessQuery}
           found={found}
+          problem={flash?.error}
         />
       </TabPanel>
       <TabPanel id="profile" tabs={SETTINGS_TABS}>
         <RequestsPanel guildId={guild.id} kinds={["bot_profile"]} query={query} />
-        <section className="g-card card-col" id="profile" aria-labelledby="profile-title">
-          <h2 className="card-title" id="profile-title">
-            Garrison in this server
-          </h2>
-          <p className="g-help">
-            Its name and look here only; other servers keep their own. Undo by putting back
-            Garrison's own for each part.
-          </p>
+        <section className="g-card" id="profile" aria-labelledby="profile-title">
+          <div className="card-head">
+            <h2 className="card-title" id="profile-title">
+              Garrison in this server
+            </h2>
+            {look ? (
+              <BotProfileForm
+                key={contentKey(look)}
+                guildId={guild.id}
+                current={look}
+                pro={ent["profile.identity"]}
+                planHref={`${base}/plan`}
+                requestAction={requestAction}
+              />
+            ) : null}
+          </div>
           {look ? (
-            <BotProfileForm
-              guildId={guild.id}
-              current={look}
-              pro={entitlements(plan)["profile.identity"]}
-              planHref={`${base}/plan`}
-              requestAction={requestAction}
-            />
+            <div className="msg-look msg-look--side">
+              <ProfileLook
+                name={look.nick ?? "Garrison"}
+                avatar={look.avatarUrl}
+                banner={look.bannerUrl}
+              />
+              <SettingRows>
+                <SettingRow name="Nickname" value={look.nick ?? "Garrison"} off={!look.nick} />
+                <SettingRow
+                  name={
+                    <>
+                      Avatar <ProTag on={ent["profile.identity"]} />
+                    </>
+                  }
+                  value={look.avatarUrl ? "Yours" : "Garrison's own"}
+                  off={!look.avatarUrl}
+                />
+                <SettingRow
+                  name={
+                    <>
+                      Banner <ProTag on={ent["profile.identity"]} />
+                    </>
+                  }
+                  value={look.bannerUrl ? "Yours" : "Garrison's own"}
+                  off={!look.bannerUrl}
+                />
+                <SettingRow
+                  name={
+                    <>
+                      Bio <ProTag on={ent["profile.identity"]} />
+                    </>
+                  }
+                  help="Discord doesn't share the current one."
+                />
+              </SettingRows>
+            </div>
           ) : (
             <p className="notice" role="alert">
               Discord didn't say how Garrison looks here. Refresh to try again.
@@ -454,65 +664,67 @@ export default async function SettingsPage({
         </section>
       </TabPanel>
       <TabPanel id="history" tabs={SETTINGS_TABS}>
-        <div className="g-card table-card" id="history">
-          <div className="table-card__head row-between">
-            <h2 className="card-title">History</h2>
-            <span className="g-help">Garrison picks changes up within a minute.</span>
-          </div>
-          <div className="table-wrap">
-            <table className="g-table">
-              <thead>
-                <tr>
-                  {["When", "Who", "Change", ""].map((h) => (
-                    <th key={h || "actions"} scope="col">
-                      <span className="g-label">{h}</span>
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {history.map((h: SettingsChange) => (
-                  <tr key={h.id} className={undone.has(h.id) ? "revoked" : undefined}>
-                    <td className="mono">{formatTime(h.createdAt)}</td>
-                    <td>{h.username}</td>
-                    <td>
-                      {h.revertsChangeId ? <span className="muted">Undo: </span> : null}
-                      {Object.entries(h.changes).map(([field, { from, to }]) => (
-                        <div key={field}>
-                          {FIELD_LABELS[`${h.module}.${field}`] ?? FIELD_LABELS[field] ?? field}:{" "}
-                          {field === "templates" ||
-                          field === "menus" ||
-                          field === "messages" ||
-                          field === "panels" ||
-                          field === "feeds"
-                            ? templatesChangeText(from, to)
-                            : historyLine(
-                                describe(field, from, names, roleNames),
-                                describe(field, to, names, roleNames),
-                              )}
-                        </div>
-                      ))}
-                    </td>
-                    <td>
-                      {!h.revertsChangeId && !undone.has(h.id) ? (
-                        <form action={formAction(undoChange)}>
-                          <input type="hidden" name="guildId" value={guild.id} />
-                          <input type="hidden" name="changeId" value={h.id} />
-                          <button type="submit" className="g-btn g-btn--ghost">
-                            Undo
+        {history.length ? (
+          <section className="g-card" id="history" aria-labelledby="history-title">
+            <div className="card-head">
+              <h2 className="card-title" id="history-title">
+                Every change
+              </h2>
+              <span className="g-help">Garrison picks changes up within a minute.</span>
+            </div>
+            <ListRows>
+              {history.map((h) => {
+                const lines = linesOf(h);
+                const [first] = lines;
+                const gone = undone.has(h.id);
+                const name = `${h.revertsChangeId ? "Undid " : ""}${first?.[0] ?? "A change"}${lines.length > 1 ? ` and ${lines.length - 1} more` : ""}`;
+                return (
+                  <li className="rec-row" key={h.id}>
+                    <RecordSheet
+                      id={`change-${h.id}`}
+                      title={name}
+                      about={`${h.username}, ${formatTime(h.createdAt)}`}
+                      triggerLabel={`Open the change to ${first?.[0] ?? "settings"} by ${h.username}`}
+                      row={
+                        <RowInside
+                          name={name}
+                          detail={`${h.username} · ${first?.[1] ?? ""}`}
+                          meta={
+                            <>
+                              {gone ? <span className="g-badge">Undone</span> : null}{" "}
+                              {ago(h.createdAt)}
+                            </>
+                          }
+                        />
+                      }
+                      foot={
+                        !h.revertsChangeId && !gone ? (
+                          <button
+                            type="submit"
+                            form={`undo-${h.id}`}
+                            className="g-btn g-btn--secondary"
+                          >
+                            Undo this change
                           </button>
-                        </form>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {history.length === 0 ? (
-              <div className="table-card__head muted">No changes yet.</div>
-            ) : null}
-          </div>
-        </div>
+                        ) : undefined
+                      }
+                    >
+                      <RecordFacts facts={lines} />
+                      <form action={formAction(undoChange)} id={`undo-${h.id}`}>
+                        <input type="hidden" name="guildId" value={guild.id} />
+                        <input type="hidden" name="changeId" value={h.id} />
+                      </form>
+                    </RecordSheet>
+                  </li>
+                );
+              })}
+            </ListRows>
+          </section>
+        ) : (
+          <EmptyState mark="log" title="No changes yet">
+            Every settings change shows here with who made it, and one click puts it back.
+          </EmptyState>
+        )}
       </TabPanel>
     </>
   );

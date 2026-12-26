@@ -3,6 +3,7 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { AutoResult } from "@/lib/autosave";
+import { LockIcon } from "./LockIcon";
 import { SheetClose, useOpenFor } from "./SheetClose";
 import { toast } from "./Toaster";
 
@@ -45,6 +46,7 @@ export function EditSheet({
   remove,
   need,
   adds,
+  pro,
   children,
 }: {
   /** The dialog's id; its form is "<id>-form". */
@@ -76,6 +78,11 @@ export function EditSheet({
   need?: "manager";
   /** It makes something new, so its starting values are worth saving as they are. */
   adds?: boolean;
+  /**
+   * What it is, when this server's plan doesn't have it ("XP boosts"): it opens to look around,
+   * says nothing saves, and offers Pro where Save would be.
+   */
+  pro?: string | null;
   children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -104,7 +111,7 @@ export function EditSheet({
   /** Cancel, the cross, Esc or a click beside it. */
   const leave = () => {
     if (saving) return;
-    if (changed()) setAsking("discard");
+    if (!pro && changed()) setAsking("discard");
     else close();
   };
 
@@ -158,6 +165,7 @@ export function EditSheet({
   };
 
   const save = () => {
+    if (pro) return;
     if (!adds && !changed()) return close();
     // Fields that can't be saved as they are say why (data-hold), like in AutoSaveCard.
     const hold = form.current?.querySelector<HTMLElement>("[data-hold]")?.dataset.hold;
@@ -218,6 +226,15 @@ export function EditSheet({
             </div>
             <SheetClose onClick={leave} disabled={saving} />
           </div>
+          {pro ? (
+            <div className="edit-sheet__pro" role="note">
+              <LockIcon />
+              <span>
+                <strong>{pro}: part of Garrison Pro.</strong> Look around and try it; nothing here
+                saves or runs until this server upgrades.
+              </span>
+            </div>
+          ) : null}
           <form
             ref={form}
             id={`${id}-form`}
@@ -265,7 +282,7 @@ export function EditSheet({
               </>
             ) : (
               <>
-                {remove ? (
+                {remove && !pro ? (
                   // Joined to the form, so whoever can't save can't delete either (AccessGuard).
                   <button
                     type="button"
@@ -285,14 +302,24 @@ export function EditSheet({
                 >
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  form={`${id}-form`}
-                  className="g-btn g-btn--primary"
-                  disabled={saving}
-                >
-                  {saving ? "Saving…" : saveLabel}
-                </button>
+                {pro ? (
+                  <a
+                    className="g-btn g-btn--primary"
+                    href={`/servers/${guildId}/plan#plans`}
+                    data-pro={pro}
+                  >
+                    See what Pro adds
+                  </a>
+                ) : (
+                  <button
+                    type="submit"
+                    form={`${id}-form`}
+                    className="g-btn g-btn--primary"
+                    disabled={saving}
+                  >
+                    {saving ? "Saving…" : saveLabel}
+                  </button>
+                )}
               </>
             )}
           </div>
