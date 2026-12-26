@@ -353,7 +353,7 @@ then updates **Status** and the **Log** before stopping.
 | — | Ticket inbox and analytics (2026-11-28): inbox, hold, dashboard replies, ratings, analytics | **Deployed** 2026-11-28 (migration 0104 applied); the owner updates the Guild Install permissions to `1547114508022` |
 | — | Vote rewards (2026-11-28): /vote, Top.gg and DBL webhooks, coins per vote, 10 AI supplies a vote (100 a month a server), opt-in reminders, server count | **Deployed** 2026-11-29 (migration 0105 applied); the list keys come after the listings |
 | S1–S6 | Staff support tools (2026-12-02): error log with reference codes, server and user lookup, system health, kill switches, banner, alerts, blocklist, notes, privacy tools | **Deployed** 2026-12-03 (migrations 0106–0112 applied; run 47210463939) |
-| — | Dashboard revamp (2026-12-26): every page redone (`docs/REVAMP_V3.md`), plus Workflows (`docs/WORKFLOWS.md`) | **Deployed** 2026-12-26 (migration 0114 applied, run 52011698892); the Workflows canvas followed the same day (run 52015316266); the Verification canvas is not deployed yet |
+| — | Dashboard revamp (2026-12-26): every page redone (`docs/REVAMP_V3.md`), plus Workflows (`docs/WORKFLOWS.md`) | **Deployed** 2026-12-26 (migration 0114 applied, run 52011698892); the Workflows canvas followed the same day (run 52015316266); the Verification canvas in run 52024454580 |
 | — | Security review (2026-11-23): who can reach each page, action and route, and whether plans can be skipped | **Done**: no gaps found; a test now guards every entry point (not deployed: test only) |
 
 ## How plans work
@@ -2261,7 +2261,7 @@ Decided (2026-11-12, owner):
   view-only access checked too (a viewer's forced save changes nothing). Whether other pages (Verification, Welcome) should get a
   canvas too is the owner's call.
 - 2026-12-26: The Workflows canvas deployed (`ee5e63c`, run 52015316266) and seen live, signed in.
-- 2026-12-26: Verification is a canvas too (not deployed; dashboard only, no migration): Presses
+- 2026-12-26: Verification is a canvas too (`807dcee`, deployed in run 52024454580; dashboard only, no migration): Presses
   Verify → account age → questions → staff approval → the role, in the order the bot runs them. Each
   step opens beside the canvas, + adds the missing ones, four presets, and everything saves as one
   change with one Undo (`saveVerification` now takes the questions too). Shared pieces are in
