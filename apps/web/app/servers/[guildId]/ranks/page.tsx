@@ -24,6 +24,7 @@ import { EditSheet } from "@/components/EditSheet";
 import { EmptyState } from "@/components/EmptyState";
 import { formatTime } from "@/components/format";
 import { HowItWorks } from "@/components/HowItWorks";
+import { BarList } from "@/components/insights/BarList";
 import { MemberAvatar } from "@/components/MemberAvatar";
 import { HeadSwitch } from "@/components/ModuleHead";
 import { SetupLayout } from "@/components/PageLayouts";
@@ -120,7 +121,6 @@ export default async function RanksPage({
     return null;
   };
   const bands = levelBands(byLevel, rewards);
-  const most = Math.max(1, ...bands.map((b) => b.members));
   const ranked = bands.reduce((n, b) => n + b.members, 0);
   const boostPlaces = [
     {
@@ -249,31 +249,18 @@ export default async function RanksPage({
               </h2>
               <span className="g-help">Everyone with XP this season.</span>
             </div>
-            <ul className="bands">
-              {bands.map((b) => (
-                <li key={b.from}>
-                  <span className="bands__level">{bandName(b)}</span>
-                  <span className="bands__role">
-                    {b.roleId && roleNames[b.roleId] ? (
-                      <RoleChip name={roleNames[b.roleId] ?? ""} color={roleColor.get(b.roleId)} />
-                    ) : null}
-                  </span>
-                  <svg className="bands__bar" aria-hidden="true">
-                    <rect className="bands__track" width="100%" height="12" rx="4" />
-                    <rect
-                      className="bands__fill"
-                      width={`${(b.members / most) * 100}%`}
-                      height="12"
-                      rx="4"
-                    />
-                  </svg>
-                  <span className="bands__n">
-                    {b.members.toLocaleString("en-US")}
-                    <span className="sr-only"> members</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <BarList
+              unit="members"
+              items={bands.map((b) => ({
+                key: String(b.from),
+                name: bandName(b),
+                note:
+                  b.roleId && roleNames[b.roleId] ? (
+                    <RoleChip name={roleNames[b.roleId] ?? ""} color={roleColor.get(b.roleId)} />
+                  ) : null,
+                value: b.members,
+              }))}
+            />
           </section>
         ) : null}
         <section className="g-card table-card" aria-labelledby="board-title">

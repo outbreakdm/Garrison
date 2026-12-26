@@ -2170,3 +2170,15 @@ Decided (2026-11-12, owner):
   shared Insights page lost its small label above the title. Tests, type-check and Biome pass;
   checked in a local preview (desktop, phone, both themes, viewer, empty server). Next: phase 3, Role
   menus, Giveaways, Welcome, Invites, Economy and the other member pages.
+- 2026-12-26: Revamp phase 3, members and engagement (not deployed). Role menus are cards with a small
+  preview, edited in a popup. Welcome, Economy, Suggestions, Starboard, Fun, Utilities and Game
+  accounts are setting rows with popups; giveaways, purchases, ideas and starred posts open in place.
+  New charts from history already stored (`repo/charts.ts`): giveaway entries, coins earned and
+  spent, posts starred, most wanted ideas, joins by invite. Invite labels, shop items and ways to
+  earn now save one at a time, merged into what's saved, with Undo; `EconomyPanels` and
+  `InvitesEditor` are gone. New shared parts: `BarList`, `PanelPostSheet`, `lib/chart-days.ts`. Also
+  fixed: the state pill was cut off at its top, and "Sign out" dropped to a second line on narrower
+  windows. All 1,031 tests, type-check and Biome pass (one older Biome error in
+  `apps/bot/src/eval/regrade.ts`); checked in a local preview (desktop, phone, both themes, viewer,
+  empty server). Not tried: posting to a real Discord, Discord's live invite list, drawing a
+  giveaway. Next: phase 4, Moderation, the member page, Security and Logs.

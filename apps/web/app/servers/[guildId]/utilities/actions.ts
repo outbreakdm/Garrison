@@ -16,10 +16,9 @@ import {
   UTILITY_LIMITS,
 } from "@garrison/db";
 import { redirect } from "next/navigation";
-import type { AutoResult } from "@/lib/autosave";
+import { type AutoResult, ownedFields } from "@/lib/autosave";
 import { getDb } from "@/lib/db";
 import { listGuildRoles, listTextChannels } from "@/lib/discord";
-import { flashBack } from "@/lib/flash";
 import { answer, type Outcome } from "@/lib/outcome";
 import { checkGuildAccess } from "@/lib/session";
 
@@ -50,10 +49,16 @@ async function load(form: FormData) {
 }
 type Ctx = Awaited<ReturnType<typeof load>>;
 
-const back = (guildId: string, outcome: { ok: string } | { error: string }, anchor: string) =>
-  flashBack(`/servers/${guildId}/utilities`, outcome, `#${anchor}`);
+const back = (form: FormData, guildId: string, outcome: Outcome, anchor: string) =>
+  answer(form, `/servers/${guildId}/utilities`, outcome, `#${anchor}`);
 
-async function save(ctx: Ctx, patch: Record<string, unknown>, ok: string, anchor: string) {
+async function save(
+  form: FormData,
+  ctx: Ctx,
+  patch: Record<string, unknown>,
+  ok: string,
+  anchor: string,
+): Promise<AutoResult> {
   const result = await applySettingsChange(ctx.db, {
     guildId: ctx.guild.id,
     module: "utilities",
@@ -63,11 +68,12 @@ async function save(ctx: Ctx, patch: Record<string, unknown>, ok: string, anchor
   });
   if (!result.ok)
     return back(
+      form,
       ctx.guild.id,
-      { error: result.reason === "unchanged" ? "Nothing changed." : "Try again in a minute." },
+      result.reason === "unchanged" ? "unchanged" : { error: "Try again in a minute." },
       anchor,
     );
-  return back(ctx.guild.id, { ok }, anchor);
+  return back(form, ctx.guild.id, { ok, changeId: result.change.id }, anchor);
 }
 
 async function channelProblem(guildId: string, channelId: string) {
@@ -77,16 +83,22 @@ async function channelProblem(guildId: string, channelId: string) {
   return null;
 }
 
-/** Roles back on rejoin: a panel that saves itself (AutoSaveCard), with Undo in the toast. */
+/** Roles back on rejoin: its switch, and the roles left out from a popup (`_fields`). */
 export async function saveRestore(form: FormData): Promise<AutoResult> {
   const ctx = await load(form);
   const reply = (outcome: Outcome) =>
     answer(form, `/servers/${ctx.guild.id}/utilities`, outcome, "#rejoin");
-  const restoreRoles = form.get("restoreRoles") === "on";
-  const skip = [...new Set(form.getAll("restoreSkipRoleIds").map(String).filter(Boolean))];
+  const own = ownedFields(form);
+  const take = (k: string) => !own || own.has(k);
+  const restoreRoles = take("restoreRoles")
+    ? form.get("restoreRoles") === "on"
+    : ctx.settings.restoreRoles;
+  const skip = take("restoreSkipRoleIds")
+    ? [...new Set(form.getAll("restoreSkipRoleIds").map(String).filter(Boolean))]
+    : ctx.settings.restoreSkipRoleIds;
   if (skip.length > UTILITY_LIMITS.skipRoles)
     return reply({ error: `Skip up to ${UTILITY_LIMITS.skipRoles} roles.` });
-  if (skip.length) {
+  if (take("restoreSkipRoleIds") && skip.length) {
     const roles = await listGuildRoles(ctx.guild.id).catch(() => null);
     if (!roles) return reply({ error: "Discord didn't answer. Try again." });
     if (!skip.every((id) => roles.some((r) => r.id === id)))
@@ -109,13 +121,13 @@ export async function saveRestore(form: FormData): Promise<AutoResult> {
   });
 }
 
-export async function saveSticky(form: FormData) {
+export async function saveSticky(form: FormData): Promise<AutoResult> {
   const ctx = await load(form);
   const id = String(form.get("id") ?? "");
   const was = ctx.stickies.find((s) => s.id === id);
   const channelId = String(form.get("channelId") ?? "");
   const problem = await channelProblem(ctx.guild.id, channelId);
-  if (problem) return back(ctx.guild.id, { error: problem }, "stickies");
+  if (problem) return back(form, ctx.guild.id, { error: problem }, "stickies");
   const next: Sticky = {
     id: was?.id ?? newId(crypto01),
     channelId,
@@ -126,8 +138,9 @@ export async function saveSticky(form: FormData) {
     ? ctx.stickies.map((s) => (s.id === was.id ? next : s))
     : [...ctx.stickies, next];
   const checked = checkStickies(list, ctx.ent, ctx.stickies);
-  if (!checked.ok) return back(ctx.guild.id, { error: checked.error }, "stickies");
+  if (!checked.ok) return back(form, ctx.guild.id, { error: checked.error }, "stickies");
   return save(
+    form,
     ctx,
     { stickies: checked.value },
     was ? "Saved the sticky message." : "Added. Garrison posts it after the next message there.",
@@ -135,12 +148,13 @@ export async function saveSticky(form: FormData) {
   );
 }
 
-export async function removeSticky(form: FormData) {
+export async function removeSticky(form: FormData): Promise<AutoResult> {
   const ctx = await load(form);
   const id = String(form.get("id") ?? "");
   if (!ctx.stickies.some((s) => s.id === id))
-    return back(ctx.guild.id, { error: "That sticky was already removed." }, "stickies");
+    return back(form, ctx.guild.id, { error: "That sticky was already removed." }, "stickies");
   return save(
+    form,
     ctx,
     { stickies: ctx.stickies.filter((s) => s.id !== id) },
     "Removed. Its last post stays in the channel; delete it there if you like.",
@@ -148,13 +162,13 @@ export async function removeSticky(form: FormData) {
   );
 }
 
-export async function saveClearing(form: FormData) {
+export async function saveClearing(form: FormData): Promise<AutoResult> {
   const ctx = await load(form);
   const id = String(form.get("id") ?? "");
   const was = ctx.clearing.find((c) => c.id === id);
   const channelId = String(form.get("channelId") ?? "");
   const problem = await channelProblem(ctx.guild.id, channelId);
-  if (problem) return back(ctx.guild.id, { error: problem }, "clearing");
+  if (problem) return back(form, ctx.guild.id, { error: problem }, "clearing");
   const amount = Number(form.get("amount") ?? 0);
   const unit = form.get("unit") === "days" ? 24 : 1;
   const next: ClearRule = {
@@ -168,8 +182,9 @@ export async function saveClearing(form: FormData) {
     ? ctx.clearing.map((c) => (c.id === was.id ? next : c))
     : [...ctx.clearing, next];
   const checked = checkClearRules(list, ctx.ent, ctx.clearing);
-  if (!checked.ok) return back(ctx.guild.id, { error: checked.error }, "clearing");
+  if (!checked.ok) return back(form, ctx.guild.id, { error: checked.error }, "clearing");
   return save(
+    form,
     ctx,
     { clearing: checked.value },
     was
@@ -179,12 +194,13 @@ export async function saveClearing(form: FormData) {
   );
 }
 
-export async function removeClearing(form: FormData) {
+export async function removeClearing(form: FormData): Promise<AutoResult> {
   const ctx = await load(form);
   const id = String(form.get("id") ?? "");
   if (!ctx.clearing.some((c) => c.id === id))
-    return back(ctx.guild.id, { error: "That one was already removed." }, "clearing");
+    return back(form, ctx.guild.id, { error: "That one was already removed." }, "clearing");
   return save(
+    form,
     ctx,
     { clearing: ctx.clearing.filter((c) => c.id !== id) },
     "Removed. That channel's messages stay from now on.",

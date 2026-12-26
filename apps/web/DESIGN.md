@@ -311,7 +311,7 @@ Two, one look: **EditSheet** (fields, a live preview, one white button; Delete s
 **SettingRow** is a setting: name, what it does, its value as a chip, Edit or a switch. **ListRow** is a record: badge, name, a quieter line, when; the whole row is the link, or the button that opens its RecordSheet. **RoleChip** names a role beside a dot in its own Discord color.
 
 ### Charts
-One component, `Chart`: a line for a count over time, bars for hours and for two directions around a baseline. The data wears the page's section color (cobalt on steel pages), the period before is a thin grey line, and words stay in text colors. Pointing, tapping or the arrow keys read one column out. With nothing counted it draws a faint line and says what will be there.
+One component, `Chart`: a line for a count over time, bars for hours and for two directions around a baseline. The data wears the page's section color (cobalt on steel pages), the period before is a thin grey line, and words stay in text colors. Pointing, tapping or the arrow keys read one column out. With nothing counted it draws a faint line and says what will be there. `BarList` is for amounts per thing (an invite, an idea, a level): name, one bar, the number.
 
 ### Empty lists
 What will show here and the one thing to do, over three fading ghost rows.

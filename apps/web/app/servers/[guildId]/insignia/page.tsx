@@ -11,21 +11,23 @@ import {
 } from "@garrison/db";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { EmptyState } from "@/components/EmptyState";
 import { HowItWorks } from "@/components/HowItWorks";
-import { LibraryItem } from "@/components/Library";
-import { ListHead } from "@/components/ListHead";
+import { ListHead, PlusIcon } from "@/components/ListHead";
 import { HeadStatus } from "@/components/ModuleHead";
 import { PlansLink } from "@/components/ProUpsell";
+import { RecordSheet } from "@/components/RecordSheet";
 import { RequestsPanel } from "@/components/RequestsPanel";
-import { FormPanel } from "@/components/settings";
+import { formAction } from "@/lib/autosave";
 import { getDb } from "@/lib/db";
 import { botTopPosition, listGuildEmojis, listGuildRoles, listTextChannels } from "@/lib/discord";
 import { contentKey, readFlash } from "@/lib/flash";
 import { isDangerousRole } from "@/lib/permissions";
 import { requireGuildAccess } from "@/lib/session";
 import { requestAction } from "../requests";
+import { undoChange } from "../settings/actions";
 import { addMenu, removeMenu, saveMenu } from "./actions";
-import { type RoleChoice, RoleMenuEditor } from "./RoleMenuEditor";
+import { type RoleChoice, RoleMenuEditor, RoleMenuPreview } from "./RoleMenuEditor";
 
 export const metadata: Metadata = { title: "Role menus" };
 
@@ -64,8 +66,7 @@ export default async function RoleMenusPage({
   const limit = menuLimit(ent);
   const full = menus.length >= limit;
   const pausedCount = Math.max(0, menus.length - limit);
-  const editing = typeof query.edit === "string" ? query.edit : null;
-  const current = menus.some((x) => x.id === editing) ? editing : null;
+  const channelList = channels.map((c) => ({ id: c.id, name: c.name }));
   const channelName = new Map(channels.map((c) => [c.id, c.name]));
   const postedIds = new Set(posts.map((p) => p.menuId));
   const show = SHOWS.find((k) => k === query.show) ?? "all";
@@ -87,6 +88,63 @@ export default async function RoleMenusPage({
 
   const flash = await readFlash();
 
+  /** The button that starts a menu; links with ?edit=new open it too. */
+  const newMenu = (
+    <RecordSheet
+      id="new"
+      title="New role menu"
+      about="Pick a starting point. You can change every word after."
+      button={{
+        label: (
+          <>
+            <PlusIcon /> New menu
+          </>
+        ),
+        primary: true,
+        disabled: full
+          ? `${limit} of ${limit} menus used${plan === "pro" ? "" : `. Pro runs ${MENU_HARD_MAX}`}.`
+          : undefined,
+      }}
+      wide
+      openFor={full ? undefined : "new"}
+      foot={
+        <button type="submit" form="new-menu-form" className="g-btn g-btn--primary">
+          Add menu
+        </button>
+      }
+    >
+      <form id="new-menu-form" action={formAction(addMenu)} className="card-col">
+        <input type="hidden" name="guildId" value={guild.id} />
+        <div className="preset-grid" role="radiogroup" aria-label="Start from">
+          {Object.entries(ROLE_MENU_PRESETS).map(([key, p], i) => (
+            <label className="preset" key={key}>
+              <input type="radio" name="preset" value={key} defaultChecked={i === 0} />
+              <span className="preset__body">
+                <span className="preset__name">{p.name}</span>
+                <span className="preset__title">{p.card.title}</span>
+                <span className="g-help">
+                  {p.style === "dropdown" ? "Dropdown" : "Buttons"} ·{" "}
+                  {p.maxPicks === 1 ? "one at a time" : "any number"}
+                </span>
+              </span>
+            </label>
+          ))}
+        </div>
+        <div className="field-row">
+          <label className="g-field">
+            <span>Name</span>
+            <input
+              className="g-input"
+              name="name"
+              maxLength={40}
+              placeholder="Keeps the starting point's name"
+            />
+          </label>
+        </div>
+      </form>
+    </RecordSheet>
+  );
+
   return (
     <>
       <div className="page-head">
@@ -107,7 +165,7 @@ export default async function RoleMenusPage({
                 ? "None posted yet"
                 : "No menus yet"
           }
-          href={postedIds.size ? undefined : menus.length ? "?show=unposted" : "#new"}
+          href={postedIds.size ? undefined : menus.length ? "?show=unposted" : "?edit=new"}
           action={menus.length ? "Post one" : "Make one"}
         />
       </div>
@@ -135,137 +193,134 @@ export default async function RoleMenusPage({
 
       <RequestsPanel guildId={guild.id} kinds={["post_role_menu"]} query={query} />
 
-      {current ? null : (
-        <ListHead
-          filters={SHOWS.map((k) => ({
-            key: k,
-            label: SHOW_LABELS[k],
-            n:
-              k === "all"
-                ? menus.length
-                : menus.filter((m) => postedIds.has(m.id) === (k === "posted")).length,
-            href: k === "all" ? base : `${base}?show=${k}`,
-          }))}
-          current={show}
-          count={`${menus.length} of ${limit} menus`}
-          create={{
-            label: "New menu",
-            href: `${base}?edit=new#new`,
-            disabled: full
-              ? `${limit} of ${limit} menus used${plan === "pro" ? "" : `. Pro runs ${MENU_HARD_MAX}`}.`
-              : undefined,
-          }}
-        />
-      )}
+      <ListHead
+        filters={SHOWS.map((k) => ({
+          key: k,
+          label: SHOW_LABELS[k],
+          n:
+            k === "all"
+              ? menus.length
+              : menus.filter((m) => postedIds.has(m.id) === (k === "posted")).length,
+          href: k === "all" ? base : `${base}?show=${k}`,
+        }))}
+        current={show}
+        count={`${menus.length} of ${limit} menus`}
+        action={newMenu}
+      />
 
-      <div className="item-grid">
-        {shown.map(({ menu, index }) => {
-          const post = posts.find((p) => p.menuId === menu.id) ?? null;
-          const paused = isPaused(index, ent);
-          const facts = [
-            menu.style === "dropdown" ? "Dropdown" : "Buttons",
-            plural(menu.options.length, "role"),
-            ...(post ? [`in #${channelName.get(post.channelId) ?? "deleted-channel"}`] : []),
-          ];
-          return (
-            <LibraryItem
-              id={menu.id}
-              key={`${menu.id}-${contentKey(menu)}`}
-              editing={current}
-              href={`${base}?edit=${menu.id}`}
-              back={`${base}#${menu.id}`}
-              backLabel="All role menus"
-              summary={
-                <>
-                  <span className="item-tile__mark" aria-hidden="true" />
-                  <span className="panel__title panel__title--lg">{menu.name}</span>
-                  {paused ? <span className="g-badge g-badge--caution">Paused</span> : null}
-                  <span className="panel__facts">
-                    {facts.map((f) => (
-                      <span className="fact" key={f}>
-                        {f}
-                      </span>
-                    ))}
-                  </span>
-                  <span className={`item-tile__state g-badge${post ? " g-badge--go" : ""}`}>
-                    {post ? "Posted" : "Not posted"}
-                  </span>
-                </>
-              }
-            >
-              <RoleMenuEditor
-                guildId={guild.id}
-                saved={menu}
-                ent={ent}
-                give={give}
-                need={need}
-                channels={channels}
-                postedIn={post?.channelId ?? null}
-                paused={paused}
-                planHref={`/servers/${guild.id}/plan`}
-                saveAction={saveMenu}
-                removeAction={removeMenu}
-                requestAction={requestAction}
-                serverEmoji={serverEmoji}
-              />
-            </LibraryItem>
-          );
-        })}
-        {current ? null : (
-          <FormPanel
-            className="item-tile item-tile--new"
-            id="new"
-            title="New role menu"
-            hint={
-              full
-                ? `${limit} of ${limit} menus used${plan === "pro" ? "" : `. Pro runs ${MENU_HARD_MAX}.`}`
-                : "Start from a ready-made card, then change every word"
-            }
-            open={menus.length === 0 || editing === "new"}
-          >
-            <form action={addMenu} className="card-col">
-              <input type="hidden" name="guildId" value={guild.id} />
-              <div className="preset-grid" role="radiogroup" aria-label="Start from">
-                {Object.entries(ROLE_MENU_PRESETS).map(([key, p], i) => (
-                  <label className="preset" key={key}>
-                    <input type="radio" name="preset" value={key} defaultChecked={i === 0} />
-                    <span className="preset__body">
-                      <span className="preset__name">{p.name}</span>
-                      <span className="preset__title">{p.card.title}</span>
-                      <span className="g-help">
-                        {p.style === "dropdown" ? "Dropdown" : "Buttons"} ·{" "}
-                        {p.maxPicks === 1 ? "one at a time" : "any number"}
-                      </span>
-                    </span>
-                  </label>
-                ))}
-              </div>
-              <div className="field-row">
-                <label className="g-field">
-                  <span>Name</span>
-                  <input
-                    className="g-input"
-                    name="name"
-                    maxLength={40}
-                    placeholder="Keeps the starting point's name"
+      {menus.length ? (
+        <div className="menu-tiles">
+          {shown.map(({ menu, index }) => {
+            const post = posts.find((p) => p.menuId === menu.id) ?? null;
+            const paused = isPaused(index, ent);
+            const postedIn = post ? (channelName.get(post.channelId) ?? null) : null;
+            const facts = [
+              menu.style === "dropdown" ? "Dropdown" : "Buttons",
+              plural(menu.options.length, "role"),
+              ...(post ? [`in #${postedIn ?? "deleted-channel"}`] : []),
+            ];
+            return (
+              <article className="g-card menu-tile" id={menu.id} key={menu.id}>
+                <div className="menu-tile__look">
+                  <RoleMenuPreview
+                    menu={menu}
+                    channel={postedIn}
+                    roles={need}
+                    channels={channelList}
                   />
-                </label>
-              </div>
-              <div className="form-foot">
-                <button type="submit" className="g-btn g-btn--primary" disabled={full}>
-                  {full ? `${limit} of ${limit} menus used` : "Add menu"}
-                </button>
-                {plan === "free" ? (
-                  <span className="g-help">
-                    Free servers run {limit} menus. Pro runs {MENU_HARD_MAX}, with your own colors,
-                    images and pick limits.
+                </div>
+                <div className="menu-tile__text">
+                  <h2 className="menu-tile__name">{menu.name}</h2>
+                  <span
+                    className={`g-badge${paused ? " g-badge--caution" : post ? " g-badge--go" : ""}`}
+                  >
+                    {paused ? "Paused" : post ? "Posted" : "Not posted"}
                   </span>
-                ) : null}
-              </div>
-            </form>
-          </FormPanel>
-        )}
-      </div>
+                  <p className="menu-tile__facts">{facts.join(" · ")}</p>
+                </div>
+                <div className="menu-tile__foot">
+                  <RoleMenuEditor
+                    guildId={guild.id}
+                    saved={menu}
+                    ent={ent}
+                    give={give}
+                    need={need}
+                    channels={channelList}
+                    postedIn={postedIn}
+                    planHref={`/servers/${guild.id}/plan`}
+                    saveAction={saveMenu}
+                    removeAction={removeMenu}
+                    undo={undoChange}
+                    stamp={contentKey(menu)}
+                    serverEmoji={serverEmoji}
+                  />
+                  <RecordSheet
+                    id={`${menu.id}-post`}
+                    title={post ? `Update ${menu.name}` : `Post ${menu.name}`}
+                    about={
+                      post
+                        ? "Discord shows the menu as you saved it. Another channel moves it: the old message is deleted."
+                        : "Garrison posts it as itself. Every click is checked against the saved menu."
+                    }
+                    button={{
+                      label: post ? "Update in Discord" : "Post in Discord",
+                      small: true,
+                      disabled: paused
+                        ? "Paused: the server has more menus than its plan runs."
+                        : menu.options.length
+                          ? undefined
+                          : "Add a role to it first.",
+                    }}
+                    foot={
+                      <button
+                        type="submit"
+                        form={`${menu.id}-post-form`}
+                        className="g-btn g-btn--primary"
+                      >
+                        {post ? "Update menu" : "Post menu"}
+                      </button>
+                    }
+                  >
+                    <form id={`${menu.id}-post-form`} action={requestAction}>
+                      <input type="hidden" name="guildId" value={guild.id} />
+                      <input type="hidden" name="page" value="insignia" />
+                      <input type="hidden" name="kind" value="post_role_menu" />
+                      <input type="hidden" name="menuId" value={menu.id} />
+                      <label className="g-field" htmlFor={`${menu.id}-channel`}>
+                        <span>Channel</span>
+                        <select
+                          className="g-input"
+                          id={`${menu.id}-channel`}
+                          name="channelId"
+                          required
+                          defaultValue={
+                            post && postedIn ? post.channelId : (channelList[0]?.id ?? "")
+                          }
+                        >
+                          {channelList.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              #{c.name}
+                              {c.id === post?.channelId ? " (posted here)" : ""}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </form>
+                  </RecordSheet>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      ) : (
+        <EmptyState
+          mark="groups"
+          title="No role menus yet"
+          action={{ label: "New menu", href: "?edit=new" }}
+        >
+          Start from a ready-made card, add the roles, then post it in a channel.
+        </EmptyState>
+      )}
 
       {menus.length ? (
         <p className="g-help">

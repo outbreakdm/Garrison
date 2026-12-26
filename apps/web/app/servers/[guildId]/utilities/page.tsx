@@ -11,12 +11,16 @@ import {
 } from "@garrison/db";
 import type { Metadata } from "next";
 import { AutoSaveCard } from "@/components/AutoSave";
+import { EditSheet } from "@/components/EditSheet";
 import { formatTime } from "@/components/format";
 import { HowItWorks } from "@/components/HowItWorks";
+import { ListRow, ListRows } from "@/components/ListRow";
 import { HeadStatus } from "@/components/ModuleHead";
+import { SetupLayout } from "@/components/PageLayouts";
+import { RowSwitch, SettingEmpty, SettingRow, SettingRows } from "@/components/SettingRow";
 import { CheckList } from "@/components/settings";
 import { getDb } from "@/lib/db";
-import { listGuildRoles, listTextChannels } from "@/lib/discord";
+import { listGuildRoles, listTextChannels, memberNames } from "@/lib/discord";
 import { contentKey, readFlash } from "@/lib/flash";
 import { requireGuildAccess } from "@/lib/session";
 import { undoChange } from "../settings/actions";
@@ -29,7 +33,7 @@ type Channel = { id: string; name: string };
 function ChannelSelect({ channels, value }: { channels: Channel[]; value?: string }) {
   return (
     <label className="g-field">
-      <span className="g-label">Channel</span>
+      <span className="field-label">Channel</span>
       <select className="g-input" name="channelId" defaultValue={value ?? ""} required>
         <option value="" disabled>
           Pick a channel
@@ -47,7 +51,7 @@ function ChannelSelect({ channels, value }: { channels: Channel[]; value?: strin
 function OnOff({ on }: { on: boolean }) {
   return (
     <label className="g-field">
-      <span className="g-label">State</span>
+      <span className="field-label">State</span>
       <select className="g-input" name="enabled" defaultValue={on ? "on" : "off"}>
         <option value="on">On</option>
         <option value="off">Paused</option>
@@ -58,13 +62,13 @@ function OnOff({ on }: { on: boolean }) {
 
 function StickyFields({ s, channels }: { s: Sticky | null; channels: Channel[] }) {
   return (
-    <div className="appl__fields">
-      <div className="appl__pair">
+    <div className="sheet-form">
+      <div className="field-row">
         <ChannelSelect channels={channels} value={s?.channelId} />
         <OnOff on={s?.enabled ?? true} />
       </div>
       <label className="g-field">
-        <span className="g-label">Message</span>
+        <span className="field-label">Message</span>
         <textarea
           className="g-input"
           name="text"
@@ -83,14 +87,14 @@ function StickyFields({ s, channels }: { s: Sticky | null; channels: Channel[] }
 function ClearFields({ c, channels }: { c: ClearRule | null; channels: Channel[] }) {
   const days = c && c.hours % 24 === 0;
   return (
-    <div className="appl__fields">
-      <div className="appl__pair">
+    <div className="sheet-form">
+      <div className="field-row">
         <ChannelSelect channels={channels} value={c?.channelId} />
         <OnOff on={c?.enabled ?? true} />
       </div>
-      <div className="appl__pair">
+      <div className="field-row">
         <label className="g-field">
-          <span className="g-label">Delete messages older than</span>
+          <span className="field-label">Delete messages older than</span>
           <input
             className="g-input"
             type="number"
@@ -102,7 +106,7 @@ function ClearFields({ c, channels }: { c: ClearRule | null; channels: Channel[]
           />
         </label>
         <label className="g-field">
-          <span className="g-label">Unit</span>
+          <span className="field-label">Unit</span>
           <select className="g-input" name="unit" defaultValue={days ? "days" : "hours"}>
             <option value="hours">Hours</option>
             <option value="days">Days</option>
@@ -146,6 +150,72 @@ export default async function UtilitiesPage({ params }: { params: Promise<{ guil
   const hoursText = (h: number) =>
     h % 24 === 0 ? `${h / 24} day${h === 24 ? "" : "s"}` : `${h} hour${h === 1 ? "" : "s"}`;
 
+  const names = await memberNames(guild.id, [...new Set(timed.map((t) => t.userId))]).catch(
+    () => new Map<string, string>(),
+  );
+  const where = (id: string) => `#${channelName.get(id) ?? "deleted-channel"}`;
+  const gone = (id: string) =>
+    channels.length && !channelName.has(id) ? "That channel was deleted. Pick another." : null;
+  const saves = { undo: undoChange, guildId: guild.id };
+  const restoreSaves = {
+    ...saves,
+    action: saveRestore,
+    stamp: contentKey([s.restoreRoles, s.restoreSkipRoleIds]),
+  };
+  const stickySheet = (x: Sticky | null) => (
+    <EditSheet
+      {...saves}
+      id={`sticky-${x?.id ?? "new"}`}
+      title={x ? `Sticky in ${where(x.channelId)}` : "New sticky message"}
+      trigger={x ? "Edit" : "Add a sticky"}
+      triggerLabel={x ? `Edit the sticky in ${where(x.channelId)}` : undefined}
+      action={saveSticky}
+      stamp={contentKey(x)}
+      saveLabel={x ? "Save sticky" : "Add sticky"}
+      narrow
+      lazy
+      remove={
+        x
+          ? {
+              label: "Remove sticky",
+              ask: "Remove it? Its last post stays in the channel.",
+              action: removeSticky,
+            }
+          : undefined
+      }
+    >
+      {x ? <input type="hidden" name="id" value={x.id} /> : null}
+      <StickyFields s={x} channels={textChannels} />
+    </EditSheet>
+  );
+  const clearSheet = (x: ClearRule | null) => (
+    <EditSheet
+      {...saves}
+      id={`clear-${x?.id ?? "new"}`}
+      title={x ? `Clearing ${where(x.channelId)}` : "New self-clearing channel"}
+      about="Messages up to 14 days old. Garrison needs Manage Messages in the channel."
+      trigger={x ? "Edit" : "Add a channel"}
+      triggerLabel={x ? `Edit clearing in ${where(x.channelId)}` : undefined}
+      action={saveClearing}
+      stamp={contentKey(x)}
+      saveLabel={x ? "Save channel" : "Add channel"}
+      narrow
+      lazy
+      remove={
+        x
+          ? {
+              label: "Stop clearing",
+              ask: "Stop clearing this channel? Its messages stay from now on.",
+              action: removeClearing,
+            }
+          : undefined
+      }
+    >
+      {x ? <input type="hidden" name="id" value={x.id} /> : null}
+      <ClearFields c={x} channels={textChannels} />
+    </EditSheet>
+  );
+
   return (
     <>
       <div className="page-head">
@@ -178,189 +248,156 @@ export default async function UtilitiesPage({ params }: { params: Promise<{ guil
         </div>
       ) : null}
 
-      <AutoSaveCard
-        id="rejoin"
-        title="Roles back on rejoin"
-        action={saveRestore}
-        undo={undoChange}
-        guildId={guild.id}
-        stamp={contentKey([s.restoreRoles, s.restoreSkipRoleIds])}
-        saveLabel="Save roles back on rejoin"
-      >
-        <p className="card-sub">
-          When a member leaves, Garrison keeps their roles for 180 days and gives them back if they
-          return. Bot roles, roles above Garrison's and roles with moderation powers are never given
-          back.
-        </p>
-        <div className="appl__edit">
-          <label className="switch">
-            <input type="checkbox" name="restoreRoles" defaultChecked={s.restoreRoles} />
-            <span className="switch__text">
-              <span>Give roles back when members rejoin</span>
-              <span className="g-help">Only for members who leave after you turn it on.</span>
+      <SetupLayout>
+        <AutoSaveCard
+          {...restoreSaves}
+          id="rejoin"
+          title="Roles back on rejoin"
+          saveLabel="Save roles back on rejoin"
+          fields={["restoreRoles"]}
+          footer={
+            <SettingRows>
+              <SettingRow
+                name="Never give back"
+                help='Like a role that only means "here right now".'
+                value={
+                  s.restoreSkipRoleIds.length
+                    ? `${s.restoreSkipRoleIds.length} ${s.restoreSkipRoleIds.length === 1 ? "role" : "roles"}`
+                    : "None picked"
+                }
+                off={!s.restoreSkipRoleIds.length}
+                control={
+                  <EditSheet
+                    {...restoreSaves}
+                    id="skip-edit"
+                    title="Never give back"
+                    trigger="Edit"
+                    triggerLabel="Edit the roles never given back"
+                    fields={["restoreSkipRoleIds"]}
+                    saveLabel="Save roles"
+                    narrow
+                  >
+                    <CheckList
+                      name="restoreSkipRoleIds"
+                      label="Roles left out"
+                      value={s.restoreSkipRoleIds}
+                      options={roles.map((r) => ({ id: r.id, label: `@${r.name}` }))}
+                      help={`Up to ${UTILITY_LIMITS.skipRoles}. Bot roles, roles above Garrison's and roles with moderation powers never come back either way.`}
+                    />
+                  </EditSheet>
+                }
+              />
+            </SettingRows>
+          }
+        >
+          <SettingRows>
+            <SettingRow
+              name="Give roles back when members rejoin"
+              help="Kept for 180 days. Only for members who leave after you turn it on."
+              htmlFor="restore-on"
+              control={
+                <RowSwitch id="restore-on" name="restoreRoles" defaultChecked={s.restoreRoles} />
+              }
+            />
+          </SettingRows>
+        </AutoSaveCard>
+
+        <section className="g-card" id="stickies" aria-labelledby="stickies-title">
+          <div className="card-head">
+            <h2 className="card-title" id="stickies-title">
+              Sticky messages
+            </h2>
+            <span className="count">
+              {stickies.length} of {stickyLimit}
             </span>
-          </label>
-          <CheckList
-            name="restoreSkipRoleIds"
-            label="Never give back"
-            value={s.restoreSkipRoleIds}
-            options={roles.map((r) => ({ id: r.id, label: `@${r.name}` }))}
-            help={`Up to ${UTILITY_LIMITS.skipRoles}, like a role that only means "here right now".`}
-          />
-        </div>
-      </AutoSaveCard>
+            {stickies.length && stickies.length < stickyLimit ? stickySheet(null) : null}
+          </div>
+          {stickies.length ? (
+            <SettingRows>
+              {stickies.map((x, i) => (
+                <SettingRow
+                  key={x.id}
+                  name={where(x.channelId)}
+                  help={x.text.length > 90 ? `${x.text.slice(0, 89)}…` : x.text}
+                  value={!x.enabled ? "Paused" : i >= stickyLimit ? "Paused: Pro" : "On"}
+                  off={!x.enabled || i >= stickyLimit}
+                  warn={gone(x.channelId)}
+                  control={stickySheet(x)}
+                />
+              ))}
+            </SettingRows>
+          ) : (
+            <SettingEmpty action={stickySheet(null)}>
+              A message Garrison keeps at the bottom of a channel, posted again once chat goes
+              quiet.
+            </SettingEmpty>
+          )}
+          {plan === "free" && stickies.length >= stickyLimit ? (
+            <p className="g-help">Garrison Pro runs up to {UTILITY_LIMITS.stickies}.</p>
+          ) : null}
+        </section>
 
-      <section className="g-card appl" id="stickies" aria-labelledby="stickies-title">
-        <h2 className="card-title" id="stickies-title">
-          Sticky messages
-        </h2>
-        <p className="card-sub">
-          Garrison posts the message again at the bottom 10 seconds after chat goes quiet, and
-          deletes its last one. {stickies.length} of {stickyLimit} used.
-          {plan === "free" ? ` Garrison Pro runs up to ${UTILITY_LIMITS.stickies}.` : ""}
-        </p>
-        {stickies.length ? (
-          <ul className="appl__list">
-            {stickies.map((x, i) => (
-              <li key={x.id} className="appl__form">
-                <details>
-                  <summary className="appl__summary">
-                    <span className="appl__name">
-                      #{channelName.get(x.channelId) ?? "a deleted channel"}
-                    </span>
-                    <span className="muted">
-                      {x.text.length > 60 ? `${x.text.slice(0, 59)}…` : x.text}
-                      {!x.enabled ? " · paused" : i >= stickyLimit ? " · paused on this plan" : ""}
-                    </span>
-                  </summary>
-                  <form action={saveSticky} className="appl__edit">
-                    <input type="hidden" name="guildId" value={guild.id} />
-                    <input type="hidden" name="id" value={x.id} />
-                    <StickyFields s={x} channels={textChannels} />
-                    <div className="appl__do">
-                      <button type="submit" className="g-btn g-btn--primary g-btn--sm">
-                        Save
-                      </button>
-                    </div>
-                  </form>
-                  <form action={removeSticky} className="appl__remove">
-                    <input type="hidden" name="guildId" value={guild.id} />
-                    <input type="hidden" name="id" value={x.id} />
-                    <button type="submit" className="g-btn g-btn--ghost g-btn--sm">
-                      Remove
-                    </button>
-                  </form>
-                </details>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        {stickies.length >= stickyLimit ? (
-          <p className="appl__empty">This server has its plan's most sticky messages.</p>
-        ) : (
-          <details className="appl__new" open={!stickies.length}>
-            <summary className="g-btn g-btn--secondary g-btn--sm">New sticky message</summary>
-            <form action={saveSticky} className="appl__edit">
-              <input type="hidden" name="guildId" value={guild.id} />
-              <StickyFields s={null} channels={textChannels} />
-              <div className="appl__do">
-                <button type="submit" className="g-btn g-btn--primary g-btn--sm">
-                  Add sticky
-                </button>
-              </div>
-            </form>
-          </details>
-        )}
-      </section>
+        <section className="g-card" id="clearing" aria-labelledby="clearing-title">
+          <div className="card-head">
+            <h2 className="card-title" id="clearing-title">
+              Self-clearing channels
+            </h2>
+            <span className="count">
+              {clearing.length} of {clearLimit}
+            </span>
+            {clearing.length && clearing.length < clearLimit ? clearSheet(null) : null}
+          </div>
+          {clearing.length ? (
+            <SettingRows>
+              {clearing.map((x, i) => (
+                <SettingRow
+                  key={x.id}
+                  name={where(x.channelId)}
+                  help={`Deletes messages older than ${hoursText(x.hours)}${x.keepPinned ? ", pins kept" : ", pins too"}.`}
+                  value={!x.enabled ? "Paused" : i >= clearLimit ? "Paused: Pro" : "On"}
+                  off={!x.enabled || i >= clearLimit}
+                  warn={gone(x.channelId)}
+                  control={clearSheet(x)}
+                />
+              ))}
+            </SettingRows>
+          ) : (
+            <SettingEmpty action={clearSheet(null)}>
+              Delete old messages in a channel by themselves, checked every 10 minutes.
+            </SettingEmpty>
+          )}
+          {plan === "free" && clearing.length >= clearLimit ? (
+            <p className="g-help">Garrison Pro runs up to {UTILITY_LIMITS.clearing}.</p>
+          ) : null}
+        </section>
 
-      <section className="g-card appl" id="clearing" aria-labelledby="clearing-title">
-        <h2 className="card-title" id="clearing-title">
-          Self-clearing channels
-        </h2>
-        <p className="card-sub">
-          Messages older than the time you set are deleted every 10 minutes, up to 14 days old.
-          Garrison needs Manage Messages in the channel. {clearing.length} of {clearLimit} used.
-          {plan === "free" ? ` Garrison Pro runs up to ${UTILITY_LIMITS.clearing}.` : ""}
-        </p>
-        {clearing.length ? (
-          <ul className="appl__list">
-            {clearing.map((x, i) => (
-              <li key={x.id} className="appl__form">
-                <details>
-                  <summary className="appl__summary">
-                    <span className="appl__name">
-                      #{channelName.get(x.channelId) ?? "a deleted channel"}
-                    </span>
-                    <span className="muted">
-                      after {hoursText(x.hours)}
-                      {x.keepPinned ? ", pins kept" : ""}
-                      {!x.enabled ? " · paused" : i >= clearLimit ? " · paused on this plan" : ""}
-                    </span>
-                  </summary>
-                  <form action={saveClearing} className="appl__edit">
-                    <input type="hidden" name="guildId" value={guild.id} />
-                    <input type="hidden" name="id" value={x.id} />
-                    <ClearFields c={x} channels={textChannels} />
-                    <div className="appl__do">
-                      <button type="submit" className="g-btn g-btn--primary g-btn--sm">
-                        Save
-                      </button>
-                    </div>
-                  </form>
-                  <form action={removeClearing} className="appl__remove">
-                    <input type="hidden" name="guildId" value={guild.id} />
-                    <input type="hidden" name="id" value={x.id} />
-                    <button type="submit" className="g-btn g-btn--ghost g-btn--sm">
-                      Remove
-                    </button>
-                  </form>
-                </details>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        {clearing.length >= clearLimit ? (
-          <p className="appl__empty">This server has its plan's most self-clearing channels.</p>
-        ) : (
-          <details className="appl__new" open={!clearing.length}>
-            <summary className="g-btn g-btn--secondary g-btn--sm">
-              New self-clearing channel
-            </summary>
-            <form action={saveClearing} className="appl__edit">
-              <input type="hidden" name="guildId" value={guild.id} />
-              <ClearFields c={null} channels={textChannels} />
-              <div className="appl__do">
-                <button type="submit" className="g-btn g-btn--primary g-btn--sm">
-                  Add channel
-                </button>
-              </div>
-            </form>
-          </details>
-        )}
-      </section>
-
-      <section className="g-card appl" id="timed" aria-labelledby="timed-title">
-        <h2 className="card-title" id="timed-title">
-          Timed roles
-        </h2>
-        <p className="card-sub">
-          Staff with Manage Roles run <code>/temprole give</code> with a member, a role and a time
-          like 2h or 3d; Garrison takes the role off when it's up. {timed.length} of{" "}
-          {ent["utilities.timedRoles"].toLocaleString("en-US")} running.
-        </p>
-        {timed.length ? (
-          <ul className="appl__done">
-            {timed.map((t) => (
-              <li key={t.id}>
-                <strong>@{roleName.get(t.roleId) ?? "a deleted role"}</strong> for member{" "}
-                <code>{t.userId}</code>, until {formatTime(t.expiresAt, "UTC")}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="appl__empty">None running.</p>
-        )}
-      </section>
+        <section className="g-card" id="timed" aria-labelledby="timed-title">
+          <div className="card-head">
+            <h2 className="card-title" id="timed-title">
+              Timed roles
+            </h2>
+            <span className="count">
+              {timed.length} of {ent["utilities.timedRoles"].toLocaleString("en-US")}
+            </span>
+          </div>
+          {timed.length ? (
+            <ListRows>
+              {timed.map((t) => (
+                <ListRow
+                  key={t.id}
+                  name={`@${roleName.get(t.roleId) ?? "a deleted role"}`}
+                  detail={names.get(t.userId) ?? `Member ${t.userId}`}
+                  meta={`Until ${formatTime(t.expiresAt, "UTC")}`}
+                />
+              ))}
+            </ListRows>
+          ) : null}
+          <p className="g-help">
+            Staff with Manage Roles run <code>/temprole give</code> with a member, a role and a time
+            like 2h or 3d. Garrison takes the role off when it's up.
+          </p>
+        </section>
+      </SetupLayout>
     </>
   );
 }

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 /**
  * The head of every list page (giveaways, feeds, menus, panels): filter pills on the left,
@@ -20,6 +21,7 @@ export function ListHead({
   current = "",
   count,
   create,
+  action,
 }: {
   /** For a list with nothing to filter: its name where the pills would be. */
   title?: string;
@@ -31,6 +33,8 @@ export function ListHead({
   count?: string;
   /** The one white button; `disabled` names why it's resting (a limit reached). */
   create?: { label: string; href: string; disabled?: string };
+  /** Or a button of its own there, when creating happens in a popup. */
+  action?: ReactNode;
 }) {
   return (
     <div className="list-head">
@@ -55,9 +59,10 @@ export function ListHead({
           ))}
         </nav>
       ) : null}
-      {count || create ? (
+      {count || create || action ? (
         <span className="list-head__end">
           {count ? <span className="list-head__count">{count}</span> : null}
+          {action}
           {create ? (
             create.disabled ? (
               <span className="g-btn g-btn--secondary" aria-disabled="true" title={create.disabled}>
@@ -77,7 +82,7 @@ export function ListHead({
   );
 }
 
-function PlusIcon() {
+export function PlusIcon() {
   return (
     <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
       <path d="M6 1.5v9M1.5 6h9" stroke="currentColor" strokeWidth="1.6" />

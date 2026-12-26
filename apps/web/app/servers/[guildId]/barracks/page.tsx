@@ -7,10 +7,12 @@ import {
   readStatRoles,
   STAT_ROLES_MAX,
   STAT_SOURCES,
+  statValueLabel,
 } from "@garrison/db";
 import type { Metadata } from "next";
 import { AddRow } from "@/components/AddRow";
 import { ProTag } from "@/components/cards/CardEditor";
+import { EditSheet } from "@/components/EditSheet";
 import { EmptyState } from "@/components/EmptyState";
 import { GameMark, linkDetail, providerLabel } from "@/components/GameMark";
 import { HowItWorks } from "@/components/HowItWorks";
@@ -19,12 +21,14 @@ import { MemberAvatar } from "@/components/MemberAvatar";
 import { HeadStatus } from "@/components/ModuleHead";
 import { SetupLayout } from "@/components/PageLayouts";
 import { PageTabs, TabPanel } from "@/components/PageTabs";
-import { formAction } from "@/lib/autosave";
+import { RoleChip } from "@/components/RoleChip";
+import { SettingEmpty, SettingRow, SettingRows } from "@/components/SettingRow";
 import { getDb } from "@/lib/db";
-import { listGuildRoles } from "@/lib/discord";
-import { readFlash } from "@/lib/flash";
+import { getServerLayout, listGuildRoles } from "@/lib/discord";
+import { contentKey, readFlash } from "@/lib/flash";
 import { isDangerousRole } from "@/lib/permissions";
 import { requireGuildAccess } from "@/lib/session";
+import { undoChange } from "../settings/actions";
 import { saveStatRoles } from "./actions";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -38,11 +42,13 @@ export default async function BarracksPage({ params }: { params: Promise<{ guild
   const { guildId } = await params;
   const { guild } = await requireGuildAccess(guildId, "barracks");
   const db = await getDb();
-  const [roster, rawRules, plan, roles, flash] = await Promise.all([
+  const [roster, rawRules, plan, roles, layout, flash] = await Promise.all([
     getRoster(db, guild.id),
     getStatRoles(db, guild.id),
     getGuildPlan(db, guild.id),
     listGuildRoles(guild.id).catch(() => []),
+    // For the roles' own colors.
+    getServerLayout(guild.id).catch(() => null),
     readFlash(),
   ]);
   const ent = entitlements(plan);
@@ -50,6 +56,79 @@ export default async function BarracksPage({ params }: { params: Promise<{ guild
   const givable = roles.filter((r) => !r.managed && !isDangerousRole(r.permissions));
   const roleName = new Map(roles.map((r) => [r.id, r.name]));
   const accounts = roster.reduce((n, m) => n + m.links.length, 0);
+  const pro = ent["barracks.statRoles"];
+  const roleColor = new Map((layout?.roles ?? []).map((r) => [r.id, r.color]));
+  const rulesSheet = (trigger: string) => (
+    <EditSheet
+      id="stat-roles-edit"
+      title="Roles from game stats"
+      about="Claimed accounts count too, so use these for flair, not for access."
+      trigger={trigger}
+      triggerLabel={rules.length ? "Edit the roles from game stats" : undefined}
+      action={saveStatRoles}
+      undo={undoChange}
+      guildId={guild.id}
+      stamp={contentKey(rules)}
+      saveLabel="Save rules"
+    >
+      <div className="boost-rows" id="stat-rows">
+        {Array.from({ length: Math.min(STAT_ROLES_MAX, rules.length + 2) }, (_, i) => {
+          const r = rules[i];
+          const locked = !ent["barracks.statRoles"] && !r;
+          return (
+            <div
+              className="stat-row"
+              key={r ? `${r.source}-${r.roleId}-${r.min}` : `new-${i}`}
+              hidden={i > rules.length}
+            >
+              <select
+                className="g-input"
+                name={`rule${i}_source`}
+                aria-label={`Rule ${i + 1} game stat`}
+                defaultValue={r?.source ?? "osrs:totalLevel"}
+                disabled={locked}
+              >
+                {Object.entries(STAT_SOURCES).map(([value, s]) => (
+                  <option key={value} value={value}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+              <input
+                className="g-input"
+                name={`rule${i}_min`}
+                type="number"
+                min={1}
+                max={100_000}
+                aria-label={`Rule ${i + 1} at least`}
+                placeholder="At least"
+                defaultValue={r?.min ?? ""}
+                disabled={locked}
+              />
+              <select
+                className="g-input"
+                name={`rule${i}_role`}
+                aria-label={`Rule ${i + 1} role`}
+                defaultValue={r?.roleId ?? ""}
+                disabled={locked}
+              >
+                <option value="">No rule</option>
+                {r && !givable.some((g) => g.id === r.roleId) ? (
+                  <option value={r.roleId}>@{roleName.get(r.roleId) ?? "deleted role"}</option>
+                ) : null}
+                {givable.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    @{g.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          );
+        })}
+      </div>
+      {pro ? <AddRow list="stat-rows" label="Add a rule" /> : null}
+    </EditSheet>
+  );
   return (
     <>
       <div className="page-head">
@@ -139,99 +218,59 @@ export default async function BarracksPage({ params }: { params: Promise<{ guild
       </TabPanel>
       <TabPanel id="rules" tabs={ACCOUNT_TABS}>
         <SetupLayout index={false}>
-          <section className="g-card card-col" id="stat-roles" aria-labelledby="stat-roles-title">
+          <section className="g-card" id="stat-roles" aria-labelledby="stat-roles-title">
             <div className="card-head">
               <h2 className="card-title" id="stat-roles-title">
                 Roles from game stats
               </h2>
-              <ProTag on={ent["barracks.statRoles"]} />
+              <ProTag on={pro} />
+              {rules.length ? rulesSheet("Edit") : null}
             </div>
-            <form
-              action={formAction(saveStatRoles)}
-              className="settings-form"
-              key={JSON.stringify(rules)}
-            >
-              <input type="hidden" name="guildId" value={guild.id} />
-              <p className="g-help">
-                Members get the role while an account they share here meets the rule. Claimed
-                accounts count too, so use these for flair, not for access.
-                {rules.length && !ent["barracks.statRoles"] ? " Saved on Pro, paused on Free." : ""}
-              </p>
-              <HowItWorks>
-                They lose it when none does, or when they stop sharing. Checked every 30 minutes and
-                whenever someone links. Steam and League come from the accounts members link through
-                Discord (verified), refreshed every 6 hours; Steam's games count needs a public
-                profile. For League solo queue rank, "at least" is a tier:{" "}
-                {LOL_TIERS.map((t, n) => `${n + 1} ${t}`).join(", ")}.
-              </HowItWorks>
-              <div className="boost-rows" id="stat-rows">
-                {Array.from({ length: Math.min(STAT_ROLES_MAX, rules.length + 2) }, (_, i) => {
-                  const r = rules[i];
-                  const locked = !ent["barracks.statRoles"] && !r;
+            {rules.length ? (
+              <SettingRows>
+                {rules.map((r) => {
+                  const name = roleName.get(r.roleId);
                   return (
-                    <div
-                      className="stat-row"
-                      key={r ? `${r.source}-${r.roleId}-${r.min}` : `new-${i}`}
-                      hidden={i > rules.length}
-                    >
-                      <select
-                        className="g-input"
-                        name={`rule${i}_source`}
-                        aria-label={`Rule ${i + 1} game stat`}
-                        defaultValue={r?.source ?? "osrs:totalLevel"}
-                        disabled={locked}
-                      >
-                        {Object.entries(STAT_SOURCES).map(([value, s]) => (
-                          <option key={value} value={value}>
-                            {s.label}
-                          </option>
-                        ))}
-                      </select>
-                      <input
-                        className="g-input"
-                        name={`rule${i}_min`}
-                        type="number"
-                        min={1}
-                        max={100_000}
-                        aria-label={`Rule ${i + 1} at least`}
-                        placeholder="At least"
-                        defaultValue={r?.min ?? ""}
-                        disabled={locked}
-                      />
-                      <select
-                        className="g-input"
-                        name={`rule${i}_role`}
-                        aria-label={`Rule ${i + 1} role`}
-                        defaultValue={r?.roleId ?? ""}
-                        disabled={locked}
-                      >
-                        <option value="">No rule</option>
-                        {r && !givable.some((g) => g.id === r.roleId) ? (
-                          <option value={r.roleId}>
-                            @{roleName.get(r.roleId) ?? "deleted role"}
-                          </option>
-                        ) : null}
-                        {givable.map((g) => (
-                          <option key={g.id} value={g.id}>
-                            @{g.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+                    <SettingRow
+                      key={`${r.source}-${r.roleId}-${r.min}`}
+                      name={
+                        name ? (
+                          <RoleChip name={name} color={roleColor.get(r.roleId)} />
+                        ) : (
+                          "Deleted role"
+                        )
+                      }
+                      help={STAT_SOURCES[r.source]?.label ?? r.source}
+                      value={
+                        STAT_SOURCES[r.source]?.steps
+                          ? `${statValueLabel(r.source, r.min)} or higher`
+                          : `${statValueLabel(r.source, r.min)} or more`
+                      }
+                      off={!pro}
+                      warn={
+                        !pro
+                          ? "Saved on Pro, paused on Free."
+                          : roles.length && !givable.some((g) => g.id === r.roleId)
+                            ? "Garrison can't give this role. Pick another."
+                            : null
+                      }
+                    />
                   );
                 })}
-              </div>
-              {ent["barracks.statRoles"] ? <AddRow list="stat-rows" label="Add a rule" /> : null}
-              <div className="form-foot">
-                <button type="submit" className="g-btn g-btn--primary">
-                  Save rules
-                </button>
-                <span className="g-help">
-                  Saved together, since a rule needs its stat, number and role. Every change is in
-                  Settings history and can be undone.
-                </span>
-              </div>
-            </form>
+              </SettingRows>
+            ) : (
+              <SettingEmpty action={pro ? rulesSheet("Add a rule") : undefined}>
+                Give a role while an account someone shares here meets a stat, like a total level or
+                a rank.
+              </SettingEmpty>
+            )}
+            <HowItWorks>
+              They lose it when none does, or when they stop sharing. Checked every 30 minutes and
+              whenever someone links. Steam and League come from the accounts members link through
+              Discord (verified), refreshed every 6 hours; Steam's games count needs a public
+              profile. For League solo queue rank, "at least" is a tier:{" "}
+              {LOL_TIERS.map((t, n) => `${n + 1} ${t}`).join(", ")}.
+            </HowItWorks>
           </section>
         </SetupLayout>
       </TabPanel>

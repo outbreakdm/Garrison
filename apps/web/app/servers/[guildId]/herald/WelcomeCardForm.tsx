@@ -10,12 +10,13 @@ import {
   welcomeImageLines,
 } from "@garrison/db/cards";
 import { useMemo, useState } from "react";
-import { AutoSaveCard, useSaveSignal } from "@/components/AutoSave";
 import { AccentField, CardEditor, ProNotice, ProTag } from "@/components/cards/CardEditor";
 import { CardPreview, ImageMessagePreview } from "@/components/cards/CardPreview";
 import { WelcomeBannerView } from "@/components/cards/WelcomeBannerView";
+import { EditSheet } from "@/components/EditSheet";
 import type { AutoResult } from "@/lib/autosave";
-import { usePickedWelcomeImage } from "./WelcomeImage";
+import { PART_TITLES } from "./parts";
+import type { PickedImage } from "./WelcomeImage";
 
 type Action = (form: FormData) => Promise<AutoResult>;
 
@@ -24,17 +25,83 @@ const SAMPLE_ID = "100000000000000000";
 /** The member number the preview shows, in the card's text and on the welcome image. */
 const SAMPLE_COUNT = 128;
 
-const TITLES = { join: "Welcome card", leave: "Leave card", dm: "Welcome DM" } as const;
+/** The person editing, as the preview's new member: their name here and their avatar. */
+export interface SampleMember {
+  name: string;
+  server: string;
+  avatar: string | null;
+}
+
+interface PreviewProps {
+  part: "join" | "leave" | "dm";
+  card: CustomCard;
+  channelId: string | null;
+  /** The welcome image, when one is drawn: in the card, or on its own as the whole message. */
+  image: PickedImage | null;
+  channels: { id: string; name: string }[];
+  roleNames: [string, string][];
+  sample: SampleMember;
+}
+
+/** One of the messages as Discord will show it, filled in the way a real join would fill it. */
+export function WelcomePreview({
+  part,
+  card,
+  channelId,
+  image,
+  channels,
+  roleNames,
+  sample,
+}: PreviewProps) {
+  const names = useMemo(
+    () => ({
+      roles: new Map(roleNames),
+      channels: new Map(channels.map((c) => [c.id, c.name])),
+    }),
+    [roleNames, channels],
+  );
+  const vars = { userId: SAMPLE_ID, name: sample.name, server: sample.server, count: SAMPLE_COUNT };
+  const drawn = part === "join" && image?.image != null ? image : null;
+  const banner = drawn ? (
+    <WelcomeBannerView
+      background={drawn.image ?? ""}
+      accent={card.accent}
+      name={sample.name}
+      avatar={sample.avatar}
+      {...welcomeImageLines(
+        { joinImageTop: drawn.top.trim() || null, joinImageBottom: drawn.bottom.trim() || null },
+        vars,
+      )}
+    />
+  ) : null;
+  const channel = (channelId && names.channels.get(channelId)) || null;
+  return drawn?.alone && banner ? (
+    <ImageMessagePreview
+      channel={channel}
+      text={drawn.ping ? `<@${SAMPLE_ID}>` : null}
+      names={names}
+      image={banner}
+    />
+  ) : (
+    <CardPreview
+      card={fillWelcome(card, vars, { mention: part !== "leave" })}
+      channel={part === "dm" ? "Direct message" : channel}
+      names={names}
+      media={banner ?? undefined}
+    />
+  );
+}
 
 interface Props {
   guildId: string;
   part: "join" | "leave" | "dm";
   saved: { enabled: boolean; channelId: string | null; card: CustomCard };
   ent: Entitlements;
+  /** The saved welcome image, when this plan draws it. */
+  image: PickedImage | null;
   channels: { id: string; name: string }[];
   roleNames: [string, string][];
-  /** The person editing, as the preview's new member: their name here and their avatar. */
-  sample: { name: string; server: string; avatar: string | null };
+  sample: SampleMember;
   /** The whole part is Pro and this server doesn't have it (the DM on Free). */
   locked: boolean;
   planHref: string;
@@ -45,24 +112,26 @@ interface Props {
 }
 
 /**
- * One welcome card (join, leave or DM) as a panel that saves itself: on or off, where it
- * goes, and the card, beside a preview filled in the way a real join would fill it.
+ * One message (join, leave or DM) in its popup: on or off, where it goes, and the card,
+ * beside its preview.
  */
-export function WelcomeCardForm(props: Props) {
-  const { part, guildId, action, undo, stamp, locked } = props;
+export function WelcomeCardForm({ guildId, action, undo, stamp, ...fields }: Props) {
+  const title = PART_TITLES[fields.part];
   return (
-    <AutoSaveCard
-      id={part}
-      title={TITLES[part]}
+    <EditSheet
+      id={`${fields.part}-edit`}
+      title={title}
+      trigger="Edit"
+      triggerLabel={`Edit the ${title.replace(/^./, (c) => c.toLowerCase())}`}
       action={action}
       undo={undo}
       guildId={guildId}
       stamp={stamp}
-      saveLabel={`Save the ${TITLES[part].toLowerCase()}`}
-      aside={part === "dm" ? <ProTag on={!locked} /> : null}
+      saveLabel="Save card"
+      lazy
     >
-      <WelcomeCardFields {...props} />
-    </AutoSaveCard>
+      <WelcomeCardFields {...fields} />
+    </EditSheet>
   );
 }
 
@@ -75,37 +144,12 @@ function WelcomeCardFields({
   sample,
   locked: partLocked,
   planHref,
-}: Props) {
+  image,
+}: Omit<Props, "guildId" | "action" | "undo" | "stamp">) {
   const [enabled, setEnabled] = useState(saved.enabled);
   const [channelId, setChannelId] = useState(saved.channelId ?? "");
   const [card, setCard] = useState(saved.card);
-  // The welcome image set up in its own panel below, drawn as the bot will send it: in the
-  // card, or on its own as the whole message (the card isn't sent then).
-  const picked = usePickedWelcomeImage();
-  const image = part === "join" && ent["welcome.image"] && picked?.image != null ? picked : null;
-  const alone = image?.alone ?? false;
-
-  const names = useMemo(
-    () => ({
-      roles: new Map(roleNames),
-      channels: new Map(channels.map((c) => [c.id, c.name])),
-    }),
-    [roleNames, channels],
-  );
-  const vars = { userId: SAMPLE_ID, name: sample.name, server: sample.server, count: SAMPLE_COUNT };
-  const filled = fillWelcome(card, vars, { mention: part !== "leave" });
-  const banner = image ? (
-    <WelcomeBannerView
-      background={image.image ?? ""}
-      accent={card.accent}
-      name={sample.name}
-      avatar={sample.avatar}
-      {...welcomeImageLines(
-        { joinImageTop: image.top.trim() || null, joinImageBottom: image.bottom.trim() || null },
-        vars,
-      )}
-    />
-  ) : null;
+  const alone = part === "join" && image?.image != null && image.alone;
 
   const lockedCard = lockedCardFields(card, ent, saved.card);
   const lockedLabels = [
@@ -122,17 +166,14 @@ function WelcomeCardFields({
     : needsChannel
       ? "Pick a channel, or turn it off."
       : null;
-  // Every change to the card tells the panel to save; buttons (add a field, pick an image)
-  // change it without an input event.
-  const signal = useSaveSignal<HTMLDivElement>(JSON.stringify({ enabled, channelId, card }));
   const id = (n: string) => `${part}-${n}`;
 
   return (
-    <div ref={signal} className="editor-layout" data-hold={blocked ?? undefined}>
+    <div className="sheet-split" data-hold={blocked ?? undefined}>
       <input type="hidden" name="part" value={part} />
       <input type="hidden" name="card" value={JSON.stringify(card)} />
       <div className="editor-fields">
-        <div className="field-row">
+        <div className="card-col">
           <label className="switch">
             <input
               type="checkbox"
@@ -180,7 +221,7 @@ function WelcomeCardFields({
           <div className="editor-group">
             <p className="g-help">
               The welcome image goes on its own, so this card isn't sent. Its lines and how it's
-              posted are under Welcome image below.
+              posted are under Welcome image on the page.
             </p>
             <AccentField
               id={id("accent")}
@@ -226,32 +267,21 @@ function WelcomeCardFields({
         )}
 
         <ProNotice labels={lockedLabels} onReset={undoPro} planHref={planHref} />
-        {needsChannel && !lockedLabels.length ? (
-          <p className="g-help g-help--warn" role="status">
-            Pick a channel, or turn it off. Nothing saves until then.
-          </p>
-        ) : null}
       </div>
       <div className="preview-pane">
         <div className="preview-pane__head">
           <span className="g-label">Preview in Discord</span>
           <span className="g-help">As if you just {part === "leave" ? "left" : "joined"}</span>
         </div>
-        {alone && banner ? (
-          <ImageMessagePreview
-            channel={names.channels.get(channelId) ?? null}
-            text={image?.ping ? `<@${SAMPLE_ID}>` : null}
-            names={names}
-            image={banner}
-          />
-        ) : (
-          <CardPreview
-            card={filled}
-            channel={part === "dm" ? "Direct message" : (names.channels.get(channelId) ?? null)}
-            names={names}
-            media={banner ?? undefined}
-          />
-        )}
+        <WelcomePreview
+          part={part}
+          card={card}
+          channelId={channelId}
+          image={image}
+          channels={channels}
+          roleNames={roleNames}
+          sample={sample}
+        />
       </div>
     </div>
   );

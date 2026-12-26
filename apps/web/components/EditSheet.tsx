@@ -1,8 +1,9 @@
 "use client";
 
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { AutoResult } from "@/lib/autosave";
-import { SheetClose } from "./SheetClose";
+import { SheetClose, useOpenFor } from "./SheetClose";
 import { toast } from "./Toaster";
 
 type Action = (form: FormData) => Promise<AutoResult>;
@@ -38,6 +39,9 @@ export function EditSheet({
   fields,
   saveLabel,
   narrow = false,
+  lazy = false,
+  openFor,
+  triggerClass = "g-btn g-btn--secondary g-btn--sm",
   remove,
   children,
 }: {
@@ -46,7 +50,7 @@ export function EditSheet({
   title: string;
   about?: ReactNode;
   /** The words on the button that opens it: "Edit". */
-  trigger: string;
+  trigger: ReactNode;
   /** What it edits, for screen readers, when `trigger` alone doesn't say: "Edit level rewards". */
   triggerLabel?: string;
   action: Action;
@@ -59,6 +63,11 @@ export function EditSheet({
   saveLabel: string;
   /** For one or two fields: a smaller popup. */
   narrow?: boolean;
+  /** Draw the fields only while it's open: for lists where every item has its own popup. */
+  lazy?: boolean;
+  /** Opens when the address says ?edit=<this>. */
+  openFor?: string;
+  triggerClass?: string;
   /** Deletes what the popup edits, from the left of its foot, after asking. */
   remove?: { label: string; ask: string; action: Action };
   children: ReactNode;
@@ -72,13 +81,16 @@ export function EditSheet({
   const [asking, setAsking] = useState<"discard" | "remove" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [epoch, setEpoch] = useState(0);
+  const [shown, setShown] = useState(!lazy);
   const latest = useRef({ action, undo, remove, guildId });
   latest.current = { action, undo, remove, guildId };
 
   const open = () => {
     const el = dialog.current;
-    if (!el) return;
-    if (!el.open) el.showModal();
+    if (!el || el.open) return;
+    // The fields must be in the form before it's read for "has anything changed".
+    if (lazy) flushSync(() => setShown(true));
+    el.showModal();
     opened.current = snapshot(form.current);
   };
   const changed = () => snapshot(form.current) !== opened.current;
@@ -89,6 +101,8 @@ export function EditSheet({
     if (changed()) setAsking("discard");
     else close();
   };
+
+  const closed = useOpenFor(openFor, open);
 
   // The question replaces Cancel and Save: put the focus on its safe answer.
   const keep = useRef<HTMLButtonElement>(null);
@@ -153,7 +167,7 @@ export function EditSheet({
     <>
       <button
         type="button"
-        className="g-btn g-btn--secondary g-btn--sm"
+        className={triggerClass}
         aria-haspopup="dialog"
         aria-label={triggerLabel}
         onClick={open}
@@ -178,6 +192,8 @@ export function EditSheet({
           setError(null);
           // Whatever was typed and not saved goes: next time starts from what's saved.
           setEpoch((n) => n + 1);
+          if (lazy) setShown(false);
+          closed();
         }}
         onPointerDown={(e) => {
           pressedOutside.current = e.target === dialog.current;
@@ -210,7 +226,7 @@ export function EditSheet({
             <input type="hidden" name="guildId" value={guildId} />
             {fields ? <input type="hidden" name="_fields" value={fields.join(",")} /> : null}
             <div className="edit-sheet__body" key={`${stamp}-${epoch}`}>
-              {children}
+              {shown ? children : null}
             </div>
           </form>
           {error ? (

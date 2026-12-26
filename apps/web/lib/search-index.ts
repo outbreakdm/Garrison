@@ -214,7 +214,7 @@ const action = (path: string, title: string, where: string, keywords: string): S
 
 /** Things to do, each opening the editor or form that does it. The first few show unasked. */
 export const SEARCH_ACTIONS: SearchEntry[] = [
-  action("/spoils?edit=new#new", "Start a giveaway", "Giveaways", "new create prize raffle"),
+  action("/spoils?edit=new", "Start a giveaway", "Giveaways", "new create prize raffle"),
   action(
     "/dispatch?edit=new#new",
     "Write a message",
@@ -222,7 +222,7 @@ export const SEARCH_ACTIONS: SearchEntry[] = [
     "new create post announcement embed",
   ),
   action(
-    "/insignia?edit=new#new",
+    "/insignia?edit=new",
     "Make a role menu",
     "Role menus",
     "new create reaction roles buttons",

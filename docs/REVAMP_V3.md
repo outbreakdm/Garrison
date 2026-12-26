@@ -1,6 +1,6 @@
 # Revamp v3: the whole dashboard, at the level of PeakBot's December update
 
-Written 2026-12-26, approved the same day. Phases 0, 1 and 2 are done; phase 3 is next. Builds on `PEAK_REVIEW_2026-12.md` (what we
+Written 2026-12-26, approved the same day. Phases 0 to 3 are done; phase 4 is next. Builds on `PEAK_REVIEW_2026-12.md` (what we
 saw) and replaces its build order. The rule stands: match how well it's made, never PeakBot's
 brand, words, art or exact pages.
 
@@ -51,7 +51,7 @@ The popup (`EditSheet`), the setting row (`SettingRow`), and Settings, rewards a
 | Insights, shared Insights | All tabs on the new chart, compared with the previous period |
 | Leveling: Leaderboard, Rank card | Members by level, banded by reward role; rank card edited in the popup |
 
-### 3. Members and engagement
+### 3. Members and engagement (done)
 | Page | Change |
 |---|---|
 | Role menus | Menu cards with a mini preview; the editor becomes the popup |

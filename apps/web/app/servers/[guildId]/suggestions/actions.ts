@@ -9,13 +9,16 @@ import {
   getSuggestionSettings,
 } from "@garrison/db";
 import { redirect } from "next/navigation";
-import type { AutoResult } from "@/lib/autosave";
+import { type AutoResult, ownedFields } from "@/lib/autosave";
 import { getDb } from "@/lib/db";
 import { listTextChannels } from "@/lib/discord";
 import { answer, type Outcome } from "@/lib/outcome";
 import { checkGuildAccess } from "@/lib/session";
 
-/** Suggestions settings. Re-checks access, the plan, and that the channel is in this server. */
+/**
+ * Suggestions settings, from the page's switches or the channel popup: each sends only its own
+ * fields (`_fields`). Re-checks access, the plan, and that the channel is in this server.
+ */
 export async function saveSuggestions(form: FormData): Promise<AutoResult> {
   const access = await checkGuildAccess(String(form.get("guildId") ?? ""), "editor", "suggestions");
   if (!access) redirect("/servers");
@@ -28,12 +31,14 @@ export async function saveSuggestions(form: FormData): Promise<AutoResult> {
     listTextChannels(guild.id).catch(() => null),
   ]);
   if (!channels) return back({ error: "Discord didn't answer. Try again." });
+  const own = ownedFields(form);
+  const take = (k: string) => !own || own.has(k);
   const raw = {
-    enabled: form.get("enabled") === "on",
-    channelId: String(form.get("channelId") ?? "") || null,
-    anonymous: form.get("anonymous") === "on",
+    enabled: take("enabled") ? form.get("enabled") === "on" : before.enabled,
+    channelId: take("channelId") ? String(form.get("channelId") ?? "") || null : before.channelId,
+    anonymous: take("anonymous") ? form.get("anonymous") === "on" : before.anonymous,
   };
-  if (raw.channelId && !channels.some((c) => c.id === raw.channelId))
+  if (take("channelId") && raw.channelId && !channels.some((c) => c.id === raw.channelId))
     return back({ error: "Pick a text channel from this server's list." });
   const checked = checkSuggestions(raw, entitlements(plan), before);
   if (!checked.ok) return back({ error: checked.error });
@@ -48,7 +53,7 @@ export async function saveSuggestions(form: FormData): Promise<AutoResult> {
     return back(result.reason === "unchanged" ? "unchanged" : { error: "Try again in a minute." });
   return back({
     ok: checked.value.enabled
-      ? "Saved. Post the panel below, or members can use /suggest."
+      ? "Saved. Post the panel, or members can use /suggest."
       : "Saved. Suggestions are off; cards already posted keep their votes.",
     changeId: result.change.id,
   });
@@ -90,8 +95,8 @@ export async function saveSuggestionPanel(form: FormData): Promise<AutoResult> {
     return back(result.reason === "unchanged" ? "unchanged" : { error: "Try again in a minute." });
   return back({
     ok: before.panelMessageId
-      ? "Saved the panel. Post it again below to update the one in Discord."
-      : "Saved the panel. Post it below when it's ready.",
+      ? "Saved the panel. Post it again to update the one in Discord."
+      : "Saved the panel. Post it when it's ready.",
     changeId: result.change.id,
   });
 }

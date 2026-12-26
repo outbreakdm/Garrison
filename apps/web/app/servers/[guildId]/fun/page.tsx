@@ -1,12 +1,18 @@
 import { getFunSettings, getFunState, listBirthdays } from "@garrison/db";
 import type { Metadata } from "next";
+import { AutoSaveCard } from "@/components/AutoSave";
+import { EditSheet } from "@/components/EditSheet";
 import { HowItWorks } from "@/components/HowItWorks";
+import { ListRow, ListRows } from "@/components/ListRow";
 import { HeadStatus } from "@/components/ModuleHead";
+import { SetupLayout } from "@/components/PageLayouts";
+import { RowSwitch, SettingRow, SettingRows } from "@/components/SettingRow";
 import { getDb } from "@/lib/db";
 import { listGuildRoles, listTextChannels, memberNames } from "@/lib/discord";
-import { readFlash } from "@/lib/flash";
+import { contentKey, readFlash } from "@/lib/flash";
 import { isDangerousRole } from "@/lib/permissions";
 import { requireGuildAccess } from "@/lib/session";
+import { undoChange } from "../settings/actions";
 import { saveFun } from "./actions";
 
 export const metadata: Metadata = { title: "Fun" };
@@ -41,6 +47,54 @@ export default async function FunPage({ params }: { params: Promise<{ guildId: s
   const roles = allRoles.filter((r) => !r.managed && !isDangerousRole(r.permissions));
   const on = [settings.birthdaysEnabled, settings.countingEnabled].filter(Boolean).length;
 
+  const saves = {
+    action: saveFun,
+    undo: undoChange,
+    guildId: guild.id,
+    stamp: contentKey(settings),
+  };
+  /** A channel row: where it is now, a word when it's gone, and its popup. */
+  const channelRow = (name: "birthdayChannelId" | "countingChannelId", title: string) => {
+    const id = settings[name];
+    const to = channels.find((x) => x.id === id)?.name;
+    return (
+      <SettingRow
+        name="Channel"
+        value={to ? `#${to}` : id ? "Deleted channel" : "Not picked"}
+        off={!to}
+        warn={id && channels.length && !to ? "That channel was deleted. Pick another." : null}
+        control={
+          <EditSheet
+            {...saves}
+            id={`${name}-edit`}
+            title={title}
+            trigger={to ? "Edit" : "Pick a channel"}
+            triggerLabel={to ? `Edit the ${title.toLowerCase()}` : undefined}
+            fields={[name]}
+            saveLabel="Save channel"
+            narrow
+          >
+            <label className="g-field">
+              <span className="field-label">Channel</span>
+              <select className="g-input" name={name} defaultValue={id ?? ""}>
+                <option value="">Pick a channel</option>
+                {channels.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    #{x.name}
+                  </option>
+                ))}
+              </select>
+              {name === "countingChannelId" ? (
+                <span className="g-help">A channel of its own works best.</span>
+              ) : null}
+            </label>
+          </EditSheet>
+        }
+      />
+    );
+  };
+  const role = allRoles.find((r) => r.id === settings.birthdayRoleId)?.name;
+
   return (
     <>
       <div className="page-head">
@@ -57,7 +111,7 @@ export default async function FunPage({ params }: { params: Promise<{ guildId: s
           on={on > 0}
           word={null}
           text={on ? `${on} of 2 on` : "Nothing on yet"}
-          href={on ? undefined : "#settings"}
+          href={on ? undefined : "#birthdays"}
           action="Turn one on"
         />
       </div>
@@ -73,126 +127,143 @@ export default async function FunPage({ params }: { params: Promise<{ guildId: s
         </div>
       ) : null}
 
-      <form action={saveFun} className="appl" id="settings">
-        <input type="hidden" name="guildId" value={guild.id} />
-        <section className="g-card appl" aria-labelledby="bday-title">
-          <h2 className="card-title" id="bday-title">
-            Birthdays
-          </h2>
-          <p className="card-sub">
-            On a member's birthday, at midnight in the server's time zone (Settings → Server),
-            Garrison posts a greeting that pings them, and gives the birthday role for the day.{" "}
-            {birthdays.length} saved.
-          </p>
-          <label className="switch">
-            <input
-              type="checkbox"
-              name="birthdaysEnabled"
-              defaultChecked={settings.birthdaysEnabled}
+      <SetupLayout>
+        <AutoSaveCard
+          {...saves}
+          id="birthdays"
+          title="Birthdays"
+          saveLabel="Save birthdays"
+          fields={["birthdaysEnabled"]}
+          footer={
+            <SettingRows>
+              {channelRow("birthdayChannelId", "Birthday channel")}
+              <SettingRow
+                name="Birthday role"
+                help="Given for the day, then taken off."
+                value={role ? `@${role}` : settings.birthdayRoleId ? "Deleted role" : "None"}
+                off={!role}
+                control={
+                  <EditSheet
+                    {...saves}
+                    id="birthday-role-edit"
+                    title="Birthday role"
+                    trigger="Edit"
+                    triggerLabel="Edit the birthday role"
+                    fields={["birthdayRoleId"]}
+                    saveLabel="Save role"
+                    narrow
+                  >
+                    <label className="g-field">
+                      <span className="field-label">Role for the day</span>
+                      <select
+                        className="g-input"
+                        name="birthdayRoleId"
+                        defaultValue={settings.birthdayRoleId ?? ""}
+                      >
+                        <option value="">None</option>
+                        {roles.map((r) => (
+                          <option key={r.id} value={r.id}>
+                            @{r.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </EditSheet>
+                }
+              />
+            </SettingRows>
+          }
+        >
+          <SettingRows>
+            <SettingRow
+              name="Greet members on their birthday"
+              help="At midnight in the server's time zone (Settings, Server). It pings them."
+              htmlFor="birthdays-on"
+              control={
+                <RowSwitch
+                  id="birthdays-on"
+                  name="birthdaysEnabled"
+                  defaultChecked={settings.birthdaysEnabled}
+                />
+              }
             />
-            <span className="switch__text">
-              <span>Birthday greetings</span>
-            </span>
-          </label>
-          <div className="appl__pair">
-            <label className="g-field">
-              <span className="g-label">Post them in</span>
-              <select
-                className="g-input"
-                name="birthdayChannelId"
-                defaultValue={settings.birthdayChannelId ?? ""}
-              >
-                <option value="">Pick a channel</option>
-                {channels.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    #{c.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="g-field">
-              <span className="g-label">Birthday role (optional)</span>
-              <select
-                className="g-input"
-                name="birthdayRoleId"
-                defaultValue={settings.birthdayRoleId ?? ""}
-              >
-                <option value="">None</option>
-                {roles.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    @{r.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+          </SettingRows>
+        </AutoSaveCard>
+
+        <section className="g-card" id="next" aria-labelledby="next-title">
+          <div className="card-head">
+            <h2 className="card-title" id="next-title">
+              Next birthdays
+            </h2>
+            <span className="count">{birthdays.length} saved</span>
           </div>
           {next.length ? (
-            <ul className="appl__done">
+            <ListRows>
               {next.map((b) => (
-                <li key={b.userId}>
-                  <strong>
-                    {MONTHS[b.month - 1]} {b.day}
-                  </strong>{" "}
-                  {names.get(b.userId) ?? "a member"}
-                </li>
+                <ListRow
+                  key={b.userId}
+                  name={names.get(b.userId) ?? "A member"}
+                  meta={`${MONTHS[b.month - 1]} ${b.day}`}
+                />
               ))}
-            </ul>
-          ) : null}
+            </ListRows>
+          ) : (
+            <p className="g-help">
+              Members save theirs with <code>/birthday set</code>.
+            </p>
+          )}
         </section>
 
-        <section className="g-card appl" aria-labelledby="count-title">
-          <h2 className="card-title" id="count-title">
-            Counting
-          </h2>
-          <p className="card-sub">
-            Members count up one number at a time, never twice in a row. A wrong number starts it
-            again from 1. Messages that don't start with a number are left alone. Now at{" "}
-            <strong>{state.count}</strong>, best {state.best}.
-          </p>
-          <label className="switch">
-            <input
-              type="checkbox"
-              name="countingEnabled"
-              defaultChecked={settings.countingEnabled}
+        <AutoSaveCard
+          {...saves}
+          id="counting"
+          title="Counting"
+          saveLabel="Save counting"
+          fields={["countingEnabled"]}
+          footer={
+            <SettingRows>
+              {channelRow("countingChannelId", "Counting channel")}
+              <SettingRow
+                name="Count now"
+                value={state.count.toLocaleString("en-US")}
+                off={!state.count}
+              />
+              <SettingRow
+                name="Best so far"
+                value={state.best.toLocaleString("en-US")}
+                off={!state.best}
+              />
+            </SettingRows>
+          }
+        >
+          <SettingRows>
+            <SettingRow
+              name="Count up together"
+              help="One number at a time, never twice in a row. A wrong number starts it again from 1; other messages are left alone."
+              htmlFor="counting-on"
+              control={
+                <RowSwitch
+                  id="counting-on"
+                  name="countingEnabled"
+                  defaultChecked={settings.countingEnabled}
+                />
+              }
             />
-            <span className="switch__text">
-              <span>Counting channel</span>
-            </span>
-          </label>
-          <label className="g-field">
-            <span className="g-label">Channel</span>
-            <select
-              className="g-input"
-              name="countingChannelId"
-              defaultValue={settings.countingChannelId ?? ""}
-            >
-              <option value="">Pick a channel</option>
-              {channels.map((c) => (
-                <option key={c.id} value={c.id}>
-                  #{c.name}
-                </option>
-              ))}
-            </select>
-            <span className="g-help">A channel of its own works best.</span>
-          </label>
+          </SettingRows>
+        </AutoSaveCard>
+
+        <section className="g-card" id="trivia" aria-labelledby="trivia-title">
+          <h2 className="card-title" id="trivia-title">
+            Trivia
+          </h2>
+          <SettingRows>
+            <SettingRow
+              name={<code>/trivia</code>}
+              help="Four answers, 30 seconds, one guess each; the first right answer wins. Questions are in English for now."
+            />
+          </SettingRows>
         </section>
-
-        <div className="appl__do">
-          <button type="submit" className="g-btn g-btn--primary">
-            Save
-          </button>
-        </div>
-      </form>
-
-      <section className="g-card appl" aria-labelledby="trivia-title">
-        <h2 className="card-title" id="trivia-title">
-          Trivia
-        </h2>
-        <p className="card-sub">
-          Anyone runs <code>/trivia</code>: a question with four answers, 30 seconds, one guess
-          each, and the first right answer wins. Questions are in English for now.
-        </p>
-      </section>
+      </SetupLayout>
     </>
   );
 }

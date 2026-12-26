@@ -9,7 +9,7 @@ import {
   type WelcomeConfig,
 } from "@garrison/db";
 import { redirect } from "next/navigation";
-import { type AutoResult, isAuto } from "@/lib/autosave";
+import { type AutoResult, isAuto, ownedFields } from "@/lib/autosave";
 import { getDb } from "@/lib/db";
 import { listGuildRoles, listTextChannels } from "@/lib/discord";
 import { answer, type Outcome } from "@/lib/outcome";
@@ -76,6 +76,16 @@ export async function saveWelcomeCard(form: FormData): Promise<AutoResult> {
   const guildId = String(form.get("guildId") ?? "");
   const part = PARTS[String(form.get("part")) as keyof typeof PARTS];
   if (!part) redirect(`/servers/${guildId}/herald`);
+  // The switch on the page: only on or off, everything else stays.
+  if (ownedFields(form)?.has("enabled")) {
+    const on = form.get("enabled") === "on";
+    return save(
+      form,
+      { [part.enabled]: on },
+      `The ${part.name} is ${on ? "on" : "off"}.`,
+      String(form.get("part")),
+    );
+  }
   let card: unknown;
   try {
     card = JSON.parse(String(form.get("card") ?? ""));

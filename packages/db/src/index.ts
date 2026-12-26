@@ -40,6 +40,7 @@ export * from "./repo/backups";
 export * from "./repo/barracks";
 export * from "./repo/billing";
 export * from "./repo/cases";
+export * from "./repo/charts";
 export * from "./repo/controls";
 export * from "./repo/economy";
 export * from "./repo/errors";
