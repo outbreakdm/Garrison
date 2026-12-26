@@ -102,9 +102,9 @@ The popup (`EditSheet`), the setting row (`SettingRow`), and Settings, rewards a
 
 ### 9. Workflows (done)
 When → if → then, as a readable list, written by hand or by the AI assistant: a missed raid alerts
-an officer, a proven character gets its role. Design and rules: docs/WORKFLOWS.md. The page has its
-own place under AI assistant, a popup that reads down in order, ideas to start from and a list of
-recent runs.
+an officer, a proven character gets its role. Design and rules: docs/WORKFLOWS.md. The page is
+a canvas like PeakBot's flow builder: step cards joined by lines, + between them, settings beside it,
+presets, zoom, and a List view.
 
 ## What could go wrong
 - **Data for charts.** Some pages may not store history yet (stars, applications, coins). Each phase
