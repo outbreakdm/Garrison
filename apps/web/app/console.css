@@ -9153,3 +9153,80 @@ button.flow-card__main {
     height: 220px;
   }
 }
+
+/* The same canvas inside a page's tab (Security, Verification). */
+.flowpage.flowpage--tab {
+  height: clamp(560px, calc(100dvh - 250px), 900px);
+  overflow: clip;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+.flowpage--tab > .flow-bar {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.flowpage--tab .flow-bar__titles > h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 20px;
+}
+.flowpage--tab .flow-bar__titles > p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+.verify-questions {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.verify-questions > li {
+  display: grid;
+  gap: 8px;
+}
+.verify-questions__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
+}
+.verify-questions__foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.verify-questions .flow-card__more {
+  margin: 0;
+}
+/* Buttons in a preview of a Discord message, in Discord's own colors. */
+.verify-buttons {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.verify-button {
+  padding: 6px 16px;
+  border-radius: 8px;
+  background: #5865f2;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+.verify-button--go {
+  background: #00863a;
+}
+.verify-button--no {
+  background: #d22d39;
+}
+@media (max-width: 720px) {
+  .flowpage--tab > .flow-bar {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .flowpage--tab .flow-bar__titles {
+    grid-column: auto;
+  }
+}

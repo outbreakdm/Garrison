@@ -60,7 +60,6 @@ const PLACES = {
   ladder: { page: "watch", panel: "edit-ladder" },
   antiRaid: { page: "gatehouse", panel: "anti-raid" },
   verification: { page: "gatehouse", panel: "verification" },
-  questions: { page: "gatehouse", panel: "questions" },
   backups: { page: "gatehouse", panel: "backups" },
   ranks: { page: "ranks", panel: "settings" },
   rewards: { page: "ranks", panel: "rewards" },
@@ -190,33 +189,26 @@ export async function saveBackupWeekly(form: FormData): Promise<AutoResult> {
 
 export async function saveVerification(form: FormData): Promise<AutoResult> {
   const { guild } = await authorize(form, "gatehouse");
-  const parsed = readOwn(verificationForm, form, ownedFields(form));
+  const own = ownedFields(form);
+  const parsed = readOwn(verificationForm, form, own);
   if (!parsed.success) return failed(form, guild.id, PLACES.verification, "range");
-  else if (!parsed.data.verifyRoleId)
-    return save("gatehouse", form, parsed.data, PLACES.verification, "verification");
-  else {
+  if (parsed.data.verifyRoleId) {
     const roles = await listGuildRoles(guild.id).catch(() => null);
-    const byId = new Map((roles ?? []).map((r) => [r.id, r]));
-    const verify = byId.get(parsed.data.verifyRoleId);
-    if (!roles || verify === undefined) return failed(form, guild.id, PLACES.verification, "role");
+    const role = roles?.find((r) => r.id === parsed.data.verifyRoleId);
+    if (!role) return failed(form, guild.id, PLACES.verification, "role");
     // Anyone can press Verify, so the role it gives must carry no admin or moderation powers.
-    else if (verify.managed || isDangerousRole(verify.permissions))
+    if (role.managed || isDangerousRole(role.permissions))
       return failed(form, guild.id, PLACES.verification, "dangerous_role");
-    else return save("gatehouse", form, parsed.data, PLACES.verification, "verification");
   }
-}
+  if (own && !own.has("verifyQuestions"))
+    return save("gatehouse", form, parsed.data, PLACES.verification, "verification");
 
-/**
- * Verification questions: the list arrives as one JSON value (the editor's rows), checked
- * with the bot's own rules; the answers channel must be one of this server's text channels.
- */
-export async function saveVerifyQuestions(form: FormData): Promise<AutoResult> {
-  const { guild } = await authorize(form, "gatehouse");
+  // The questions arrive as one JSON value, checked with the bot's own rules.
   let list: unknown;
   try {
     list = JSON.parse(String(form.get("verifyQuestions") ?? "[]"));
   } catch {
-    return failed(form, guild.id, PLACES.questions, "range");
+    return failed(form, guild.id, PLACES.verification, "range");
   }
   const checked = checkVerifyQuestions({
     verifyQuestions: list,
@@ -226,11 +218,17 @@ export async function saveVerifyQuestions(form: FormData): Promise<AutoResult> {
   });
   if (!checked.ok) {
     if (isAuto(form)) return { status: "error", message: checked.error };
-    return failed(form, guild.id, PLACES.questions, "range");
+    return failed(form, guild.id, PLACES.verification, "range");
   }
   if (!(await channelBelongs(guild.id, checked.value.verifyAnswersChannelId)))
-    return failed(form, guild.id, PLACES.questions, "bad_channel");
-  return save("gatehouse", form, { ...checked.value }, PLACES.questions, "questions");
+    return failed(form, guild.id, PLACES.verification, "bad_channel");
+  return save(
+    "gatehouse",
+    form,
+    { ...parsed.data, ...checked.value },
+    PLACES.verification,
+    "verification",
+  );
 }
 
 /** Level rewards are edited on the Ranks page and saved like any other setting. */

@@ -117,23 +117,26 @@ export function FlowMap({
   );
 }
 
-interface CardTools {
+export interface CardTools {
   open: boolean;
   onOpen: () => void;
   menu?: { label: string; run: () => void; danger?: boolean }[];
 }
 
-function Card({
+/** One card of a map. With `ways` it asks something: its two answers, the second one a way out. */
+export function Card({
   kind,
   icon,
   words,
   note,
+  ways = ["Yes", "No"],
   tools,
 }: {
   kind: "start" | "if" | "step";
   icon: FlowIconName;
   words: CardWords;
   note?: string;
+  ways?: [string, string];
   tools?: CardTools;
 }) {
   const warn = words.missing ?? note;
@@ -190,20 +193,27 @@ function Card({
       </div>
       {kind === "if" ? (
         <div className="flow-card__ways">
-          <span>Yes</span>
-          <span>No</span>
+          <span>{ways[0]}</span>
+          <span>{ways[1]}</span>
         </div>
       ) : null}
     </div>
   );
 }
 
-function Line({ children, end = false }: { children: ReactNode; end?: boolean }) {
+export function Line({ children, end = false }: { children?: ReactNode; end?: boolean }) {
   return <div className={`flow-line${end ? " flow-line--end" : ""}`}>{children}</div>;
 }
 
 /** From a condition: Yes goes on down the middle, No stops beside it. */
-function Branch({ children }: { children: ReactNode }) {
+export function Branch({
+  stop = "Stops here",
+  children,
+}: {
+  /** What happens on the way out. */
+  stop?: string;
+  children?: ReactNode;
+}) {
   return (
     <div className="flow-branch">
       <svg viewBox="0 0 280 92" width="280" height="92" fill="none" aria-hidden="true">
@@ -211,7 +221,7 @@ function Branch({ children }: { children: ReactNode }) {
         <circle cx="70" cy="1" r="3.5" fill="currentColor" />
         <circle cx="210" cy="1" r="3.5" fill="currentColor" />
       </svg>
-      <span className="flow-branch__stop">Stops here</span>
+      <span className="flow-branch__stop">{stop}</span>
       {children}
     </div>
   );

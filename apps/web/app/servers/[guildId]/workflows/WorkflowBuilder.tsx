@@ -3,15 +3,11 @@
 import type { Workflow } from "@garrison/db/cards";
 import { workflowWords } from "@garrison/db/cards";
 import { useSearchParams } from "next/navigation";
-import { type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PlusIcon } from "@/components/ListHead";
 import { ListRow, ListRows } from "@/components/ListRow";
 import { NavIcon } from "@/components/NavIcon";
 import { SettingEmpty, SettingRow, SettingRows } from "@/components/SettingRow";
-import { SheetClose } from "@/components/SheetClose";
-import { toast } from "@/components/Toaster";
-import type { AutoResult } from "@/lib/autosave";
-import { undoChange } from "../settings/actions";
 import { removeWorkflow, saveWorkflow } from "./actions";
 import {
   BLANK,
@@ -30,6 +26,7 @@ import {
   stepWords,
 } from "./draft";
 import { FlowIcon } from "./FlowIcon";
+import { Canvas, Presets, useCanvas, useFlowSave, useStay } from "./FlowKit";
 import { type Added, FlowMap, Menu } from "./FlowMap";
 import { ConditionFields, FlowPanel, StartFields, StepFields } from "./FlowPanel";
 
@@ -42,7 +39,6 @@ export interface RunRow {
   when: string;
 }
 
-const ZOOMS = [50, 60, 75, 90, 100, 125, 150];
 type Panel = "start" | "runs" | number | null;
 
 /**
@@ -84,16 +80,13 @@ export function WorkflowBuilder({
   const [base, setBase] = useState(() => bodyOf(draft));
   const [panel, setPanel] = useState<Panel>(null);
   const [view, setView] = useState<"canvas" | "list">("canvas");
-  const [zoom, setZoom] = useState(100);
-  const [compact, setCompact] = useState(false);
+  const canvas = useCanvas(view);
   const [presets, setPresets] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { saving, error, setError, send: post } = useFlowSave(guildId);
   /** What waits for the answer to "you have unsaved changes" or "delete it?". */
   const [ask, setAsk] = useState<{ kind: "leave"; go: () => void } | { kind: "delete" } | null>(
     null,
   );
-  const canvas = useRef<HTMLDivElement>(null);
 
   const body = bodyOf(draft);
   const dirty = body !== base;
@@ -109,7 +102,7 @@ export function WorkflowBuilder({
     setPanel(null);
     setError(null);
     setAsk(null);
-    canvas.current?.scrollTo({ top: 0 });
+    canvas.top();
   };
   const leave = (go: () => void) => {
     if (dirty) setAsk({ kind: "leave", go });
@@ -162,56 +155,12 @@ export function WorkflowBuilder({
     showRef.current(same ? startOf(same) : BLANK);
   }, [stamp]);
 
-  useEffect(() => {
-    if (!dirty) return;
-    const stay = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", stay);
-    return () => window.removeEventListener("beforeunload", stay);
-  }, [dirty]);
-
-  const post = async (
-    run: (f: FormData) => Promise<AutoResult>,
-    fields: Record<string, string>,
-  ) => {
-    const data = new FormData();
-    for (const [k, v] of Object.entries({ guildId, _auto: "1", ...fields })) data.set(k, v);
-    try {
-      return await run(data);
-    } catch {
-      return {
-        status: "error",
-        message: "Couldn't reach Garrison. Nothing changed; try again.",
-      } as const;
-    }
-  };
-  const undo = async (changeId: string) => {
-    const r = await post(undoChange, { changeId });
-    if (r.status === "saved") toast({ message: "Undone. It's back to how it was." });
-    else if (r.status === "error") toast({ message: r.message, tone: "error" });
-  };
-  const send = async (
-    run: (f: FormData) => Promise<AutoResult>,
-    fields: Record<string, string>,
-    done: () => void,
-  ) => {
-    if (saving) return;
-    setSaving(true);
-    setError(null);
+  useStay(dirty);
+  const send = (...[run, fields, done]: Parameters<typeof post>) => {
     setAsk(null);
-    const r = await post(run, fields);
-    setSaving(false);
-    if (r.status === "error") {
+    return post(run, fields, done, () => {
       added.current = false;
-      return setError(r.message);
-    }
-    done();
-    if (r.status === "saved") {
-      const id = r.changeId;
-      toast({
-        message: r.message,
-        action: id ? { label: "Undo", run: () => void undo(id) } : undefined,
-      });
-    }
+    });
   };
   const save = (d: Draft = draft) => {
     // Open the first card that isn't finished, rather than only saying so.
@@ -272,41 +221,6 @@ export function WorkflowBuilder({
   const remove = (key: number) => {
     edit(key, (l, i) => l.toSpliced(i, 1));
     if (panel === key) setPanel(null);
-  };
-
-  const fit = () => {
-    const el = canvas.current;
-    const map = el?.querySelector(".flow-map");
-    if (!el || !map) return;
-    const height = (map.getBoundingClientRect().height * 100) / zoom;
-    const room = el.clientHeight - 150;
-    setZoom(ZOOMS.findLast((z) => z <= 100 && (height * z) / 100 <= room) ?? 50);
-    el.scrollTo({ top: 0 });
-  };
-  const step = (by: 1 | -1) => setZoom((z) => ZOOMS[ZOOMS.indexOf(z) + by] ?? z);
-  // Middle of the map in view when the canvas is narrower than it (phones, zoomed in).
-  // biome-ignore lint/correctness/useExhaustiveDependencies: again when the zoom or view changes
-  useLayoutEffect(() => {
-    const el = canvas.current;
-    if (el) el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
-  }, [zoom, view]);
-
-  /** Drag the empty canvas to move around, as with any map. */
-  const drag = (e: PointerEvent<HTMLDivElement>) => {
-    const el = canvas.current;
-    if (!el || e.pointerType !== "mouse" || e.button !== 0) return;
-    if ((e.target as Element).closest(".flow-card, .flow-pop")) return;
-    const from = { x: e.clientX + el.scrollLeft, y: e.clientY + el.scrollTop };
-    const move = (m: globalThis.PointerEvent) =>
-      el.scrollTo({ left: from.x - m.clientX, top: from.y - m.clientY });
-    const end = () => {
-      delete el.dataset.dragging;
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", end);
-    };
-    el.dataset.dragging = "";
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", end);
   };
 
   const condition = draft.conditions.find((c) => c.key === panel);
@@ -538,8 +452,8 @@ export function WorkflowBuilder({
             <button
               type="button"
               className="g-btn g-btn--secondary g-btn--sm"
-              aria-pressed={compact}
-              onClick={() => setCompact((c) => !c)}
+              aria-pressed={canvas.compact}
+              onClick={() => canvas.setCompact((c) => !c)}
             >
               <FlowIcon name="compact" /> Compact
             </button>
@@ -565,13 +479,7 @@ export function WorkflowBuilder({
             </button>
           </div>
 
-          <div
-            className="flow-canvas"
-            ref={canvas}
-            data-zoom={zoom}
-            data-compact={compact || undefined}
-            onPointerDown={drag}
-          >
+          <Canvas state={canvas} open={panel}>
             <FlowMap
               draft={draft}
               places={places}
@@ -593,32 +501,7 @@ export function WorkflowBuilder({
                 onRemove: remove,
               }}
             />
-          </div>
-
-          <fieldset className="flow-zoom" aria-label="Zoom">
-            <button
-              type="button"
-              aria-label="Zoom out"
-              disabled={zoom === ZOOMS[0]}
-              onClick={() => step(-1)}
-            >
-              <FlowIcon name="minus" />
-            </button>
-            <button type="button" aria-label="Back to 100%" onClick={() => setZoom(100)}>
-              {zoom}%
-            </button>
-            <button
-              type="button"
-              aria-label="Zoom in"
-              disabled={zoom === ZOOMS.at(-1)}
-              onClick={() => step(1)}
-            >
-              <FlowIcon name="plus" />
-            </button>
-            <button type="button" aria-label="Fit it all" onClick={fit}>
-              <FlowIcon name="fit" />
-            </button>
-          </fieldset>
+          </Canvas>
 
           {panel === "start" ? (
             <FlowPanel key="start" title="What starts it" onClose={() => setPanel(null)}>
@@ -732,12 +615,19 @@ export function WorkflowBuilder({
 
       {presets ? (
         <Presets
-          places={places}
-          full={full}
-          fullNote={fullNote}
+          items={PRESETS.map((p) => ({
+            key: p.key,
+            group: p.group,
+            name: p.start.name,
+            about: p.about,
+            map: <FlowMap draft={load(p.start)} places={places} needs={{}} />,
+          }))}
+          blocked={full ? fullNote : null}
           onClose={() => setPresets(false)}
-          onUse={(start) => {
+          onUse={(key) => {
+            const start = PRESETS.find((p) => p.key === key)?.start;
             setPresets(false);
+            if (!start) return;
             leave(() => {
               setView("canvas");
               show(start, BLANK);
@@ -772,91 +662,5 @@ function Runs({ runs, named = false }: { runs: RunRow[]; named?: boolean }) {
         />
       ))}
     </ListRows>
-  );
-}
-
-const GROUPS = [...new Set(PRESETS.map((p) => p.group))];
-
-/** Presets by group, each drawn before it's used. */
-function Presets({
-  places,
-  full,
-  fullNote,
-  onClose,
-  onUse,
-}: {
-  places: Places;
-  full: boolean;
-  fullNote: string;
-  onClose: () => void;
-  onUse: (start: Start) => void;
-}) {
-  const box = useRef<HTMLDialogElement>(null);
-  const [key, setKey] = useState(PRESETS[0]?.key);
-  useEffect(() => box.current?.showModal(), []);
-  const one = PRESETS.find((p) => p.key === key);
-  return (
-    // biome-ignore lint/a11y/useKeyWithClickEvents: Esc closes it (onClose)
-    <dialog
-      ref={box}
-      className="edit-sheet flow-presets"
-      aria-labelledby="presets-title"
-      onClose={onClose}
-      onClick={(e) => {
-        if (e.target === box.current) onClose();
-      }}
-    >
-      <div className="edit-sheet__box">
-        <div className="edit-sheet__head">
-          <h2 className="edit-sheet__title" id="presets-title">
-            Presets
-          </h2>
-          <SheetClose onClick={onClose} />
-        </div>
-        <div className="flow-presets__body">
-          <div className="flow-presets__list">
-            {GROUPS.map((g) => (
-              <div key={g}>
-                <div className="flow-menu__group">{g}</div>
-                {PRESETS.filter((p) => p.group === g).map((p) => (
-                  <button
-                    key={p.key}
-                    type="button"
-                    className="flow-menu__item"
-                    aria-current={p.key === key || undefined}
-                    onClick={() => setKey(p.key)}
-                  >
-                    {p.start.name}
-                  </button>
-                ))}
-              </div>
-            ))}
-          </div>
-          {one ? (
-            <div className="flow-presets__show">
-              <div className="flow-canvas" data-zoom="60">
-                <FlowMap draft={load(one.start)} places={places} needs={{}} />
-              </div>
-              <strong>{one.start.name}</strong>
-              <p>{one.about}</p>
-            </div>
-          ) : null}
-        </div>
-        <div className="edit-sheet__foot">
-          {full ? <span className="edit-sheet__ask">{fullNote}</span> : null}
-          <button type="button" className="g-btn g-btn--ghost" onClick={onClose}>
-            Cancel
-          </button>
-          <button
-            type="button"
-            className="g-btn g-btn--primary"
-            disabled={full || !one}
-            onClick={() => one && onUse(one.start)}
-          >
-            Use preset
-          </button>
-        </div>
-      </div>
-    </dialog>
   );
 }

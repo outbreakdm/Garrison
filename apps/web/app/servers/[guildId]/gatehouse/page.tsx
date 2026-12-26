@@ -34,14 +34,8 @@ import { isDangerousRole } from "@/lib/permissions";
 import { requireGuildAccess } from "@/lib/session";
 import { ago } from "../parley/when";
 import { requestAction } from "../requests";
-import {
-  saveAntiRaid,
-  saveBackupWeekly,
-  saveVerification,
-  saveVerifyQuestions,
-  undoChange,
-} from "../settings/actions";
-import { QuestionsEditor } from "./QuestionsEditor";
+import { saveAntiRaid, saveBackupWeekly, undoChange } from "../settings/actions";
+import { VerifyFlow } from "./VerifyFlow";
 
 export const metadata: Metadata = { title: "Security" };
 
@@ -134,11 +128,7 @@ export default async function GatehousePage({
   const staffRoles = g?.staffRoleIds.length ?? 0;
   const raid = { action: saveAntiRaid, undo: undoChange, guildId: guild.id, stamp };
 
-  const verifyRole = roles.find((r) => r.id === g?.verifyRoleId);
   const verifyOn = Boolean(g?.verifyRoleId);
-  const questions = readVerifyQuestions(g?.verifyQuestions);
-  const minAge = g?.verifyMinAccountAgeDays ?? 0;
-  const verify = { action: saveVerification, undo: undoChange, guildId: guild.id, stamp };
 
   const nukeOn = g?.antiNukeEnabled ?? true;
   const deletions = g?.nukeDeleteThreshold ?? 3;
@@ -171,6 +161,79 @@ export default async function GatehousePage({
       off: !verifyOn,
     },
   ];
+
+  // Members' answers: over the canvas while someone waits for staff, under it after that.
+  const answersCard = answers.length ? (
+    <section className="g-card card-col" id="answers" aria-labelledby="answers-title">
+      <div className="card-head">
+        <h2 className="card-title" id="answers-title">
+          {waiting.length ? "Waiting for staff" : "Latest answers"}
+        </h2>
+        {waiting.length ? <span className="count">{waiting.length}</span> : null}
+        <span className="g-help">Deleted after 30 days.</span>
+      </div>
+      <ListRows tags="short">
+        {answers.map((a) => (
+          <li key={a.id} className="rec-row">
+            <RecordSheet
+              id={`answers-${a.id}`}
+              title={a.username}
+              about={`${ANSWER_STATUS[a.status] ?? a.status}${a.decidedBy ? ` by ${a.decidedBy}` : ""}, ${formatTime(a.createdAt)}`}
+              triggerLabel={`Open ${a.username}'s answers`}
+              row={
+                <RowInside
+                  lead={
+                    <span
+                      className={`g-badge ${a.status === "waiting" ? "g-badge--caution" : "g-badge--off"}`}
+                    >
+                      {a.status === "waiting"
+                        ? "Waiting"
+                        : a.status === "denied"
+                          ? "Denied"
+                          : "Let in"}
+                    </span>
+                  }
+                  name={a.username}
+                  detail={a.answers.map((x) => x.value).join(" · ")}
+                  meta={ago(a.createdAt, now)}
+                />
+              }
+              foot={
+                a.status === "waiting" ? (
+                  <>
+                    <button type="submit" form={`deny-${a.id}`} className="g-btn g-btn--secondary">
+                      Deny
+                    </button>
+                    <button type="submit" form={`approve-${a.id}`} className="g-btn g-btn--primary">
+                      Approve
+                    </button>
+                  </>
+                ) : undefined
+              }
+            >
+              <dl className="qa">
+                {a.answers.map((x) => (
+                  <div key={x.label}>
+                    <dt>{x.label}</dt>
+                    <dd>{x.value}</dd>
+                  </div>
+                ))}
+              </dl>
+              {a.status === "waiting"
+                ? (["approve", "deny"] as const).map((op) => (
+                    <form action={requestAction} id={`${op}-${a.id}`} key={op}>
+                      <Hidden guildId={guild.id} kind="verify_decide" />
+                      <input type="hidden" name="id" value={a.id} />
+                      <input type="hidden" name="op" value={op} />
+                    </form>
+                  ))
+                : null}
+            </RecordSheet>
+          </li>
+        ))}
+      </ListRows>
+    </section>
+  ) : null;
 
   return (
     <>
@@ -750,258 +813,32 @@ export default async function GatehousePage({
         </SetupLayout>
       </TabPanel>
       <TabPanel id="verification" tabs={SECURITY_TABS}>
-        <SetupLayout index={false}>
-          {answers.length ? (
-            <section className="g-card card-col" id="answers" aria-labelledby="answers-title">
-              <div className="card-head">
-                <h2 className="card-title" id="answers-title">
-                  {waiting.length ? "Waiting for staff" : "Latest answers"}
-                </h2>
-                {waiting.length ? <span className="count">{waiting.length}</span> : null}
-                <span className="g-help">Deleted after 30 days.</span>
-              </div>
-              <ListRows tags="short">
-                {answers.map((a) => (
-                  <li key={a.id} className="rec-row">
-                    <RecordSheet
-                      id={`answers-${a.id}`}
-                      title={a.username}
-                      about={`${ANSWER_STATUS[a.status] ?? a.status}${a.decidedBy ? ` by ${a.decidedBy}` : ""}, ${formatTime(a.createdAt)}`}
-                      triggerLabel={`Open ${a.username}'s answers`}
-                      row={
-                        <RowInside
-                          lead={
-                            <span
-                              className={`g-badge ${a.status === "waiting" ? "g-badge--caution" : "g-badge--off"}`}
-                            >
-                              {a.status === "waiting"
-                                ? "Waiting"
-                                : a.status === "denied"
-                                  ? "Denied"
-                                  : "Let in"}
-                            </span>
-                          }
-                          name={a.username}
-                          detail={a.answers.map((x) => x.value).join(" · ")}
-                          meta={ago(a.createdAt, now)}
-                        />
-                      }
-                      foot={
-                        a.status === "waiting" ? (
-                          <>
-                            <button
-                              type="submit"
-                              form={`deny-${a.id}`}
-                              className="g-btn g-btn--secondary"
-                            >
-                              Deny
-                            </button>
-                            <button
-                              type="submit"
-                              form={`approve-${a.id}`}
-                              className="g-btn g-btn--primary"
-                            >
-                              Approve
-                            </button>
-                          </>
-                        ) : undefined
-                      }
-                    >
-                      <dl className="qa">
-                        {a.answers.map((x) => (
-                          <div key={x.label}>
-                            <dt>{x.label}</dt>
-                            <dd>{x.value}</dd>
-                          </div>
-                        ))}
-                      </dl>
-                      {a.status === "waiting"
-                        ? (["approve", "deny"] as const).map((op) => (
-                            <form action={requestAction} id={`${op}-${a.id}`} key={op}>
-                              <Hidden guildId={guild.id} kind="verify_decide" />
-                              <input type="hidden" name="id" value={a.id} />
-                              <input type="hidden" name="op" value={op} />
-                            </form>
-                          ))
-                        : null}
-                    </RecordSheet>
-                  </li>
-                ))}
-              </ListRows>
-            </section>
-          ) : null}
-          <AutoSaveCard
-            {...verify}
-            id="verification"
-            title="Verification"
-            saveLabel="Save verification"
-            fields={["verifyWeb"]}
-            aside={
-              verifyOn ? (
-                <RecordSheet
-                  id="post-verify"
-                  title="Post the Verify button"
-                  about="A message with the button new members press."
-                  button={{ label: "Post Verify button", small: true }}
-                  foot={
-                    <button type="submit" form="post-verify-form" className="g-btn g-btn--primary">
-                      Post it
-                    </button>
-                  }
-                >
-                  <form id="post-verify-form" action={requestAction} className="sheet-form">
-                    <Hidden guildId={guild.id} kind="post_verify_panel" />
-                    <label className="g-field" htmlFor="verify-channel">
-                      <span className="field-label">In</span>
-                      <select
-                        className="g-input"
-                        id="verify-channel"
-                        name="channelId"
-                        required
-                        defaultValue=""
-                      >
-                        <option value="" disabled>
-                          Pick a channel
-                        </option>
-                        {channels.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            #{c.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  </form>
-                </RecordSheet>
-              ) : (
-                <span className="g-badge g-badge--off">Off</span>
-              )
-            }
-            footer={
-              <SettingRows>
-                <SettingRow
-                  name="Verifying gives"
-                  help="New members press Verify in Discord to get this role."
-                  value={
-                    verifyRole ? `@${verifyRole.name}` : verifyOn ? "Deleted role" : "Nothing yet"
-                  }
-                  off={!verifyRole}
-                  warn={
-                    verifyOn && roles.length && !verifyRole
-                      ? "That role was deleted, so nobody can verify. Pick another."
-                      : null
-                  }
-                  control={
-                    <EditSheet
-                      {...verify}
-                      id="verify-role-edit"
-                      openFor="verification"
-                      title="Verifying gives"
-                      trigger={verifyOn ? "Edit" : "Pick a role"}
-                      triggerLabel={verifyOn ? "Edit the role verifying gives" : undefined}
-                      fields={["verifyRoleId"]}
-                      saveLabel="Save role"
-                      narrow
-                    >
-                      <label className="g-field" htmlFor="verifyRoleId">
-                        <span className="field-label">Role</span>
-                        <select
-                          className="g-input"
-                          id="verifyRoleId"
-                          name="verifyRoleId"
-                          defaultValue={g?.verifyRoleId ?? ""}
-                        >
-                          <option value="">Nothing: verification off</option>
-                          {roles
-                            .filter((r) => !r.managed && !isDangerousRole(r.permissions))
-                            .map((r) => (
-                              <option key={r.id} value={r.id}>
-                                @{r.name}
-                              </option>
-                            ))}
-                        </select>
-                        <span className="g-help">
-                          Roles with admin or moderation powers aren't offered.
-                        </span>
-                      </label>
-                    </EditSheet>
-                  }
-                />
-                <SettingRow
-                  id="questions"
-                  name="Questions"
-                  help="New members answer these before they get the role."
-                  value={questions.length ? `${questions.length} asked` : "None"}
-                  off={!questions.length || !verifyOn}
-                  control={
-                    <QuestionsEditor
-                      guildId={guild.id}
-                      questions={questions}
-                      intro={g?.verifyIntro ?? null}
-                      review={g?.verifyReview ?? false}
-                      channelId={g?.verifyAnswersChannelId ?? null}
-                      channels={channels}
-                      off={!verifyOn}
-                      action={saveVerifyQuestions}
-                      undo={undoChange}
-                      stamp={String(stamp)}
-                    />
-                  }
-                />
-                <SettingRow
-                  name="Accounts must be"
-                  help="How old a Discord account has to be to verify."
-                  value={minAge ? `${minAge} ${minAge === 1 ? "day" : "days"} old` : "Any age"}
-                  off={!minAge}
-                  control={
-                    <EditSheet
-                      {...verify}
-                      id="verify-age-edit"
-                      title="Accounts must be"
-                      trigger="Edit"
-                      triggerLabel="Edit how old accounts must be"
-                      fields={["verifyMinAccountAgeDays"]}
-                      saveLabel="Save"
-                      narrow
-                    >
-                      <label className="g-field" htmlFor="verifyMinAccountAgeDays">
-                        <span>At least (days old)</span>
-                        <input
-                          className="g-input"
-                          id="verifyMinAccountAgeDays"
-                          name="verifyMinAccountAgeDays"
-                          type="number"
-                          min={0}
-                          max={365}
-                          defaultValue={minAge}
-                        />
-                        <span className="g-help">0 lets any account verify.</span>
-                      </label>
-                    </EditSheet>
-                  }
-                />
-                <SettingRow
-                  name="Verify on the website"
-                  help="The button links to a page where members sign in with Discord, with a captcha if the host set one up."
-                  htmlFor="verify-web"
-                  control={
-                    <RowSwitch
-                      key={stamp}
-                      id="verify-web"
-                      name="verifyWeb"
-                      form="verification-form"
-                      defaultChecked={g?.verifyWeb ?? false}
-                    />
-                  }
-                />
-              </SettingRows>
-            }
-          >
-            <p className="g-help">
-              Keeps bots and throwaway accounts out: only people who press Verify get the role that
-              opens the rest of the server.
-            </p>
-          </AutoSaveCard>
-        </SetupLayout>
+        {waiting.length ? answersCard : null}
+        {/* Its fields are in the canvas's Verify button panel. */}
+        <form id="post-verify-form" action={requestAction} hidden>
+          <Hidden guildId={guild.id} kind="post_verify_panel" />
+        </form>
+        <VerifyFlow
+          guildId={guild.id}
+          saved={{
+            roleId: g?.verifyRoleId ?? "",
+            web: g?.verifyWeb ?? false,
+            minAge: g?.verifyMinAccountAgeDays ?? 0,
+            intro: g?.verifyIntro ?? "",
+            questions: readVerifyQuestions(g?.verifyQuestions),
+            review: g?.verifyReview ?? false,
+            channelId: g?.verifyAnswersChannelId ?? "",
+          }}
+          places={{
+            channels: channels.map((c) => ({ id: c.id, name: c.name })),
+            roles: roles.map((r) => ({
+              id: r.id,
+              name: r.name,
+              safe: !r.managed && !isDangerousRole(r.permissions),
+            })),
+          }}
+        />
+        {waiting.length ? null : answersCard}
       </TabPanel>
       <TabPanel id="antinuke" tabs={SECURITY_TABS}>
         <SetupLayout index={false}>

@@ -74,7 +74,7 @@ export function FlowPanel({
 }
 
 /** Choices as small cards with a drawing, one picked. */
-function Tiles<K extends string>({
+export function Tiles<K extends string>({
   label,
   name,
   value,
@@ -108,7 +108,7 @@ function Tiles<K extends string>({
   );
 }
 
-function RolePick({
+export function RolePick({
   label,
   value,
   onPick,
@@ -141,6 +141,41 @@ function RolePick({
         ) : null}
       </select>
     </label>
+  );
+}
+
+/** A number from 1 up, with a button on each side. */
+export function Stepper({
+  id,
+  max,
+  value,
+  onChange,
+}: {
+  id: string;
+  max: number;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const now = Number(value) || 0;
+  const set = (n: number) => onChange(String(Math.min(max, Math.max(1, n))));
+  return (
+    <div className="flow-count">
+      <button type="button" aria-label="One less" onClick={() => set(now - 1)}>
+        <FlowIcon name="minus" />
+      </button>
+      <input
+        id={id}
+        className="g-input"
+        type="number"
+        min={1}
+        max={max}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      <button type="button" aria-label="One more" onClick={() => set(now + 1)}>
+        <FlowIcon name="plus" />
+      </button>
+    </div>
   );
 }
 
@@ -246,8 +281,6 @@ export function ConditionFields({
       : c.kind === "raids_missed"
         ? WORKFLOW_LIMITS.raids
         : WORKFLOW_LIMITS.days;
-  const now = Number(c.value) || 0;
-  const set = (n: number) => onChange({ value: String(Math.min(max, Math.max(1, n))) });
   return (
     <>
       <Tiles
@@ -279,23 +312,12 @@ export function ConditionFields({
                 ? "Raids in 30 days"
                 : "Days"}
           </label>
-          <div className="flow-count">
-            <button type="button" aria-label="One less" onClick={() => set(now - 1)}>
-              <FlowIcon name="minus" />
-            </button>
-            <input
-              id="flow-number"
-              className="g-input"
-              type="number"
-              min={1}
-              max={max}
-              value={c.value}
-              onChange={(e) => onChange({ value: e.target.value })}
-            />
-            <button type="button" aria-label="One more" onClick={() => set(now + 1)}>
-              <FlowIcon name="plus" />
-            </button>
-          </div>
+          <Stepper
+            id="flow-number"
+            max={max}
+            value={c.value}
+            onChange={(value) => onChange({ value })}
+          />
         </div>
       )}
       <p className="flow-panel__note">If not, the workflow stops here and nothing else happens.</p>

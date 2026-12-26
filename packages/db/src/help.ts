@@ -101,7 +101,8 @@ export const HELP = {
       "A Verify button that gives a role, with an optional minimum account age, so newcomers only see the server once they've verified. It can also send members to a website check with a captcha.",
     steps: [
       "Make a Verified role, and hide your channels from @everyone (the AI assistant can do this for you).",
-      "Security → Verification: pick the role and the minimum account age, then post the Verify button in a channel everyone sees.",
+      "Security → Verification: press Give a role and pick it, add steps with + (account age, questions, staff approval), then save.",
+      "Press the Presses Verify card to post the button in a channel everyone sees.",
     ],
     commands: ["/verify setup"],
     keywords: "verify verification captcha gate newcomers role",

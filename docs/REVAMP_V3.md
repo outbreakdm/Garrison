@@ -104,7 +104,7 @@ The popup (`EditSheet`), the setting row (`SettingRow`), and Settings, rewards a
 When → if → then, as a readable list, written by hand or by the AI assistant: a missed raid alerts
 an officer, a proven character gets its role. Design and rules: docs/WORKFLOWS.md. The page is
 a canvas like PeakBot's flow builder: step cards joined by lines, + between them, settings beside it,
-presets, zoom, and a List view.
+presets, zoom, and a List view. Verification (Security) uses the same canvas.
 
 ## What could go wrong
 - **Data for charts.** Some pages may not store history yet (stars, applications, coins). Each phase
