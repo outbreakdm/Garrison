@@ -123,6 +123,20 @@ async function sendTo(
   await channel.send(payload);
 }
 
+/**
+ * For what else acts on a join (workflows): waits out the rest of anti-raid's window, then says
+ * whether this was an ordinary join by someone still here.
+ */
+export async function joinSettled(ctx: BotContext, member: GuildMember) {
+  const gate = await cachedGatehouseSettings(ctx, member.guild.id);
+  const window = gate.antiRaidEnabled
+    ? Math.min(gate.raidWindowSeconds * 1000, RAID_WAIT_MAX_MS)
+    : 0;
+  const left = window - (Date.now() - (member.joinedTimestamp ?? Date.now()));
+  if (left > 0) await sleep(left);
+  return !(await quiet(ctx, member.guild.id)) && member.guild.members.cache.has(member.id);
+}
+
 export async function welcomeJoin(ctx: BotContext, member: GuildMember) {
   if (member.user.bot) return;
   const { guild } = member;

@@ -34,6 +34,7 @@ import {
   voiceSettings,
   watchSettings,
   welcomeSettings,
+  workflowSettings,
 } from "../schema";
 
 /** Every settings module, in the database enum's order. */
@@ -101,6 +102,8 @@ export const EDITABLE_FIELDS = {
     "countingEnabled",
     "countingChannelId",
   ],
+  // Checked with checkWorkflows before it gets here.
+  workflows: ["workflows"],
   // Who else may use the dashboard; checked with checkAccessGrants before it gets here.
   access: ["grants", "groups"],
   // Which member pages show (docs/MEMBER_PAGES.md).
@@ -348,6 +351,7 @@ export const SETTINGS_TABLES = {
   applications: applicationSettings,
   utilities: utilitySettings,
   fun: funSettings,
+  workflows: workflowSettings,
 } as const;
 
 /** Modules whose settings row is created on first use, by the bot or the dashboard. */
@@ -374,6 +378,7 @@ const LAZY = new Set<SettingsModule>([
   "applications",
   "utilities",
   "fun",
+  "workflows",
 ]);
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -634,6 +639,12 @@ async function writeRow(tx: Tx, module: SettingsModule, guildId: string, values:
         .update(utilitySettings)
         .set(set as Partial<typeof utilitySettings.$inferInsert>)
         .where(eq(utilitySettings.guildId, guildId));
+      return;
+    case "workflows":
+      await tx
+        .update(workflowSettings)
+        .set(set as Partial<typeof workflowSettings.$inferInsert>)
+        .where(eq(workflowSettings.guildId, guildId));
       return;
     case "fun":
       await tx

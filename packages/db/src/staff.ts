@@ -231,6 +231,13 @@ export const SWITCH_AREAS = {
     actions: ["verify_decide", "post_verify_panel", "web_verify"],
     steps: [],
   },
+  workflows: {
+    label: "Workflows",
+    commands: [],
+    prefixes: ["workflow"],
+    actions: [],
+    steps: ["Workflow sweep"],
+  },
   messages: {
     label: "Scheduled messages",
     commands: [],

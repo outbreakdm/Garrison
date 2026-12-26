@@ -155,6 +155,7 @@ export const ACCESS_AREAS = {
   insights: "Insights",
   stats: "Server stats",
   fun: "Fun",
+  workflows: "Workflows",
   utilities: "Utilities",
   settings: "Settings",
 } as const;
@@ -456,6 +457,7 @@ export const SETTINGS_AREAS: Record<string, AccessArea | null> = {
   applications: "applications",
   utilities: "utilities",
   fun: "fun",
+  workflows: "workflows",
   access: null,
   members: null,
 };

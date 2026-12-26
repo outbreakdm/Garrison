@@ -16,6 +16,7 @@ import type { Guild, GuildBasedChannel, GuildMember, Message } from "discord.js"
 import type { BotContext } from "../../commands/types.js";
 import { ensureGuild } from "../../lib/guild-registry.js";
 import { onEconomyLevel } from "../economy/service.js";
+import { fireWorkflows } from "../workflows/events.js";
 import { earnedRewards, rewardProblem, XP_COOLDOWN_MS, XP_MAX, XP_MIN } from "./rules.js";
 
 const SETTINGS_TTL_MS = 60_000;
@@ -71,6 +72,13 @@ export async function celebrateLevel(
   fallback: GuildBasedChannel | null,
 ) {
   const given = member ? await grantRewards(ctx, member, level) : [];
+  fireWorkflows(ctx, {
+    event: "level_reached",
+    guild,
+    userId,
+    arg: String(level),
+    what: `level ${level}`,
+  });
   if (settings.announce === "off") return;
   const lang = await getGuildLanguage(ctx.db, guild.id);
   const text = given.length

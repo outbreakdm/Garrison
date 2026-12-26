@@ -5,7 +5,9 @@ import {
   nextOccurrence,
   readManySettings,
   readMessages,
+  readWorkflows,
   type SettingsModule,
+  workflowTargets,
 } from "@garrison/db";
 import { cache } from "react";
 import { getDb } from "./db";
@@ -185,6 +187,23 @@ const MODULES: { name: string; href: string; module: SettingsModule; check: Chec
         ? "on"
         : "off",
     }),
+  },
+  {
+    name: "Workflows",
+    href: "/workflows",
+    module: "workflows",
+    check: (v, f) => {
+      const on = readWorkflows(v.workflows).filter((w) => w.enabled);
+      if (!on.length) return { state: "off" };
+      const broken = on.find((w) => workflowTargets(w).channels.some((id) => gone(f, id)));
+      return broken
+        ? {
+            state: "blocked",
+            reason: `“${broken.name}” posts in a channel that was deleted.`,
+            fix: { to: "#workflows", action: "Pick another" },
+          }
+        : { state: "on" };
+    },
   },
   {
     name: "Voice rooms",

@@ -33,6 +33,7 @@ import type { BotContext, ButtonHandler, ModalHandler } from "../../commands/typ
 import { cardMessage, notice, ts } from "../../lib/card.js";
 import { safeText } from "../../lib/text.js";
 import { DANGEROUS_PERMISSIONS } from "../gatehouse/nuke.js";
+import { fireWorkflows } from "../workflows/events.js";
 
 /**
  * Applications and recruitment forms (best bot item 4). A panel's Apply button opens Discord's
@@ -191,6 +192,12 @@ export async function receiveApplication(
     if (sent)
       await setApplicationCard(ctx.db, row.id, { channelId: channel.id, messageId: sent.id });
   }
+  fireWorkflows(ctx, {
+    event: "application_sent",
+    guild: member.guild,
+    userId: member.id,
+    what: form.name,
+  });
   return { ok: true, message: `Thanks. Your application to ${form.name} is with the staff.` };
 }
 
@@ -253,6 +260,13 @@ export async function decideOnApplication(
     if (channel?.isTextBased())
       await channel.messages.edit(row.messageId, applicationCard(row)).catch(() => null);
   }
+  if (accept)
+    fireWorkflows(ctx, {
+      event: "application_accepted",
+      guild,
+      userId: row.userId,
+      what: row.formName,
+    });
   return {
     ok: true,
     message: accept ? `Accepted ${row.username}.${note}` : `Declined ${row.username}.`,

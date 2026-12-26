@@ -93,7 +93,11 @@ describe("attendance", () => {
     await markShowedUp(db, "group", post.id, ["host"]);
 
     // An hour on, the windows have closed: the group member nobody saw missed it.
-    expect(await closeAttendance(db, [G], minutes(60))).toEqual({ raids: 1, groups: 1 });
+    expect(await closeAttendance(db, [G], minutes(60))).toMatchObject({
+      raids: 1,
+      groups: 1,
+      missedRaids: [{ userId: "a" }],
+    });
     expect(await attendanceCandidates(db, [G], minutes(60))).toEqual([]);
 
     const summary = await attendanceSummary(db, G, minutes(-600));

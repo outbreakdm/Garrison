@@ -81,6 +81,12 @@ import { onAutomodMessage, wasRemovedByAutomod } from "./modules/watch/automod.j
 import { onPatternBlock, sweepPatterns } from "./modules/watch/patterns.js";
 import { liftExpiredBans } from "./modules/watch/service.js";
 import { welcomeJoin, welcomeLeave } from "./modules/welcome/service.js";
+import {
+  onMemberUpdate,
+  startWorkflows,
+  sweepWorkflows,
+  workflowJoin,
+} from "./modules/workflows/service.js";
 
 const env = loadEnv();
 /** Warnings and errors for the staff error log (/staff/errors), written every few seconds. */
@@ -160,6 +166,8 @@ const gameStatKeys: GameStatKeys = {
 if (!gameStatKeys.steam) logger.info("Steam stat roles are off: set STEAM_API_KEY");
 if (!gameStatKeys.riot) logger.info("League rank roles are off: set RIOT_API_KEY");
 const automodKeys = { openai: env.OPENAI_API_KEY ?? null };
+// Workflows listen to what the other modules report (modules/workflows/events.ts).
+startWorkflows();
 configureVotes({
   topgg: env.TOPGG_TOKEN ?? null,
   dbl: env.DBL_TOKEN ?? null,
@@ -382,6 +390,7 @@ client.once(Events.ClientReady, async (ready) => {
       await step("Giveaway sweep", () => sweepGiveaways(ctx, ready), SWEEP_INTERVAL_MS);
       await step("Ticket sweep", () => sweepTickets(ctx, ready), SWEEP_INTERVAL_MS);
       await step("Utilities sweep", () => sweepUtilities(ctx, ready), SWEEP_INTERVAL_MS);
+      await step("Workflow sweep", () => sweepWorkflows(ctx, ready), SWEEP_INTERVAL_MS);
       await step("Birthdays", () => sweepBirthdays(ctx, ready), SWEEP_INTERVAL_MS);
       await step("Votes", () => sweepVotes(ctx, ready), SWEEP_INTERVAL_MS);
       await step("Ledger prune", () => maybePruneLedger(ctx), SWEEP_INTERVAL_MS);
@@ -535,8 +544,15 @@ client.on(Events.GuildMemberAdd, (member) => {
     .then(() => onUtilityJoin(ctx, member))
     .catch((error) =>
       logger.warn("Roles back on rejoin failed", { guildId: member.guild.id, error }),
-    );
+    )
+    .then(() => workflowJoin(ctx, member))
+    .catch((error) => logger.warn("Workflows failed", { guildId: member.guild.id, error }));
   void onMemberJoin(ctx, member);
+});
+client.on(Events.GuildMemberUpdate, (before, after) => {
+  onMemberUpdate(ctx, before, after).catch((error) =>
+    logger.warn("Workflows failed", { guildId: after.guild.id, error }),
+  );
 });
 client.on(Events.GuildMemberRemove, (member) => {
   void onMemberLeave(ctx, member);

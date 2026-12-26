@@ -166,6 +166,7 @@ export type Module =
   | "suggestions"
   | "applications"
   | "utilities"
+  | "workflows"
   | "members"
   | "insights"
   | "access";
@@ -258,6 +259,12 @@ export const FEATURES = {
     about: "Auto-responders and /tag commands: replies to a word, a phrase or a tag",
     free: 10,
     pro: 100,
+  },
+  "workflows.count": {
+    module: "workflows",
+    about: "Workflows: when something happens, Garrison gives roles, posts or DMs by itself",
+    free: 3,
+    pro: 25,
   },
   "messages.extras": {
     module: "messages",

@@ -23,6 +23,7 @@ import { cardMessage } from "../../lib/card.js";
 import { ensureGuild } from "../../lib/guild-registry.js";
 import { safeText } from "../../lib/text.js";
 import { recordModeratorAction } from "../gatehouse/anti-nuke.js";
+import { fireWorkflows } from "../workflows/events.js";
 import { canUndo, escalationReason, hierarchyError, type MemberAction, NO_REASON } from "./copy.js";
 import { caseCard, dmCard } from "./embeds.js";
 import { pickEscalation } from "./escalation.js";
@@ -215,6 +216,14 @@ export async function applyMemberAction(
     details: req.deleteMessageSeconds ? { deleteMessageSeconds: req.deleteMessageSeconds } : {},
   });
   await postCaseLog(ctx, req.guild, settings, created);
+  fireWorkflows(ctx, {
+    event: "case_made",
+    guild: req.guild,
+    userId: req.target.id,
+    username: req.target.username,
+    arg: req.action,
+    what: req.reason ?? "No reason given",
+  });
 
   // Bans and kicks through Garrison show Garrison as the audit-log executor,
   // so count them against the moderator here or anti-nuke would never see them.

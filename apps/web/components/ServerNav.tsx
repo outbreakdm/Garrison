@@ -29,6 +29,7 @@ const GROUPS: { name: string; foot?: boolean; items: NavItem[] }[] = [
     items: [
       { id: "volt", href: "", name: "Overview", icon: "overview" },
       { id: "steel", href: "/quartermaster", name: "AI assistant", icon: "ai" },
+      { id: "steel", href: "/workflows", name: "Workflows", icon: "workflows" },
       { id: "steel", href: "/insights", name: "Insights", icon: "insights" },
     ],
   },

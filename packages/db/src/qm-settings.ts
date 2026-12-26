@@ -40,6 +40,17 @@ import {
   WELCOME_IMAGE_LINE_MAX,
   WELCOME_IMAGE_TOP,
 } from "./welcome";
+import {
+  checkWorkflows,
+  readWorkflows,
+  WORKFLOW_ACCOUNTS,
+  WORKFLOW_CONDITIONS,
+  WORKFLOW_EVENT_KEYS,
+  WORKFLOW_EVENTS,
+  WORKFLOW_LIMITS,
+  type Workflow,
+  workflowWords,
+} from "./workflows";
 
 /**
  * The settings the AI assistant may change, and how each is checked (docs/AI_ASSISTANT.md,
@@ -70,7 +81,8 @@ type Kind =
   | "shopItems"
   | "lfgTemplates"
   | "inviteLabels"
-  | "statCounters";
+  | "statCounters"
+  | "workflows";
 
 interface FieldSpec {
   label: string;
@@ -679,6 +691,16 @@ export const QM_SETTINGS = {
       },
     },
   },
+  workflows: {
+    label: "Workflows",
+    fields: {
+      workflows: {
+        label: "New workflows",
+        kind: "workflows",
+        about: `when something happens to a member, Garrison acts by itself: up to ${QM_ADD_MAX} of { name (60 characters), event, arg, conditions, steps }. event is one of ${WORKFLOW_EVENT_KEYS.join("|")}. arg: for role_given and role_taken the role id or ref (required); for level_reached a level or null for every level; for case_made warn|timeout|kick|ban or null for any; for account_linked ${Object.keys(WORKFLOW_ACCOUNTS).join("|")} or null for any; else null. conditions (${WORKFLOW_LIMITS.conditions} at most, all must hold, [] for none): { kind has_role|lacks_role, value role id or ref } or { kind account_younger|account_older (days)|level_at_least|raids_missed (in 30 days), value a number }. steps (1 to ${WORKFLOW_LIMITS.steps}, in order): { kind give_role, roleId, hours or null for good }, { kind take_role, roleId }, { kind post, channelId, text, pingRoleId or null (staff roles are fine) }, { kind dm, text }. Texts can use {user} {name} {server} {count} {what} (the level, raid, reason or topic). raid_missed needs attendance on (Pro)`,
+      },
+    },
+  },
   members: {
     label: "Member pages",
     fields: {
@@ -763,6 +785,7 @@ const KIND_TEXT: Record<Kind, string> = {
   lfgTemplates: "list of new templates (see the field)",
   inviteLabels: "list of new invite labels (see the field)",
   statCounters: "list of new counters (see the field)",
+  workflows: "list of new workflows (see the field)",
 };
 
 /**
@@ -775,6 +798,7 @@ const ADDS: Partial<Record<Kind, string>> = {
   lfgTemplates: "id",
   inviteLabels: "code",
   statCounters: "key",
+  workflows: "id",
 };
 const addKey = (module: string, field: string) => {
   const kind = spec(module)?.fields[field]?.kind;
@@ -1039,6 +1063,13 @@ const MODULES: Record<
           countingChannelId: v.countingChannelId ?? null,
         },
       };
+    },
+  },
+  workflows: {
+    read: (row) => ({ workflows: readWorkflows(row?.workflows ?? []) }),
+    check: (b, p, e) => {
+      const r = checkWorkflows(p.workflows ?? b.workflows, e, b.workflows as Workflow[]);
+      return r.ok ? { ok: true, value: { workflows: r.value } } : r;
     },
   },
   members: {
@@ -1320,9 +1351,75 @@ function shapeItems(
         template: str(r.template),
         channelId: null,
       });
+    } else if (f.kind === "workflows") {
+      const built = shapeWorkflow(r, name, one);
+      if (typeof built === "string") return built;
+      out.push(built);
     }
   }
   return { value: out };
+}
+
+type Shaped = { value: unknown } | string;
+
+/**
+ * A proposed workflow with its channels and roles checked. A role it only looks at or pings may
+ * be a staff role; one it gives or takes may not. The rest is checkWorkflows' to check.
+ */
+function shapeWorkflow(
+  r: Values,
+  name: string,
+  one: (kind: Kind, v: unknown) => Shaped,
+): Values | string {
+  const named = (v: unknown): Shaped => {
+    const x = one("staffRoles", [str(v)]);
+    return typeof x === "string" ? x : { value: (x.value as string[])[0] };
+  };
+  const rule = WORKFLOW_EVENTS[str(r.event) as keyof typeof WORKFLOW_EVENTS];
+  if (!rule) return `${name}: event is one of ${WORKFLOW_EVENT_KEYS.join(", ")}.`;
+  let arg: unknown = r.arg ?? null;
+  if (rule.arg === "role") {
+    const role = named(arg);
+    if (typeof role === "string") return role;
+    arg = role.value;
+  }
+  const list = (v: unknown) =>
+    (Array.isArray(v) ? v : []).map((x) => (x && typeof x === "object" ? (x as Values) : {}));
+  const conditions: Values[] = [];
+  for (const c of list(r.conditions)) {
+    const kind = str(c.kind);
+    const wants = WORKFLOW_CONDITIONS[kind as keyof typeof WORKFLOW_CONDITIONS]?.value;
+    const value = wants === "role" ? named(c.value) : { value: c.value };
+    if (typeof value === "string") return value;
+    conditions.push({ kind, value: value.value });
+  }
+  const steps: Values[] = [];
+  for (const s of list(r.steps)) {
+    const kind = str(s.kind);
+    const step: Values = { ...s, kind };
+    if (kind === "give_role" || kind === "take_role") {
+      const role = one("role", str(s.roleId));
+      if (typeof role === "string") return role;
+      step.roleId = role.value;
+    } else if (kind === "post") {
+      const channel = one("textChannel", str(s.channelId));
+      if (typeof channel === "string") return channel;
+      step.channelId = channel.value;
+      const ping = s.pingRoleId ? named(s.pingRoleId) : { value: null };
+      if (typeof ping === "string") return ping;
+      step.pingRoleId = ping.value;
+    }
+    steps.push(step);
+  }
+  return {
+    id: itemId(r.id),
+    name: str(r.name),
+    enabled: r.enabled !== false,
+    event: str(r.event),
+    arg,
+    conditions,
+    steps,
+  };
 }
 
 /** One proposed value in the field's shape, with channel and role refs checked. */
@@ -1490,6 +1587,10 @@ export function qmSettingValueText(
         return `${x.name}${x.game ? ` (${x.game})` : ""}: ${x.roles ?? `${x.size ?? 5} players`}`;
       if (kind === "inviteLabels")
         return `${x.code} as “${x.name}”${x.roleId ? `, gives ${name(String(x.roleId))}` : ""}`;
+      if (kind === "workflows") {
+        const w = workflowWords(x as unknown as Workflow, name);
+        return `“${x.name}”: ${w.when}${w.conditions.length ? ` and ${w.conditions.join(" and ")}` : ""} → ${w.steps.join(", then ")}`;
+      }
       const template =
         String(x.template ?? "") ||
         STAT_KINDS[x.kind as keyof typeof STAT_KINDS]?.template ||

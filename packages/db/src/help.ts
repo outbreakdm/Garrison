@@ -184,6 +184,21 @@ export const HELP = {
     modules: ["tickets"],
     keywords: "tickets support modmail help desk panel transcript",
   },
+  workflows: {
+    title: "Workflows",
+    page: "Workflows",
+    path: "/workflows",
+    about:
+      "When something happens, Garrison acts by itself: someone misses a raid and the officers get a ping, someone proves their WoW character and gets a role, a booster gets a thank-you. Each workflow has one start, up to 3 conditions and up to 5 steps (give or take a role, post in a channel, DM the member).",
+    steps: [
+      "Workflows → New workflow: pick what starts it, add conditions if you want them, then what Garrison does.",
+      "Or start from an idea on the same page, or ask the AI assistant to write one.",
+      "Recent runs on the page shows who each one ran for and what went wrong if a step failed.",
+    ],
+    modules: ["workflows"],
+    keywords:
+      "workflow workflows automation automate automatic trigger when if then action rule booster missed raid notify officers autorole",
+  },
   fun: {
     title: "Fun",
     page: "Fun",

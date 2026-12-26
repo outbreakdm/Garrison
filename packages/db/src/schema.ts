@@ -40,6 +40,7 @@ import type { StatRole } from "./stat-roles";
 import type { TicketPanel } from "./tickets";
 import type { ClearRule, Sticky } from "./utilities";
 import type { VerifyAnswer, VerifyQuestion } from "./verify-questions";
+import type { Workflow } from "./workflows";
 
 /**
  * Every table enables row-level security with no policies. The bot and the
@@ -644,6 +645,7 @@ export const settingsModule = pgEnum("settings_module", [
   "applications",
   "utilities",
   "fun",
+  "workflows",
 ]);
 
 /** Field-level before/after, e.g. { dmMembers: { from: true, to: false } }. */
@@ -2113,6 +2115,48 @@ export const funState = pgTable("fun_state", {
   birthdayHolders: text("birthday_holders").array().notNull().default(sql`'{}'::text[]`),
 }).enableRLS();
 export type FunState = typeof funState.$inferSelect;
+
+/** Workflows (workflows.ts): when something happens, if, then. The dashboard edits them. */
+export const workflowSettings = pgTable(
+  "workflow_settings",
+  {
+    guildId: text("guild_id")
+      .primaryKey()
+      .references(() => guilds.id, { onDelete: "cascade" }),
+    workflows: jsonb("workflows").$type<Workflow[]>().notNull().default(sql`'[]'::jsonb`),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check(
+      "workflows_list",
+      sql`jsonb_typeof(${t.workflows}) = 'array' AND jsonb_array_length(${t.workflows}) <= 25`,
+    ),
+  ],
+).enableRLS();
+
+/** One time a workflow ran, kept 30 days so staff can see it works. The bot writes them. */
+export const workflowRuns = pgTable(
+  "workflow_runs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    guildId: text("guild_id")
+      .notNull()
+      .references(() => guilds.id, { onDelete: "cascade" }),
+    workflowId: text("workflow_id").notNull(),
+    /** Its name then, so a run still reads right after it's renamed or deleted. */
+    workflowName: text("workflow_name").notNull(),
+    userId: text("user_id").notNull(),
+    username: text("username").notNull(),
+    /** What went wrong, in a sentence. Null: every step worked. */
+    problem: text("problem"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("workflow_runs_guild").on(t.guildId, t.createdAt),
+    index("workflow_runs_age").on(t.createdAt),
+  ],
+).enableRLS();
+export type WorkflowRun = typeof workflowRuns.$inferSelect;
 
 /** The sticky message Garrison last posted in a channel, so the next post replaces it. */
 export const stickyPosts = pgTable(

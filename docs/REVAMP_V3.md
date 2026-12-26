@@ -100,9 +100,11 @@ The popup (`EditSheet`), the setting row (`SettingRow`), and Settings, rewards a
 | Landing | Its look stays; its product pictures and four videos are redone from the new dashboard |
 | Terms, privacy, refunds, staff pages | Get phase 1's shell only |
 
-### 9. Workflows (a new feature, planned separately)
+### 9. Workflows (done)
 When → if → then, as a readable list, written by hand or by the AI assistant: a missed raid alerts
-an officer, a verified character gets its role. It needs bot work, so it isn't part of the revamp.
+an officer, a proven character gets its role. Design and rules: docs/WORKFLOWS.md. The page has its
+own place under AI assistant, a popup that reads down in order, ideas to start from and a list of
+recent runs.
 
 ## What could go wrong
 - **Data for charts.** Some pages may not store history yet (stars, applications, coins). Each phase

@@ -74,6 +74,10 @@ const sections: LegalSection[] = [
             you asked Garrison to DM you when you can vote again.
           </li>
           <li>
+            <strong>Workflows:</strong> when a server’s automatic workflow runs for you, your
+            username, which workflow it was and when, kept 30 days so its staff can see it works.
+          </li>
+          <li>
             <strong>Roles:</strong> if the server turns on “roles back on rejoin”, the roles you had
             when you left, so they can be given back if you return; and timed roles staff give you,
             with when they end.

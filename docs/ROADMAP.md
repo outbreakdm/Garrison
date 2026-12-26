@@ -353,6 +353,7 @@ then updates **Status** and the **Log** before stopping.
 | — | Ticket inbox and analytics (2026-11-28): inbox, hold, dashboard replies, ratings, analytics | **Deployed** 2026-11-28 (migration 0104 applied); the owner updates the Guild Install permissions to `1547114508022` |
 | — | Vote rewards (2026-11-28): /vote, Top.gg and DBL webhooks, coins per vote, 10 AI supplies a vote (100 a month a server), opt-in reminders, server count | **Deployed** 2026-11-29 (migration 0105 applied); the list keys come after the listings |
 | S1–S6 | Staff support tools (2026-12-02): error log with reference codes, server and user lookup, system health, kill switches, banner, alerts, blocklist, notes, privacy tools | **Deployed** 2026-12-03 (migrations 0106–0112 applied; run 47210463939) |
+| — | Dashboard revamp (2026-12-26): every page redone (`docs/REVAMP_V3.md`), plus Workflows (`docs/WORKFLOWS.md`) | **Code done**, not deployed: needs migration 0114 applied first |
 | — | Security review (2026-11-23): who can reach each page, action and route, and whether plans can be skipped | **Done**: no gaps found; a test now guards every entry point (not deployed: test only) |
 
 ## How plans work
@@ -2243,3 +2244,12 @@ Decided (2026-11-12, owner):
   first time since the revamp: folded cards look like rows that open, one spacing on every tab,
   one kind of title bar, no blank cell in the counts on phones. A page's "Needs you" note is a
   full-width strip again on wide screens. Type-check and 1,042 tests pass. Not deployed.
+- 2026-12-26: Workflows built, the last item of the revamp plan (not deployed). When one of 12 things
+  happens, if up to 3 conditions hold, then up to 5 steps: give or take a role, post in a channel, DM
+  the member. Free 3, Pro 25. Never moderates, never gives a role with staff powers, never sets off
+  another workflow, once a minute per member, and waits out anti-raid. Runs are kept 30 days. The AI
+  assistant can write them. Migration 0114 (`workflow_settings`, `workflow_runs`) **must be applied
+  before the bot or dashboard deploys**: both read the new table. Rules in `packages/db/src/workflows.ts`,
+  engine in `apps/bot/src/modules/workflows/`, page at `/servers/<id>/workflows`. Adding, editing,
+  deleting and a forced admin role checked in a local browser; the engine has tests against a stand-in
+  server, not yet tried in a real Discord server.

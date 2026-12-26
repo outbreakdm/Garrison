@@ -84,6 +84,7 @@ export * from "./repo/voice";
 export * from "./repo/votes";
 export * from "./repo/web";
 export * from "./repo/welcome";
+export * from "./repo/workflows";
 export * from "./responders";
 export * from "./role";
 export * from "./role-menus";
@@ -186,6 +187,7 @@ export type {
   WatchSettings,
   WebhookHealth,
   WebSession,
+  WorkflowRun,
 } from "./schema";
 export * as schema from "./schema";
 export * from "./server-stats";
@@ -202,3 +204,4 @@ export * from "./verify-questions";
 export * from "./voice-rooms";
 export * from "./votes";
 export * from "./welcome";
+export * from "./workflows";

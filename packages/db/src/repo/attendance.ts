@@ -89,7 +89,7 @@ export async function markShowedUp(db: Db, kind: "raid" | "group", id: string, u
 
 /** Windows that just closed: whoever wasn't seen missed it. */
 export async function closeAttendance(db: Db, guildIds: string[], now = new Date()) {
-  if (!guildIds.length) return { raids: 0, groups: 0 };
+  if (!guildIds.length) return { raids: 0, groups: 0, missedRaids: [] };
   const closedBy = new Date(now.getTime() - ATTEND_AFTER_MS);
   const notBefore = new Date(now.getTime() - ATTEND_AFTER_MS - CLOSE_WITHIN_MS);
   const raids = await db
@@ -106,7 +106,7 @@ export async function closeAttendance(db: Db, guildIds: string[], now = new Date
           and ${inArray(opsEvents.guildId, guildIds)})`,
       ),
     )
-    .returning({ userId: opsSignups.userId });
+    .returning({ userId: opsSignups.userId, eventId: opsSignups.eventId });
   const groups = await db
     .update(lfgMembers)
     .set({ attended: false })
@@ -121,7 +121,7 @@ export async function closeAttendance(db: Db, guildIds: string[], now = new Date
       ),
     )
     .returning({ userId: lfgMembers.userId });
-  return { raids: raids.length, groups: groups.length };
+  return { raids: raids.length, groups: groups.length, missedRaids: raids };
 }
 
 export interface MemberAttendance {

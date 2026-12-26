@@ -24,6 +24,7 @@ const MODULES: Record<QmSettingsModule, { href: string; on?: string; set?: strin
   tickets: { href: "/parley", set: "staffRoleIds" },
   utilities: { href: "/utilities", on: "restoreRoles" },
   fun: { href: "/fun", on: "birthdaysEnabled" },
+  workflows: { href: "/workflows", set: "workflows" },
   members: { href: "/settings", on: "publicPage" },
 };
 

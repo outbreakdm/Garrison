@@ -329,6 +329,7 @@ export const FIELD_LABELS: Record<string, string> = {
   "utilities.restoreSkipRoleIds": "Roles never given back",
   "utilities.stickies": "Sticky messages",
   "utilities.clearing": "Self-clearing channels",
+  "workflows.workflows": "Workflows",
   "fun.birthdaysEnabled": "Birthdays",
   "fun.birthdayChannelId": "Birthday channel",
   "fun.birthdayRoleId": "Birthday role",

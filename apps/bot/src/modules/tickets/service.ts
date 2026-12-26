@@ -46,6 +46,7 @@ import {
 import type { BotContext } from "../../commands/types.js";
 import { type Card, cardMessage } from "../../lib/card.js";
 import { safeText } from "../../lib/text.js";
+import { fireWorkflows } from "../workflows/events.js";
 import { askForRating } from "./inbox.js";
 import { isTicketStaff, openingCard } from "./panel.js";
 
@@ -325,6 +326,12 @@ export async function createTicket(
       content: `<@${ticket.claimedBy}> this one's yours.`,
       allowedMentions: { users: [ticket.claimedBy] },
     });
+  fireWorkflows(ctx, {
+    event: "ticket_opened",
+    guild,
+    userId: member.id,
+    what: topic.label,
+  });
   return {
     tone: "go",
     title: "Your ticket is open",

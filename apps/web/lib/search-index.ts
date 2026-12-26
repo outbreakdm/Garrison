@@ -126,6 +126,12 @@ export const SEARCH_INDEX: SearchEntry[] = [
     "stream alerts twitch youtube kick live notifications social beacon",
   ),
   page("/honors", "Starboard", null, "starboard stars best posts hall of fame highlights honors"),
+  page(
+    "/workflows",
+    "Workflows",
+    null,
+    "workflows automation automate automatic when if then trigger action",
+  ),
   page("/fun", "Fun", null, "fun games birthdays birthday counting trivia"),
   page(
     "/utilities",
@@ -247,6 +253,12 @@ export const SEARCH_ACTIONS: SearchEntry[] = [
     "Make an application form",
     "Applications",
     "new create staff apply",
+  ),
+  action(
+    "/workflows?edit=new",
+    "Make a workflow",
+    "Workflows",
+    "new create automation automatic when then",
   ),
   action("/quartermaster", "Ask the AI assistant", "AI assistant", "build set up plan"),
 ];
