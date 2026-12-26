@@ -16,7 +16,7 @@ import { getDb } from "@/lib/db";
 import { env } from "@/lib/env";
 import { readFlash } from "@/lib/flash";
 import { memberSpace } from "@/lib/member";
-import { AnswerForm } from "../../servers/[guildId]/rally/OrganizedRaid";
+import { AnswerForm } from "../../servers/[guildId]/rally/AnswerForm";
 import { playRequest } from "./actions";
 import { MyCharacters } from "./MyCharacters";
 

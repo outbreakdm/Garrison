@@ -9,7 +9,7 @@ export interface ChartPoint {
   value: number;
   /** Drawn below the baseline: leaves under joins. */
   down?: number;
-  /** The same day of the period before. */
+  /** The same day of the period before. In bars it's drawn as room behind the bar: a raid's spots. */
   before?: number;
   /** One more line in the readout: "38 members posted". */
   note?: string;
@@ -188,6 +188,12 @@ export function Chart({
                     const state = i === at ? " is-on" : "";
                     return (
                       <g key={p.label}>
+                        {compared && p.before ? (
+                          <path
+                            className="chart__room"
+                            d={column(x, base, barW, -tall(p.before), radius)}
+                          />
+                        ) : null}
                         {up ? (
                           <path
                             className={`chart__bar${state}`}

@@ -3827,31 +3827,6 @@ form[data-locked] .seg__opt:has(input:disabled) {
   border-color: var(--caution);
   background: var(--caution);
 }
-
-/* Compact: a small module on one row, settings beside the live list. */
-.compact {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
-  align-items: start;
-}
-.compact__settings,
-.compact__live {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  min-width: 0;
-}
-@media (min-width: 1100px) {
-  .compact {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  }
-}
-@media (max-width: 1099px) {
-  .compact--live-first .compact__live {
-    order: -1;
-  }
-}
 /* Nothing waiting: the appeals panel follows the cases instead of leading the page. */
 .page-split__main > .queue--quiet {
   order: 1;
@@ -7988,9 +7963,9 @@ html:has(.palette[open]) {
 .edit-sheet .ledger-text + .facts {
   margin-top: var(--space-4);
 }
-/* A member's page is named after them: phones keep the name the menu bar can't show. */
+/* Pages about one thing (a member, a raid): phones keep the name the menu bar can't show. */
 @media (max-width: 720px) {
-  .main .page-head .member-head h1 {
+  .main .page-head :is(.member-head h1, h1.own-name) {
     position: static;
     width: auto;
     height: auto;
@@ -7998,5 +7973,452 @@ html:has(.palette[open]) {
     clip-path: none;
     overflow: visible;
     white-space: normal;
+  }
+}
+
+/* === Phase 5: gaming ====================================================================== */
+/* Seats: a role's places as squares that fill up, on raids and groups alike. */
+.seat-lines {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  gap: 10px var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.seat-line {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: start;
+}
+.seat-line__name {
+  max-width: 11ch;
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 22px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.seat-line__seats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.seat-line__n {
+  color: var(--text-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 22px;
+  text-align: right;
+}
+.seat-line[data-full] .seat-line__n {
+  color: var(--go);
+  font-weight: 600;
+}
+.pip {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--accent) 24%, var(--surface));
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1;
+}
+.pip--soft {
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  color: var(--text-muted);
+}
+.pip--you {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.pip--open {
+  border: 1px solid var(--line-strong);
+  background: none;
+}
+
+.raid-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+  gap: var(--space-4);
+}
+.raid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.raid__head {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+.raid__head > .g-badge {
+  flex: none;
+}
+.raid__what {
+  flex: 1;
+  min-width: 0;
+}
+.raid__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 24px;
+  overflow-wrap: anywhere;
+}
+.raid__facts,
+.raid__note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+.raid__note {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.raid__you .g-input {
+  flex: 1 1 110px;
+}
+.raid__foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  margin-top: auto;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+.raid__foot > .act-row {
+  flex: 1 1 200px;
+}
+.raid__foot .act-row .g-input {
+  flex: 0 1 150px;
+}
+.raid__count {
+  color: var(--text-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+/* A popup's way out of the thing itself (cancel, delete) sits apart, on the left. */
+.raid__cancel {
+  margin-right: auto;
+}
+.raid__cancel[open] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.raid__rest {
+  margin: var(--space-4) 0 0;
+  font-size: 14px;
+}
+.raid__rest .field-label {
+  display: block;
+}
+.raid__bench {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-6);
+}
+.rec-words + .roster {
+  margin-top: var(--space-4);
+}
+.day-leaf {
+  display: grid;
+  flex: none;
+  width: 52px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  text-align: center;
+}
+.day-leaf__month {
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 17px;
+}
+.day-leaf__day {
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 24px;
+}
+.day-leaf__week {
+  padding-bottom: 3px;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 13px;
+}
+
+/* A raid's popup: everyone by role. */
+.roster {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: var(--space-4) var(--space-6);
+}
+.roster__col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.roster__head,
+.roster__slot {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+  justify-content: space-between;
+}
+.roster__head {
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line-strong);
+}
+.roster__slot {
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.roster__slot--you {
+  font-weight: 650;
+}
+.roster__slot--open {
+  border-bottom: 0;
+  color: var(--text-muted);
+}
+.bench-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  font-size: 14px;
+}
+.bench-row > span {
+  flex: 1 1 160px;
+}
+
+/* Marks on a raid that has run. */
+.att__title {
+  margin: var(--space-6) 0 var(--space-2);
+}
+.att-list,
+.add-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.att-list > li,
+.add-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.att-list__who,
+.add-list__who {
+  flex: 1 1 140px;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.att-list form {
+  min-width: 112px;
+  text-align: right;
+}
+.roster-pick {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+.edit-sheet__body > .notice:first-child {
+  margin-bottom: var(--space-4);
+}
+.chars__title {
+  margin: var(--space-6) 0 var(--space-2);
+}
+.roster-team__mix {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px var(--space-3);
+  align-items: center;
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.roster-team__mix strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.feed-acts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* A raid's or a group's own post, in its Discord preview. */
+.dc-post__head,
+.dc-slot {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.dc-post__head .dc-sub {
+  flex: none;
+  line-height: 22px;
+}
+.dc-slot {
+  font-size: 14px;
+}
+.dc-slot__open {
+  color: var(--dc-muted);
+}
+.dc-slot .dc-btn {
+  flex: none;
+  max-width: 60%;
+}
+.dc-btn--blurple {
+  background: #5865f2;
+}
+.dc-btn--green {
+  background: #248046;
+}
+.dc-btn--red {
+  background: #da373c;
+}
+
+/* The lineup board: who's left on one side, the groups they go into on the other. */
+.lineup-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: flex-end;
+}
+.lineup-tools .g-field {
+  width: 116px;
+}
+.lineup-tools__n {
+  color: var(--text-muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  line-height: 40px;
+}
+.lineup-tools__n strong {
+  color: var(--text);
+}
+.lineup-tools__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+.lineup-board {
+  display: grid;
+  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+.lineup-board__side {
+  display: grid;
+  gap: var(--space-3);
+}
+.lineup-board__groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+  gap: var(--space-3);
+}
+.lineup-zone {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 132px;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+.lineup-zone--side {
+  background: none;
+}
+.lineup-zone__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 14px;
+}
+.lineup-zone__n {
+  color: var(--text-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.lineup-zone[data-full] .lineup-zone__n {
+  color: var(--go);
+  font-weight: 600;
+}
+.lineup-zone__empty {
+  margin: auto;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.lineup-zone__list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lineup-chip {
+  display: grid;
+  gap: 4px;
+  padding: var(--space-2) 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  cursor: grab;
+}
+.lineup-chip:not([draggable="true"]) {
+  cursor: default;
+}
+.lineup-chip--drag {
+  opacity: 0.5;
+}
+.lineup-chip__who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  font-size: 14px;
+}
+.lineup-chip__what {
+  font-size: 12.5px;
+}
+
+/* Bars with room behind them: a raid's spots behind who took them. */
+.chart__room {
+  fill: color-mix(in srgb, var(--text-muted) 24%, var(--surface));
+}
+@media (max-width: 899px) {
+  .lineup-board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lineup-tools__buttons {
+    margin-left: 0;
+  }
+}
+@media (max-width: 560px) {
+  .roster-team__mix {
+    order: 3;
+    width: 100%;
+    margin-left: 0;
   }
 }

@@ -738,6 +738,15 @@ export async function requestAction(form: FormData) {
   const asked = field(form, "page");
   const page = PAGES.has(asked) || MEMBER_PAGE.test(asked) || TICKET_PAGE.test(asked) ? asked : "";
   const base = `/servers/${guild.id}${page ? `/${page}` : ""}`;
+  // Groups and raids: back to the tab it was asked from.
+  const tab: Record<string, string> =
+    page !== "rally"
+      ? {}
+      : /raid/.test(field(form, "kind"))
+        ? { tab: "raids" }
+        : field(form, "kind") === "post_lfg_panel"
+          ? { tab: "panel" }
+          : {};
   // Edit on the request's area (View for one that only changes the requester's own place). Acting
   // on members or the server's structure through the bot also needs a manager, or a group
   // trusted with that switch: the bot holds powers an editor may not have in Discord.
@@ -758,7 +767,7 @@ export async function requestAction(form: FormData) {
           ? "#health"
           : "#requests";
   const built = await build(form, guild.id, session.userId);
-  if (!built.ok) redirect(`${base}?${new URLSearchParams({ error: built.error })}${where}`);
+  if (!built.ok) redirect(`${base}?${new URLSearchParams({ ...tab, error: built.error })}${where}`);
   const result = await queueDashboardAction(
     await getDb(),
     guild.id,
@@ -766,7 +775,8 @@ export async function requestAction(form: FormData) {
     built.input,
   );
   wakeBot();
-  if (!result.ok) redirect(`${base}?${new URLSearchParams({ error: result.reason })}${where}`);
+  if (!result.ok)
+    redirect(`${base}?${new URLSearchParams({ ...tab, error: result.reason })}${where}`);
   // A chat message stays in the chat; other requests show their progress where they report.
-  redirect(`${base}?${new URLSearchParams({ queued: built.input.kind })}${where}`);
+  redirect(`${base}?${new URLSearchParams({ ...tab, queued: built.input.kind })}${where}`);
 }

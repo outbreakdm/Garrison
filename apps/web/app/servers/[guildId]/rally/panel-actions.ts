@@ -59,8 +59,8 @@ export async function saveLfgPanel(form: FormData): Promise<AutoResult> {
     return back(result.reason === "unchanged" ? "unchanged" : { error: "Try again in a minute." });
   return back({
     ok: before.lfgPanelMessageId
-      ? "Saved the panel. Post it again below to update the one in Discord."
-      : "Saved the panel. Post it below when it's ready.",
+      ? "Saved the panel. Post it again to update the one in Discord."
+      : "Saved the panel. Post it when it's ready.",
     changeId: result.change.id,
   });
 }

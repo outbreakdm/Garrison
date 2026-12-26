@@ -36,8 +36,13 @@ import { checkGuildAccess } from "@/lib/session";
 const UUID = /^[0-9a-f-]{36}$/;
 const text = (form: FormData, key: string) => String(form.get(key) ?? "");
 
-const back = (guildId: string, outcome: { ok: string } | { error: string }, anchor = "") =>
-  flashBack(`/servers/${guildId}/rally`, outcome, `?tab=roster${anchor ? `#${anchor}` : ""}`);
+/** `where` is a team to scroll to (team-…) or a popup to open again (member-…, add-member). */
+const back = (guildId: string, outcome: { ok: string } | { error: string }, where = "") =>
+  flashBack(
+    `/servers/${guildId}/rally`,
+    outcome,
+    `?tab=roster${where ? (where.startsWith("team-") ? `#${where}` : `&edit=${where}`) : ""}`,
+  );
 
 async function load(form: FormData) {
   const access = await checkGuildAccess(text(form, "guildId"), "editor", "rally");
@@ -125,10 +130,10 @@ export async function saveMember(form: FormData) {
   const note = checkRosterNote(form.get("note"));
   if (!UUID.test(teamId) || !isSnowflake(userId) || !isRosterStatus(status))
     return back(guild.id, { error: "That member has changed. Refresh and try again." });
-  if (!note.ok) return back(guild.id, { error: note.error }, `team-${teamId}`);
+  if (!note.ok) return back(guild.id, { error: note.error }, `member-${teamId}-${userId}`);
   const saved = await setRosterMember(db, guild.id, teamId, userId, { status, note: note.value });
   if (!saved) return back(guild.id, { error: "They're no longer on this team." }, `team-${teamId}`);
-  return back(guild.id, { ok: "Saved." }, `member-${teamId}-${userId}`);
+  return back(guild.id, { ok: "Saved." }, `team-${teamId}`);
 }
 
 export async function removeMember(form: FormData) {

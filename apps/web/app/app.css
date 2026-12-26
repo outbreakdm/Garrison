@@ -213,9 +213,6 @@ table.g-table {
 .servers a:hover .g-card {
   border-color: var(--text-muted);
 }
-.g-lfg--wide {
-  max-width: none;
-}
 .login .g-btn {
   justify-content: center;
 }
@@ -435,13 +432,6 @@ a.topbar__help:hover {
   max-width: 220px;
 }
 
-.template > summary {
-  cursor: pointer;
-}
-.template > summary {
-  list-style: none;
-}
-
 .ladder-row {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
@@ -452,49 +442,6 @@ a.topbar__help:hover {
   border-bottom: 1px solid var(--line);
 }
 
-/* Rally: roster and dashboard requests */
-.roster {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: var(--space-4);
-}
-.roster__col {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.roster__slot {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: 6px 10px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-raised);
-  font-size: 14px;
-}
-.roster__slot .mono {
-  font-size: 12px;
-}
-.roster__slot--open {
-  background: none;
-  border: 1px dashed var(--line);
-  color: var(--text-muted);
-}
-.bench-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: 14px;
-}
-.bench-row > span {
-  flex: 1 1 160px;
-}
-.raid-foot {
-  flex-wrap: wrap;
-  border-top: 1px solid var(--line);
-  padding-top: var(--space-3);
-}
 .tone-go {
   color: var(--go);
 }
@@ -620,23 +567,6 @@ a.topbar__help:hover {
 }
 
 /* Raid roster */
-.roster-member {
-  border-top: 1px solid var(--line);
-  padding-top: var(--space-2);
-}
-.roster-member > summary {
-  cursor: pointer;
-  list-style: none;
-  gap: var(--space-3);
-}
-.roster-member > summary::-webkit-details-marker {
-  display: none;
-}
-.roster-member__body {
-  margin-top: var(--space-3);
-  padding-left: var(--space-3);
-  border-left: 2px solid var(--line);
-}
 .roster-member__form {
   display: grid;
   grid-template-columns: minmax(140px, 1fr) minmax(0, 2fr) auto;
@@ -672,12 +602,6 @@ a.topbar__help:hover {
   .roster-member__form > :last-child {
     grid-column: 1 / -1;
   }
-}
-.roster-add {
-  align-items: flex-end;
-}
-.roster-team__edit > summary {
-  cursor: pointer;
 }
 
 /* Access groups */
@@ -716,120 +640,8 @@ a.topbar__help:hover {
   width: 120px;
 }
 
-/* Lineup board */
-.lineup-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-3);
-}
-.lineup-tools .g-field {
-  width: 140px;
-}
-.lineup-tools__buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-left: auto;
-}
-.lineup-board {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: var(--space-3);
-}
-.lineup-zone {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  min-height: 140px;
-  padding: var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surface);
-}
-.lineup-zone--side {
-  border-style: dashed;
-}
-.lineup-zone__list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.lineup-chip {
-  display: grid;
-  gap: 4px;
-  padding: var(--space-2);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--bg);
-  cursor: grab;
-}
-.lineup-chip--drag {
-  opacity: 0.5;
-}
-.lineup-chip__who {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.lineup-chip__what {
-  font-size: 12px;
-}
-
-/* Rally templates */
-.template > summary::-webkit-details-marker {
-  display: none;
-}
-.template__body {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-  gap: var(--space-6);
-  margin-top: var(--space-4);
-}
-.wording {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: var(--space-3);
-  margin: 0;
-  padding: var(--space-3) 0 0;
-  border: 0;
-  border-top: 1px solid var(--line);
-}
-.wording > legend {
-  padding: 0;
-}
-.wording > .g-help {
-  grid-column: 1 / -1;
-  margin: 0;
-}
-.preview__groups,
-.preview__buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.preview__buttons .g-btn {
-  pointer-events: none;
-  padding: 4px 10px;
-  font-size: 13px;
-}
 select[multiple].g-input {
   height: auto;
-}
-@media (max-width: 1099px) {
-  .template__body {
-    grid-template-columns: 1fr;
-  }
-}
-
-figure.preview {
-  margin: 0;
-}
-.template > summary .g-badge {
-  margin-left: var(--space-2);
 }
 
 /* Server list */
@@ -2501,30 +2313,6 @@ a.server-tile .server-tile__foot {
   border-radius: 50%;
   background: var(--go);
 }
-.raid-card__when {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  align-items: center;
-  margin-top: var(--space-1);
-}
-.roster__head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--line);
-}
-.roster__slot--you {
-  outline: 1px solid var(--accent-strong);
-  outline-offset: -1px;
-}
-.raid-signup {
-  padding: var(--space-3);
-  border-radius: var(--radius-md);
-  background: var(--plate);
-}
 
 /* --- Ranks: a leaderboard players want to be on ------------------------------- */
 .board {
@@ -2884,7 +2672,6 @@ a.server-tile .server-tile__foot {
 .panel::details-content,
 .card-edit::details-content,
 .confirm::details-content,
-.template::details-content,
 .sp-cat::details-content {
   block-size: 0;
   overflow-y: clip;
@@ -2895,7 +2682,6 @@ a.server-tile .server-tile__foot {
 .panel[open]::details-content,
 .card-edit[open]::details-content,
 .confirm[open]::details-content,
-.template[open]::details-content,
 .sp-cat[open]::details-content {
   block-size: auto;
 }
@@ -2990,9 +2776,6 @@ form[data-pending] [aria-busy="true"]::after {
 /* Arrivals: a player who joins, a raid signup, a new request row. On a live
    refresh only what changed is new, so only that animates. */
 .seat,
-.roster__slot {
-  animation: pop-in 0.28s var(--ease-snap) both;
-}
 .g-table tbody tr {
   animation: fade-in 0.3s var(--ease-out) both;
 }
@@ -3153,7 +2936,6 @@ form[data-pending] [aria-busy="true"]::after {
   .panel::details-content,
   .card-edit::details-content,
   .confirm::details-content,
-  .template::details-content,
   .sp-cat::details-content {
     transition-duration: 0s;
   }

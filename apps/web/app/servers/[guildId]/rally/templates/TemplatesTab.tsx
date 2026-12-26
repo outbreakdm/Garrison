@@ -5,309 +5,168 @@ import {
   PLAN_LIMITS,
   parseSlots,
   type RallyTemplate,
-  renderWording,
   TEMPLATE_PRESETS,
-  WORDING_LIMITS,
 } from "@garrison/db";
-import Link from "next/link";
-import { SlotRows } from "@/components/ListField";
-import { CheckList } from "@/components/settings";
-import { TemplateField } from "@/components/TemplateField";
+import { EmptyState } from "@/components/EmptyState";
+import { ListHead, PlusIcon } from "@/components/ListHead";
+import { RecordSheet } from "@/components/RecordSheet";
 import { getDb } from "@/lib/db";
 import { listNotifiableRoles, listTextChannels } from "@/lib/discord";
-import { contentKey, readFlash } from "@/lib/flash";
-import { slotsFromText } from "@/lib/slots";
+import { contentKey } from "@/lib/flash";
+import { undoChange } from "../../settings/actions";
 import { addTemplate, removeTemplate, saveTemplate } from "./actions";
+import { TemplatePost, TemplateSheet } from "./TemplateSheet";
 
-/** What "@" offers in the wording boxes. */
-const GROUP_VARS = [
-  { key: "role", label: "Role", about: "the role they pick, like Tank" },
-  { key: "group", label: "group", about: "the group's name, as written" },
-  { key: "Group", label: "Group", about: "the group's name, capital first" },
-];
-
-const WORDING_FIELDS = [
-  ["group", "What a group is called", "squad, party, fireteam, raid"],
-  ["join", "Join button (with roles)", "Join as {role}"],
-  ["joinAny", "Join button (no roles)", "Join"],
-  ["leave", "Leave button", "Leave"],
-  ["close", "Close button", "Close {group}"],
-  ["full", "When it fills up", "{Group}'s full."],
-  ["requirement", "Requirement label", "Item level, Rank, Power"],
-] as const;
-
-/** How a post from this template looks in Discord. Rendered on the server from saved values. */
-function Preview({ t }: { t: RallyTemplate }) {
-  const w = t.wording;
-  const slots = parseSlots(t.roles, t.size);
-  const groups = slots.ok ? slots.value : [];
-  return (
-    <figure className="g-lfg g-lfg--wide preview" aria-label={`Preview of ${t.name}`}>
-      <div className="g-lfg__head">
-        <span className="g-lfg__title">{t.game ? `${t.name} · ${t.game}` : t.name}</span>
-        <span className="g-badge g-badge--accent">Open</span>
-      </div>
-      <div className="g-lfg__meta">@host · now{w.requirement ? ` · ${w.requirement}: …` : ""}</div>
-      <div className="preview__groups">
-        {groups.map((g) => (
-          <span key={g.name || "any"} className="mono">
-            {g.name || renderWording("{Group}", w)} · 1/{g.count}
-          </span>
-        ))}
-      </div>
-      <div className="preview__buttons">
-        {groups.map((g, i) => (
-          <span
-            key={g.name || "any"}
-            className={`g-btn ${i === 0 ? "g-btn--primary" : "g-btn--secondary"}`}
-          >
-            {g.name ? renderWording(w.join, w, { role: g.name }) : renderWording(w.joinAny, w)}
-          </span>
-        ))}
-        <span className="g-btn g-btn--secondary">{renderWording(w.leave, w)}</span>
-        <span className="g-btn g-btn--danger">{renderWording(w.close, w)}</span>
-      </div>
-      <div className="g-help">
-        When full: “{renderWording(w.full, w)}”
-        {t.voice ? " and a members-only voice channel opens." : ""}
-      </div>
-    </figure>
-  );
+/** What sets a template apart, in a line. */
+function about(t: RallyTemplate, channelName: (id: string) => string | undefined) {
+  const where = t.channelIds.map((id) => `#${channelName(id) ?? "deleted-channel"}`);
+  return [
+    where.length ? `Only in ${where.join(", ")}` : "Any channel",
+    `open ${t.lifetimeHours} h`,
+    t.voice ? "voice channel when full" : "",
+    t.notifyRoleId ? "pings a role" : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 /**
- * The Templates tab of Groups and raids (it was its own page). The page around it has
- * already checked access.
+ * The Templates tab of Groups and raids: each template as the group it posts, edited in the
+ * popup. The page around it has already checked access.
  */
 export async function TemplatesTab({ guildId }: { guildId: string }) {
-  const guild = { id: guildId };
   const db = await getDb();
   const [raw, plan, channels, roles] = await Promise.all([
-    getRallyTemplates(db, guild.id),
-    getGuildPlan(db, guild.id),
-    listTextChannels(guild.id).catch(() => []),
-    listNotifiableRoles(guild.id).catch(() => []),
+    getRallyTemplates(db, guildId),
+    getGuildPlan(db, guildId),
+    listTextChannels(guildId).catch(() => []),
+    listNotifiableRoles(guildId).catch(() => []),
   ]);
   const checked = checkTemplates(raw, "pro");
   const templates = checked.ok ? checked.value : [];
   const limit = PLAN_LIMITS[plan];
   const full = templates.length >= limit.templates;
-  const flash = await readFlash();
+  const channelName = (id: string) => channels.find((c) => c.id === id)?.name;
 
   return (
     <>
-      <div className="list-head">
-        <p className="g-help">
-          Make groups fit each game: default roles, the words on every button and message, where it
-          can be posted. Players pick one with /lfg create template:.
-        </p>
-        <span className="list-head__count">
-          {templates.length} of {limit.templates} templates
-        </span>
-      </div>
-      {flash?.ok ? (
-        <div className="notice notice--ok" role="status">
-          {flash.ok}
-        </div>
-      ) : null}
-      {flash?.error ? (
-        <div className="notice" role="alert">
-          {flash.error}
-        </div>
-      ) : null}
-      {templates.length > limit.templates ? (
-        <div className="notice" role="alert">
-          This server has {templates.length} templates, but its plan includes {limit.templates}.
-          Only the first {limit.templates} can be used until you remove some or upgrade.
-        </div>
-      ) : null}
-
-      <form action={addTemplate} className="g-card card-col">
-        <input type="hidden" name="guildId" value={guild.id} />
-        <h2 className="card-title">Add a template</h2>
-        <div className="field-row">
-          <label className="g-field">
-            <span>Start from</span>
-            <select className="g-input" name="preset" defaultValue="dungeon">
-              {Object.entries(TEMPLATE_PRESETS).map(([key, p]) => (
-                <option key={key} value={key}>
-                  {p.name}
-                  {p.game ? ` (${p.game})` : ""}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="g-field">
-            <span>Name</span>
-            <input
-              className="g-input"
-              name="name"
-              maxLength={32}
-              placeholder="Keeps the preset's name"
-            />
-          </label>
-        </div>
-        <p className="g-help">
-          Presets are only a starting point: every word can be changed, so any game works.
-          {plan === "free"
-            ? ` Free servers get ${PLAN_LIMITS.free.templates} templates; Garrison Pro gets ${PLAN_LIMITS.pro.templates} and role notifications.`
-            : ""}
-        </p>
-        <button type="submit" className="g-btn g-btn--primary" disabled={full}>
-          {full ? `${limit.templates} of ${limit.templates} templates used` : "Add template"}
-        </button>
-      </form>
-
-      {templates.map((t) => (
-        <details className="g-card template" id={t.id} key={`${t.id}-${contentKey(t)}`}>
-          <summary className="row-between">
-            <span>
-              <strong>{t.name}</strong>
-              {t.game ? <span className="muted"> · {t.game}</span> : null}
-              {t.isDefault ? <span className="g-badge g-badge--accent"> Default</span> : null}
-            </span>
-            <span className="g-help">Edit</span>
-          </summary>
-          <div className="template__body">
-            <form action={saveTemplate} className="card-col">
-              <input type="hidden" name="guildId" value={guild.id} />
-              <input type="hidden" name="templateId" value={t.id} />
-              <div className="field-row">
-                <label className="g-field">
-                  <span>Name</span>
-                  <input
-                    className="g-input"
-                    name="name"
-                    maxLength={32}
-                    required
-                    defaultValue={t.name}
-                  />
-                </label>
-                <label className="g-field">
-                  <span>Game</span>
-                  <input
-                    className="g-input"
-                    name="game"
-                    maxLength={40}
-                    defaultValue={t.game ?? ""}
-                  />
-                </label>
-              </div>
-              <div className="field-row">
-                <fieldset className="g-field checklist">
-                  <legend className="checklist__legend">Roles and counts</legend>
-                  <SlotRows defaultSlots={slotsFromText(t.roles)} />
-                </fieldset>
-                <label className="g-field">
-                  <span>Or a size (no roles)</span>
-                  <input
-                    className="g-input"
-                    name="size"
-                    type="number"
-                    min={2}
-                    max={40}
-                    defaultValue={t.size ?? ""}
-                  />
-                </label>
-              </div>
-              <fieldset className="wording">
-                <legend className="g-label">Wording</legend>
-                {WORDING_FIELDS.map(([key, label, hint]) => (
-                  <div className="g-field" key={key}>
-                    <span aria-hidden="true">{label}</span>
-                    <TemplateField
-                      vars={GROUP_VARS}
-                      hideChips
-                      aria-label={label}
-                      name={`w_${key}`}
-                      maxLength={WORDING_LIMITS[key]}
-                      defaultValue={t.wording[key] ?? ""}
-                      placeholder={hint}
-                    />
-                  </div>
-                ))}
-                <p className="g-help">
-                  Type @ in a box to add the role, or the group's name (lower or capital first
-                  letter). Plain text only: no mentions, links or markdown.
-                </p>
-              </fieldset>
-              <div className="field-row">
-                <label className="g-field">
-                  <span>Posts stay open (hours after start)</span>
-                  <input
-                    className="g-input"
-                    name="lifetimeHours"
-                    type="number"
-                    min={1}
-                    max={12}
-                    defaultValue={t.lifetimeHours}
-                  />
-                </label>
-                <CheckList
-                  name="channelIds"
-                  label="Only in these channels"
-                  value={t.channelIds}
-                  options={channels.map((c) => ({ id: c.id, label: `#${c.name}` }))}
-                  help={<>None selected: any channel.</>}
-                />
-              </div>
+      <ListHead
+        title="Templates"
+        count={`${templates.length} of ${limit.templates}`}
+        action={
+          <RecordSheet
+            id="new-template"
+            openFor="new-template"
+            title="New template"
+            about="A starting point: every word can be changed next, so any game works."
+            button={{
+              label: (
+                <>
+                  <PlusIcon /> New template
+                </>
+              ),
+              primary: true,
+              disabled: full ? `This plan has ${limit.templates} templates.` : undefined,
+            }}
+            foot={
+              <button type="submit" form="new-template-form" className="g-btn g-btn--primary">
+                Add and edit
+              </button>
+            }
+          >
+            <form action={addTemplate} id="new-template-form" className="sheet-form">
+              <input type="hidden" name="guildId" value={guildId} />
               <label className="g-field">
-                <span>Notify a role when a post goes up {plan === "pro" ? "" : "(Pro)"}</span>
-                <select
-                  className="g-input"
-                  name="notifyRoleId"
-                  defaultValue={t.notifyRoleId ?? ""}
-                  disabled={!limit.notifyRole}
-                >
-                  <option value="">Nobody</option>
-                  {roles.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      @{r.name}
-                      {r.mentionable ? "" : " (not mentionable)"}
+                <span>Start from</span>
+                <select className="g-input" name="preset" defaultValue="dungeon">
+                  {Object.entries(TEMPLATE_PRESETS).map(([key, p]) => (
+                    <option key={key} value={key}>
+                      {p.name}
+                      {p.game ? ` (${p.game})` : ""}
                     </option>
                   ))}
                 </select>
-                <span className="g-help">
-                  At most once every 15 minutes per template. The role must be mentionable, or
-                  Garrison needs Mention Everyone.
-                </span>
               </label>
-              <label className="check">
-                <input type="checkbox" name="voice" defaultChecked={t.voice} />
-                <span>Open a members-only voice channel when it fills</span>
+              <label className="g-field">
+                <span>Name</span>
+                <input
+                  className="g-input"
+                  name="name"
+                  maxLength={32}
+                  placeholder="Keeps the starting point's name"
+                />
               </label>
-              <label className="check">
-                <input type="checkbox" name="isDefault" defaultChecked={t.isDefault} />
-                <span>Use when /lfg create names no template</span>
-              </label>
-              <button type="submit" className="g-btn g-btn--primary">
-                Save {t.name}
-              </button>
+              {plan === "free" ? (
+                <p className="g-help">
+                  Free has {PLAN_LIMITS.free.templates} templates. Pro has{" "}
+                  {PLAN_LIMITS.pro.templates}, and can ping a role when a group goes up.
+                </p>
+              ) : null}
             </form>
-            <div className="card-col">
-              <span className="g-label">Preview</span>
-              <Preview t={t} />
-              <form action={removeTemplate}>
-                <input type="hidden" name="guildId" value={guild.id} />
-                <input type="hidden" name="templateId" value={t.id} />
-                <button type="submit" className="g-btn g-btn--ghost">
-                  Remove {t.name}
-                </button>
-              </form>
-            </div>
-          </div>
-        </details>
-      ))}
-      {templates.length === 0 ? (
-        <div className="g-card muted">
-          No templates yet. Without one, /lfg create uses Garrison's standard wording.
+          </RecordSheet>
+        }
+      />
+      <p className="g-help">
+        Roles, button words and channels for each game. Members pick one with{" "}
+        <code>/lfg create</code>.
+      </p>
+      {templates.length > limit.templates ? (
+        <div className="notice" role="alert">
+          This server has {templates.length} templates, but its plan includes {limit.templates}.
+          Only the first {limit.templates} can be used until you delete some or upgrade.
         </div>
       ) : null}
-      <p className="g-help">
-        Every change is in{" "}
-        <Link href={`/servers/${guild.id}/settings#history`}>Settings history</Link> and can be
-        undone. Posts already up keep the wording they were posted with.
-      </p>
+      {templates.length ? (
+        <div className="menu-tiles">
+          {templates.map((t) => {
+            const slots = parseSlots(t.roles, t.size);
+            return (
+              <article className="g-card menu-tile" key={t.id} aria-label={t.name}>
+                <div className="menu-tile__look" aria-hidden="true">
+                  <TemplatePost
+                    name={t.name}
+                    game={t.game}
+                    slots={slots.ok ? slots.value : []}
+                    wording={t.wording}
+                    channel={channelName(t.channelIds[0] ?? "")}
+                  />
+                </div>
+                <div className="menu-tile__text">
+                  <h3 className="menu-tile__name">{t.name}</h3>
+                  {t.isDefault ? <span className="g-badge g-badge--accent">Default</span> : null}
+                  <p className="menu-tile__facts">{about(t, channelName)}</p>
+                </div>
+                <div className="menu-tile__foot">
+                  <TemplateSheet
+                    guildId={guildId}
+                    template={t}
+                    channels={channels.map((c) => ({ id: c.id, name: c.name }))}
+                    roles={roles.map((r) => ({
+                      id: r.id,
+                      name: r.name,
+                      mentionable: Boolean(r.mentionable),
+                    }))}
+                    canNotify={limit.notifyRole}
+                    action={saveTemplate}
+                    undo={undoChange}
+                    remove={removeTemplate}
+                    stamp={contentKey(t)}
+                  />
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      ) : (
+        <EmptyState
+          mark="groups"
+          title="No templates yet"
+          headingLevel={3}
+          action={{ label: "New template", href: "?tab=templates&edit=new-template" }}
+        >
+          Without one, groups use Garrison's standard words and no roles.
+        </EmptyState>
+      )}
     </>
   );
 }

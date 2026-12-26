@@ -8,15 +8,16 @@ import {
   getVoiceRooms,
 } from "@garrison/db";
 import { redirect } from "next/navigation";
-import type { AutoResult } from "@/lib/autosave";
+import { type AutoResult, ownedFields } from "@/lib/autosave";
 import { getDb } from "@/lib/db";
 import { getServerLayout } from "@/lib/discord";
 import { answer, type Outcome } from "@/lib/outcome";
 import { checkGuildAccess } from "@/lib/session";
 
 /**
- * Voice room settings. Re-checks access and the plan, and that every channel is a voice
- * channel (or category) in this server.
+ * Voice room settings, from the page's switches or a row's popup: each sends only its own
+ * fields (`_fields`). Re-checks access and the plan, and that every channel is a voice channel
+ * (or category) in this server.
  */
 export async function saveVoiceRooms(form: FormData): Promise<AutoResult> {
   const access = await checkGuildAccess(String(form.get("guildId") ?? ""), "editor", "voice");
@@ -36,17 +37,26 @@ export async function saveVoiceRooms(form: FormData): Promise<AutoResult> {
       .map((c) => c.id),
   );
   const categories = new Set(layout.categories.map((c) => c.id));
+  const own = ownedFields(form);
+  const take = (k: string) => !own || own.has(k);
   const raw = {
-    enabled: form.get("enabled") === "on",
-    creatorChannelIds: form.getAll("creatorChannelIds").map(String),
-    nameTemplate: String(form.get("nameTemplate") ?? "") || null,
-    userLimit: Number(form.get("userLimit") ?? 0),
-    categoryId: String(form.get("categoryId") ?? "") || null,
-    controls: form.get("controls") === "on",
+    enabled: take("enabled") ? form.get("enabled") === "on" : before.enabled,
+    creatorChannelIds: take("creatorChannelIds")
+      ? form.getAll("creatorChannelIds").map(String)
+      : before.creatorChannelIds,
+    nameTemplate: take("nameTemplate")
+      ? String(form.get("nameTemplate") ?? "") || null
+      : before.nameTemplate,
+    userLimit: take("userLimit") ? Number(form.get("userLimit") ?? 0) : before.userLimit,
+    categoryId: take("categoryId")
+      ? String(form.get("categoryId") ?? "") || null
+      : before.categoryId,
+    controls: take("controls") ? form.get("controls") === "on" : before.controls,
   };
-  if (!raw.creatorChannelIds.every((id) => voice.has(id)))
+  // Only what was picked now: a channel deleted since doesn't block the other settings.
+  if (take("creatorChannelIds") && !raw.creatorChannelIds.every((id) => voice.has(id)))
     return back({ error: "Pick voice channels from this server's list." });
-  if (raw.categoryId && !categories.has(raw.categoryId))
+  if (take("categoryId") && raw.categoryId && !categories.has(raw.categoryId))
     return back({ error: "Pick a category from this server's list." });
   const checked = checkVoiceRooms(raw, entitlements(plan), before);
   if (!checked.ok) return back({ error: checked.error });
@@ -60,9 +70,12 @@ export async function saveVoiceRooms(form: FormData): Promise<AutoResult> {
   if (!result.ok)
     return back(result.reason === "unchanged" ? "unchanged" : { error: "Try again in a minute." });
   return back({
-    ok: checked.value.enabled
-      ? "Saved. Joining a creator channel now makes a room, within a few seconds of the change."
-      : "Saved. Voice rooms are off; rooms already open close when they empty.",
+    ok:
+      own && !own.has("enabled") && !own.has("creatorChannelIds")
+        ? "Saved. New rooms use it."
+        : checked.value.enabled
+          ? "Saved. Joining a creator channel makes a room within a few seconds."
+          : "Saved. Voice rooms are off; rooms already open close when they empty.",
     changeId: result.change.id,
   });
 }

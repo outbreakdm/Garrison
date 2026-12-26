@@ -1,6 +1,6 @@
 # Revamp v3: the whole dashboard, at the level of PeakBot's December update
 
-Written 2026-12-26, approved the same day. Phases 0 to 4 are done; phase 5 is next. Builds on `PEAK_REVIEW_2026-12.md` (what we
+Written 2026-12-26, approved the same day. Phases 0 to 5 are done; phase 6 is next. Builds on `PEAK_REVIEW_2026-12.md` (what we
 saw) and replaces its build order. The rule stands: match how well it's made, never PeakBot's
 brand, words, art or exact pages.
 
@@ -70,7 +70,7 @@ The popup (`EditSheet`), the setting row (`SettingRow`), and Settings, rewards a
 | Security | Protections as rows with their state; anti-raid, anti-nuke, verification and backups in popups. Lockdown stays one press, never in a popup |
 | Logs | Filters for channel, date and who did it; counts on top; an event opens in place |
 
-### 5. Gaming (PeakBot has none of this, so it should be the best-looking part)
+### 5. Gaming (PeakBot has none of this, so it should be the best-looking part) (done)
 | Page | Change |
 |---|---|
 | Groups and raids | Signups against spots chart; raids as cards with their roster filling up; create and edit in the popup beside the Discord post |

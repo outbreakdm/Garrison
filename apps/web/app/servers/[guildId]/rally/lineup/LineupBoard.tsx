@@ -73,12 +73,19 @@ export function LineupBoard({
     if (userId) move(userId, w);
     setDragging(null);
   };
-  const zones: { where: Where; title: string }[] = [
+  const sides: { where: Where; title: string }[] = [
     { where: null, title: "Not placed" },
-    ...Array.from({ length: groups.count }, (_, i) => ({ where: i + 1, title: `Group ${i + 1}` })),
     { where: "bench", title: "Bench" },
   ];
-
+  const numbered = Array.from({ length: groups.count }, (_, i) => ({
+    where: i + 1,
+    title: `Group ${i + 1}`,
+  }));
+  const zones: { where: Where; title: string }[] = [
+    ...sides.slice(0, 1),
+    ...numbered,
+    ...sides.slice(1),
+  ];
   const chip = (p: LineupPlayer) => (
     <li
       key={p.userId}
@@ -119,8 +126,45 @@ export function LineupBoard({
     </li>
   );
 
+  const seated = numbered.reduce((n, z) => n + inPlace(z.where).length, 0);
+  const column = (z: { where: Where; title: string }) => {
+    const here = inPlace(z.where);
+    const roles = slots
+      .map((s) => ({ name: s.name, n: here.filter((p) => p.role === s.name).length }))
+      .filter((r) => r.n);
+    const group = typeof z.where === "number";
+    return (
+      <section
+        key={keyOf(z.where)}
+        className={`lineup-zone${group ? "" : " lineup-zone--side"}`}
+        data-full={group && here.length >= groups.size ? "" : undefined}
+        aria-label={z.title}
+        onDragOver={(e) => canEdit && e.preventDefault()}
+        onDrop={drop(z.where)}
+      >
+        <div className="lineup-zone__head">
+          <strong>{z.title}</strong>
+          <span className="lineup-zone__n">
+            {here.length}
+            {group ? `/${groups.size}` : ""}
+          </span>
+        </div>
+        {group && roles.length ? (
+          <span className="g-help">{roles.map((r) => `${r.n} ${r.name}`).join(" · ")}</span>
+        ) : null}
+        {here.length ? (
+          <ul className="lineup-zone__list">{here.map(chip)}</ul>
+        ) : (
+          <p className="lineup-zone__empty">
+            {z.where === null ? "Everyone has a place." : canEdit ? "Drag someone here." : "Empty."}
+          </p>
+        )}
+      </section>
+    );
+  };
+
   return (
-    <form action={save} className="card-col">
+    <form action={save} className="g-card card-col lineup">
       <input type="hidden" name="guildId" value={guildId} />
       <input type="hidden" name="eventId" value={eventId} />
       <input type="hidden" name="places" value={sent} />
@@ -157,6 +201,9 @@ export function LineupBoard({
             }}
           />
         </label>
+        <span className="lineup-tools__n">
+          <strong>{seated}</strong> of {groups.count * groups.size} placed
+        </span>
         {canEdit ? (
           <div className="lineup-tools__buttons">
             <button type="button" className="g-btn g-btn--secondary" onClick={fill}>
@@ -174,40 +221,9 @@ export function LineupBoard({
           </div>
         ) : null}
       </div>
-      <p className="g-help">
-        Drag people between columns, or use the menu under each name. Fill by role puts Coming
-        first, then Late, then Tentative, up to each role's count, and spreads each role across the
-        groups. Save and post shows the groups on the raid's card and pings the players picked;
-        anyone not in a group sits on the bench.
-      </p>
       <div className="lineup-board">
-        {zones.map((z) => {
-          const here = inPlace(z.where);
-          const roles = slots
-            .map((s) => ({ name: s.name, n: here.filter((p) => p.role === s.name).length }))
-            .filter((r) => r.n);
-          return (
-            <section
-              key={keyOf(z.where)}
-              className={`lineup-zone${typeof z.where === "number" ? "" : " lineup-zone--side"}`}
-              aria-label={z.title}
-              onDragOver={(e) => canEdit && e.preventDefault()}
-              onDrop={drop(z.where)}
-            >
-              <div className="row-between lineup-zone__head">
-                <span className="g-label">{z.title}</span>
-                <span className="mono">
-                  {here.length}
-                  {typeof z.where === "number" ? ` / ${groups.size}` : ""}
-                </span>
-              </div>
-              {roles.length ? (
-                <span className="g-help">{roles.map((r) => `${r.n} ${r.name}`).join(" · ")}</span>
-              ) : null}
-              <ul className="lineup-zone__list">{here.map(chip)}</ul>
-            </section>
-          );
-        })}
+        <div className="lineup-board__side">{sides.map(column)}</div>
+        <div className="lineup-board__groups">{numbered.map(column)}</div>
       </div>
       {cant.length ? (
         <p className="g-help">Can't make it: {cant.map((p) => p.name).join(", ")}.</p>

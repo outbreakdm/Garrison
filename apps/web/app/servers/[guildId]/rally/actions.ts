@@ -14,9 +14,11 @@ import {
   setRaidAttendance,
 } from "@garrison/db";
 import { redirect } from "next/navigation";
+import type { AutoResult } from "@/lib/autosave";
 import { wakeBot } from "@/lib/bot";
 import { getDb } from "@/lib/db";
 import { listTextChannels } from "@/lib/discord";
+import { answer, type Outcome } from "@/lib/outcome";
 import { callSignupsForm, createRaidForm, moveSignupForm } from "@/lib/rally-schema";
 import { isSnowflake } from "@/lib/security";
 import { checkGuildAccess } from "@/lib/session";
@@ -29,8 +31,9 @@ import { slotsText } from "@/lib/slots";
  * named in the form, because that value comes from the browser.
  */
 
+/** Back to the Raids tab: everything queued here is about a raid. */
 const back = (guildId: string, query: Record<string, string>) =>
-  redirect(`/servers/${guildId}/rally?${new URLSearchParams(query)}`);
+  redirect(`/servers/${guildId}/rally?${new URLSearchParams({ tab: "raids", ...query })}`);
 
 async function authorize(form: FormData) {
   const access = await checkGuildAccess(String(form.get("guildId") ?? ""), "editor", "rally");
@@ -69,19 +72,18 @@ export async function setCalendarFeed(form: FormData) {
     guild.id,
     on ? randomBytes(24).toString("base64url") : null,
   );
-  redirect(`/servers/${guild.id}/rally?calendar=${on ? "on" : "off"}#calendar`);
+  redirect(`/servers/${guild.id}/rally?tab=calendar`);
 }
 
-const toAttendance = (guildId: string, query: Record<string, string>) =>
-  redirect(`/servers/${guildId}/rally?${new URLSearchParams(query)}#attendance`);
-
 /** Track attendance from voice (Pro). A server back on Free can still turn it off. */
-export async function saveAttendance(form: FormData) {
+export async function saveAttendance(form: FormData): Promise<AutoResult> {
   const { session, guild } = await authorize(form);
+  const done = (outcome: Outcome) =>
+    answer(form, `/servers/${guild.id}/rally`, outcome, "?tab=raids#attendance");
   const db = await getDb();
   const on = form.get("trackAttendance") === "on";
   if (on && !entitlements(await getGuildPlan(db, guild.id))["ops.attendance"])
-    toAttendance(guild.id, { error: "pro" });
+    return done({ error: "Attendance is part of Garrison Pro. Nothing was saved." });
   const result = await applySettingsChange(db, {
     guildId: guild.id,
     module: "ops",
@@ -89,7 +91,12 @@ export async function saveAttendance(form: FormData) {
     userId: session.userId,
     username: session.username,
   });
-  toAttendance(guild.id, result.ok ? { attendance: "saved" } : { error: "invalid" });
+  if (!result.ok)
+    return done(result.reason === "unchanged" ? "unchanged" : { error: "Try again in a minute." });
+  return done({
+    ok: on ? "Attendance is tracked from the next raid or group." : "Attendance is off.",
+    changeId: result.change.id,
+  });
 }
 
 /** Staff correct one mark on a raid that has started (Pro). */
@@ -97,7 +104,7 @@ export async function markAttendance(form: FormData) {
   const { guild } = await authorize(form);
   const db = await getDb();
   if (!entitlements(await getGuildPlan(db, guild.id))["ops.attendance"])
-    toAttendance(guild.id, { error: "pro" });
+    back(guild.id, { error: "attendance_pro" });
   const eventId = String(form.get("eventId") ?? "");
   const userId = String(form.get("userId") ?? "");
   const mark = String(form.get("mark") ?? "");
@@ -107,7 +114,8 @@ export async function markAttendance(form: FormData) {
     /^[0-9a-f-]{36}$/.test(eventId) &&
     isSnowflake(userId) &&
     (await setRaidAttendance(db, guild.id, eventId, userId, value));
-  toAttendance(guild.id, ok ? { attendance: "marked" } : { error: "not_found" });
+  // Back into the raid's popup: there's usually more than one mark to correct.
+  back(guild.id, ok ? { edit: `att-${eventId}` } : { error: "not_found" });
 }
 
 export async function requestCreateRaid(form: FormData) {

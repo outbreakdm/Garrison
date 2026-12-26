@@ -2195,3 +2195,14 @@ Decided (2026-11-12, owner):
   old case, log and moderation-form styles are gone. Checked in a local preview (desktop, phone, both
   themes, viewer, empty server; saving and Undo). Not tried: warning, banning, undoing, locking or
   restoring in a real Discord. Next: phase 5, Groups and raids, lineup, templates, Voice rooms.
+- 2026-12-26: Revamp phase 5, gaming (not deployed). Raids and groups are cards whose seats fill up role
+  by role (`RaidCard`, `GroupCard`, `SeatLine`); a raid opens in place with everyone by role, the bench,
+  a call for signups, the lineup and canceling. New raid and Post a group are popups beside the card
+  Garrison posts, drawn from what's typed (`PostPreview`). Signups against spots chart (`raidFill`);
+  attendance is a switch with Undo, its marks in each raid's popup. Roster: teams with their role
+  make-up, a member opens with status, note and characters. Templates are tiles with a live preview, and
+  save with Undo. The panel, calendar link and Voice rooms are rows with popups; `saveVoiceRooms` saves
+  only the fields a form owns. Lineup board: unplaced and bench on one side, groups on the other. Old
+  links (`?create=1`, `?post=1`) open the popups. `OrganizedRaid` and `CompactLayout` are gone. Checked
+  in a local preview (desktop, phone, both themes, viewer, empty server; saving). Not tried: posting in
+  a real Discord. Next: phase 6, tickets, applications, messages, stream alerts, server stats.

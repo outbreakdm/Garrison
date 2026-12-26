@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gt, gte, inArray, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gt, gte, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import type { Db } from "../client";
 import {
   economyLedger,
@@ -6,6 +6,8 @@ import {
   giveaways,
   ledgerEvents,
   modCases,
+  opsEvents,
+  opsSignups,
   starboardPosts,
   suggestions,
 } from "../schema";
@@ -190,4 +192,48 @@ export async function ledgerByDay(
     if (day) day[r.type] = r.n;
   }
   return out;
+}
+
+/**
+ * The latest raids by start time, soonest-to-run last, with the spots each has and how many
+ * are taken: seated in a simple raid, coming or late in an organized one. Canceled ones are out.
+ */
+export async function raidFill(db: Db, guildId: string, limit: number) {
+  const raids = await db
+    .select({
+      id: opsEvents.id,
+      title: opsEvents.title,
+      startsAt: opsEvents.startsAt,
+      timezone: opsEvents.timezone,
+      slots: opsEvents.slots,
+      style: opsEvents.style,
+    })
+    .from(opsEvents)
+    .where(and(eq(opsEvents.guildId, guildId), ne(opsEvents.status, "cancelled")))
+    .orderBy(desc(opsEvents.startsAt))
+    .limit(limit);
+  if (!raids.length) return [];
+  const taken = await db
+    .select({
+      id: opsSignups.eventId,
+      seated: sql<number>`count(*) filter (where not ${opsSignups.bench})::int`,
+      coming: sql<number>`count(*) filter (where ${opsSignups.availability} in ('coming', 'late'))::int`,
+    })
+    .from(opsSignups)
+    .where(
+      and(
+        inArray(
+          opsSignups.eventId,
+          raids.map((r) => r.id),
+        ),
+        isNull(opsSignups.leftAt),
+      ),
+    )
+    .groupBy(opsSignups.eventId);
+  const by = new Map(taken.map((t) => [t.id, t]));
+  return raids.reverse().map(({ slots, style, ...r }) => ({
+    ...r,
+    spots: slots.reduce((n, s) => n + s.count, 0),
+    signed: (style === "organized" ? by.get(r.id)?.coming : by.get(r.id)?.seated) ?? 0,
+  }));
 }

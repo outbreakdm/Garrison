@@ -2,8 +2,8 @@
 
 import { blankCard, LFG_PANEL, LFG_PANEL_BUTTONS, parseSlots } from "@garrison/db/cards";
 import { useState } from "react";
-import { AutoSaveCard, useSaveSignal } from "@/components/AutoSave";
 import { CardPreview, PreviewButtons } from "@/components/cards/CardPreview";
+import { EditSheet } from "@/components/EditSheet";
 import { FormPreview, type FormPreviewField } from "@/components/panels/FormPreview";
 import { PanelWords } from "@/components/panels/PanelWords";
 import { Switch } from "@/components/settings";
@@ -60,24 +60,51 @@ function formFor(t: PanelTemplate | null): FormPreviewField[] {
   ];
 }
 
+/** The panel as members see it, with a button per template. */
+export function LfgPanelPreview({
+  words,
+  labels,
+  channel,
+}: {
+  words: { title: string; body: string };
+  labels: string[];
+  channel: string | null;
+}) {
+  return (
+    <CardPreview
+      card={{
+        ...blankCard(words.title.trim() || LFG_PANEL.title),
+        blocks: words.body.trim() ? [{ kind: "text" as const, text: words.body }] : [],
+      }}
+      channel={channel}
+      names={NO_NAMES}
+      controls={<PreviewButtons labels={labels.map((label) => ({ label, emoji: null }))} />}
+    />
+  );
+}
+
 /**
- * The LFG panel as a panel that saves itself: its words, which templates get a button, the
- * "Something else" button and whether it follows the groups down the channel; beside it, the
- * panel and the first button's form as members see them.
+ * The LFG panel's words, which templates get a button, the "Something else" button and whether
+ * it follows the groups down the channel; beside it, the panel and the first button's form.
  */
 export function LfgPanelEditor(props: Props) {
   return (
-    <AutoSaveCard
-      id="lfg-panel"
+    <EditSheet
+      id="lfg-panel-edit"
+      openFor="lfg-panel"
       title="LFG panel"
+      about="Each button opens a short form, and the group goes up in the same channel."
+      trigger="Edit"
+      triggerLabel="Edit the LFG panel"
       action={props.action}
       undo={props.undo}
       guildId={props.guildId}
       stamp={props.stamp}
-      saveLabel="Save the panel"
+      saveLabel="Save panel"
+      lazy
     >
       <PanelFields {...props} />
-    </AutoSaveCard>
+    </EditSheet>
   );
 }
 
@@ -92,7 +119,6 @@ function PanelFields({
   const [words, setWords] = useState({ title: saved.title, body: saved.body });
   const [picked, setPicked] = useState<string[]>(savedPicked);
   const [other, setOther] = useState(savedOther);
-  const signal = useSaveSignal<HTMLDivElement>(JSON.stringify({ words, picked, other }));
   // In the server's order, as the panel shows them.
   const shown = templates.filter((t) => picked.includes(t.id));
   const full = picked.length >= LFG_PANEL_BUTTONS;
@@ -100,23 +126,14 @@ function PanelFields({
     !shown.length && !other ? "Pick a template, or keep the Something else button." : null;
   const first = shown[0] ?? null;
 
-  const card = {
-    ...blankCard(words.title.trim() || LFG_PANEL.title),
-    blocks: words.body.trim() ? [{ kind: "text" as const, text: words.body }] : [],
-  };
-
   return (
-    <div ref={signal} className="editor-layout editor-layout--fit" data-hold={blocked ?? undefined}>
+    <div className="sheet-split" data-hold={blocked ?? undefined}>
       <input
         type="hidden"
         name="lfgPanelTemplates"
         value={JSON.stringify(shown.map((t) => t.id))}
       />
-      <div className="editor-fields">
-        <p className="g-help">
-          Post it in your LFG channel. Each button opens a short form for that template, and the
-          group goes up in the same channel with its Join buttons.
-        </p>
+      <div className="sheet-form">
         <PanelWords
           names={{ title: "lfgPanelTitle", body: "lfgPanelBody" }}
           value={words}
@@ -185,32 +202,19 @@ function PanelFields({
           label="Keep the panel at the bottom"
           help="Garrison posts it again under each new group in its channel, so it's always the last message."
         />
-        {blocked ? (
-          <p className="g-help g-help--warn" role="status">
-            {blocked} Nothing saves until then.
-          </p>
-        ) : null}
       </div>
 
       <div className="preview-pane">
         <div className="preview-pane__head">
-          <span className="g-label">In Discord</span>
+          <span className="g-label">Preview in Discord</span>
           <span className="g-help">
             The panel, then {first ? `${first.name}'s` : `${LFG_PANEL.other}'s`} form
           </span>
         </div>
-        <CardPreview
-          card={card}
+        <LfgPanelPreview
+          words={words}
+          labels={[...shown.map((t) => t.name), ...(other ? [LFG_PANEL.other] : [])]}
           channel={channel}
-          names={NO_NAMES}
-          controls={
-            <PreviewButtons
-              labels={[
-                ...shown.map((t) => ({ label: t.name, emoji: null })),
-                ...(other ? [{ label: LFG_PANEL.other, emoji: null }] : []),
-              ]}
-            />
-          }
         />
         <FormPreview title={first?.name ?? "Find a group"} fields={formFor(first)} />
       </div>

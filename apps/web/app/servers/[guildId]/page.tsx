@@ -1069,7 +1069,7 @@ export default async function OverviewPage({
             </>
           ) : (
             <div className="muted">
-              No raids scheduled. <a href={`${base}/rally?create=1#create-raid`}>Create one</a>
+              No raids scheduled. <a href={`${base}/rally?tab=raids&edit=new-raid`}>Create one</a>
             </div>
           )}
         </section>

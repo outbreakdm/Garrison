@@ -186,14 +186,21 @@ export function SlotRows({
   defaultSlots,
   max = 4,
   required,
+  onChange,
 }: {
   defaultSlots: Slot[];
   max?: number;
   required?: boolean;
+  /** For a preview beside the rows. */
+  onChange?: (slots: Slot[]) => void;
 }) {
   const [slots, setSlots] = useState<Slot[]>(
     defaultSlots.length ? defaultSlots : [{ name: "", count: "1" }],
   );
+  const change = (next: Slot[]) => {
+    setSlots(next);
+    onChange?.(next);
+  };
   const names = useRef<(HTMLInputElement | null)[]>([]);
   const [focusAt, setFocusAt] = useState<number | null>(null);
   useEffect(() => {
@@ -202,10 +209,10 @@ export function SlotRows({
     setFocusAt(null);
   }, [focusAt]);
   const set = (i: number, patch: Partial<Slot>) =>
-    setSlots(slots.map((s, j) => (j === i ? { ...s, ...patch } : s)));
+    change(slots.map((s, j) => (j === i ? { ...s, ...patch } : s)));
   const add = () => {
     if (slots.length >= max) return;
-    setSlots([...slots, { name: "", count: "1" }]);
+    change([...slots, { name: "", count: "1" }]);
     setFocusAt(slots.length);
   };
   const total = slots.reduce((n, s) => n + (s.name.trim() ? Number(s.count) || 0 : 0), 0);
@@ -249,7 +256,7 @@ export function SlotRows({
                 type="button"
                 className="list-rows__remove"
                 aria-label={`Remove role ${i + 1}`}
-                onClick={() => setSlots(slots.filter((_, j) => j !== i))}
+                onClick={() => change(slots.filter((_, j) => j !== i))}
               >
                 <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
                   <path

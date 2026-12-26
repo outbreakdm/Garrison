@@ -12,7 +12,12 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { EmptyState } from "@/components/EmptyState";
 import { formatTime } from "@/components/format";
+import { HowItWorks } from "@/components/HowItWorks";
+import { HeadStatus } from "@/components/ModuleHead";
+import { RecordSheet } from "@/components/RecordSheet";
+import { SettingRow, SettingRows } from "@/components/SettingRow";
 import { getDb } from "@/lib/db";
 import { readFlash } from "@/lib/flash";
 import { requireGuildAccess } from "@/lib/session";
@@ -92,15 +97,23 @@ export default async function LineupPage({
           <p className="g-help">
             <Link href={`/servers/${guild.id}/rally?tab=raids`}>Raids</Link> /
           </p>
-          <h1>Lineup · {event.title}</h1>
+          <h1 className="own-name">Lineup · {event.title}</h1>
           <p>
             {formatTime(event.startsAt, event.timezone)}
             {team ? ` · ${team.name}` : ""}
-            {event.lineupPostedAt
-              ? " · posted: changes show on the card when you post again"
-              : " · not posted yet"}
           </p>
+          <HowItWorks>
+            Drag people between columns, or use the menu under each name. Fill by role places Coming
+            first, then Late, then Tentative, up to each role's count. Save and post shows the
+            groups on the raid's card and pings the players picked; anyone not in a group sits on
+            the bench.
+          </HowItWorks>
         </div>
+        <HeadStatus
+          on={Boolean(event.lineupPostedAt)}
+          word={null}
+          text={event.lineupPostedAt ? "Posted. Post again to show changes" : "Not posted yet"}
+        />
       </div>
       {flash?.ok ? (
         <div className="notice notice--ok" role="status">
@@ -124,63 +137,84 @@ export default async function LineupPage({
           save={saveLineupAction}
         />
       ) : (
-        <p className="g-card muted">
-          Nobody has answered yet. The lineup fills in as people answer.
-        </p>
+        <EmptyState mark="raids" title="Nobody has answered yet">
+          The board fills in as people answer the raid's card in Discord.
+        </EmptyState>
       )}
 
       {canEdit ? (
-        <section className="g-card card-col" aria-labelledby="layouts-title">
-          <h2 className="card-title" id="layouts-title">
-            Saved lineups
-          </h2>
-          <p className="g-help">
-            Save this raid's lineup to use again: each member goes back to their group. Save the
-            board first.
-          </p>
-          <form action={saveLayoutAction} className="roster-member__form">
-            {hidden}
-            <label className="g-field">
-              <span>Name</span>
-              <input
-                className="g-input"
-                name="name"
-                maxLength={40}
-                required
-                placeholder="Farm night"
-              />
-            </label>
-            <span />
-            <button type="submit" className="g-btn g-btn--secondary">
-              Save as a lineup
-            </button>
-          </form>
-          {layouts.map((l) => (
-            <div className="row-between" key={l.id}>
-              <span>
-                <strong>{l.name}</strong>{" "}
-                <span className="muted">
-                  {l.groups.count} groups of {l.groups.size} · {l.places.length} people
-                </span>
-              </span>
-              <span className="act-row">
-                <form action={applyLayoutAction}>
-                  {hidden}
-                  <input type="hidden" name="layoutId" value={l.id} />
-                  <button type="submit" className="g-btn g-btn--secondary g-btn--sm">
-                    Use it
-                  </button>
-                </form>
-                <form action={deleteLayoutAction}>
-                  {hidden}
-                  <input type="hidden" name="layoutId" value={l.id} />
-                  <button type="submit" className="g-btn g-btn--ghost g-btn--sm">
-                    Delete
-                  </button>
-                </form>
-              </span>
-            </div>
-          ))}
+        <section className="g-card" aria-labelledby="layouts-title">
+          <div className="card-head">
+            <h2 className="card-title" id="layouts-title">
+              Saved lineups <span className="count">{layouts.length}</span>
+            </h2>
+            <RecordSheet
+              id="save-layout"
+              title="Save this lineup"
+              about="To use again: each member goes back to their group. Save the board first."
+              button={{ label: "Save this one", small: true }}
+              foot={
+                <button type="submit" form="save-layout-form" className="g-btn g-btn--primary">
+                  Save lineup
+                </button>
+              }
+            >
+              <form action={saveLayoutAction} id="save-layout-form" className="sheet-form">
+                {hidden}
+                <label className="g-field">
+                  <span>Name</span>
+                  <input
+                    className="g-input"
+                    name="name"
+                    maxLength={40}
+                    required
+                    placeholder="Farm night"
+                  />
+                </label>
+              </form>
+            </RecordSheet>
+          </div>
+          {layouts.length ? (
+            <SettingRows>
+              {layouts.map((l) => (
+                <SettingRow
+                  key={l.id}
+                  name={l.name}
+                  help={`${l.groups.count} groups of ${l.groups.size} · ${l.places.length} people`}
+                  control={
+                    <span className="rec-acts">
+                      <form action={deleteLayoutAction}>
+                        {hidden}
+                        <input type="hidden" name="layoutId" value={l.id} />
+                        <button
+                          type="submit"
+                          className="g-btn g-btn--ghost g-btn--sm"
+                          aria-label={`Delete ${l.name}`}
+                        >
+                          Delete
+                        </button>
+                      </form>
+                      <form action={applyLayoutAction}>
+                        {hidden}
+                        <input type="hidden" name="layoutId" value={l.id} />
+                        <button
+                          type="submit"
+                          className="g-btn g-btn--secondary g-btn--sm"
+                          aria-label={`Use ${l.name}`}
+                        >
+                          Use it
+                        </button>
+                      </form>
+                    </span>
+                  }
+                />
+              ))}
+            </SettingRows>
+          ) : (
+            <p className="queue__empty muted">
+              None yet. Save one and next week's raid starts from it.
+            </p>
+          )}
         </section>
       ) : null}
     </>

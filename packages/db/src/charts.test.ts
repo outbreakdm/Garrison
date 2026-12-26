@@ -6,6 +6,7 @@ import {
   coinsPerDay,
   giveawayEntriesPerDay,
   ledgerByDay,
+  raidFill,
   starredPerDay,
   topSuggestions,
 } from "./repo/charts";
@@ -17,6 +18,8 @@ import {
   giveaways,
   ledgerEvents,
   modCases,
+  opsEvents,
+  opsSignups,
   starboardPosts,
   suggestions,
 } from "./schema";
@@ -186,5 +189,46 @@ describe("what the module pages chart", () => {
     expect(
       await types({ from: new Date("2026-03-08T00:00:00Z"), to: new Date("2026-03-09T00:00:00Z") }),
     ).toEqual(["message_delete"]);
+  });
+
+  it("counts who has a spot in each raid, oldest first, without canceled ones", async () => {
+    const raid = async (over: Partial<typeof opsEvents.$inferInsert>) => {
+      const [e] = await db
+        .insert(opsEvents)
+        .values({
+          guildId: "701",
+          channelId: "300000000000000001",
+          hostId: "1",
+          title: "Molten Core",
+          slots: [
+            { name: "Tank", count: 2 },
+            { name: "DPS", count: 3 },
+          ],
+          startsAt: on("12"),
+          timezone: "UTC",
+          ...over,
+        })
+        .returning();
+      return e?.id ?? "";
+    };
+    const simple = await raid({});
+    const organized = await raid({ style: "organized", startsAt: on("11"), title: "Onyxia" });
+    await raid({ status: "cancelled", startsAt: on("13") });
+    await raid({ guildId: "702" });
+    await db.insert(opsSignups).values([
+      { eventId: simple, userId: "1", role: "Tank" },
+      { eventId: simple, userId: "2", role: "Tank", bench: true },
+      { eventId: simple, userId: "3", role: "DPS", leftAt: on("10") },
+      { eventId: organized, userId: "1", role: "Tank", availability: "coming" },
+      { eventId: organized, userId: "2", role: "DPS", availability: "late", bench: true },
+      { eventId: organized, userId: "3", role: "DPS", availability: "tentative" },
+      { eventId: organized, userId: "4", role: "", availability: "cant", bench: true },
+    ]);
+    const fill = await raidFill(db, "701", 5);
+    expect(fill.map((r) => [r.title, r.signed, r.spots])).toEqual([
+      ["Onyxia", 2, 5],
+      ["Molten Core", 1, 5],
+    ]);
+    expect(await raidFill(db, "701", 1)).toHaveLength(1);
   });
 });
