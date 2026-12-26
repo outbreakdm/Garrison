@@ -2,7 +2,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Db } from "../client";
 import { createTestDb } from "../testing";
 import { upsertGuild } from "./guilds";
-import { addActivity, getInsights, pruneInsights, recordMemberFlow } from "./insights";
+import {
+  addActivity,
+  getInsights,
+  getInsightsBefore,
+  pruneInsights,
+  recordMemberFlow,
+} from "./insights";
 import { addMessageCounts } from "./metrics";
 
 let db: Db;
@@ -82,5 +88,22 @@ describe("server insights", () => {
         exec("INSERT INTO member_flow (guild_id, user_id, kind) VALUES ('x', 'y', 'join')"),
       ),
     ).toMatch(/permission denied/);
+  });
+
+  it("gives the period before only when all of it was counted", async () => {
+    const now = Date.now();
+    await as("postgres");
+    await exec(`
+      INSERT INTO guild_activity_daily (guild_id, day, messages) VALUES
+        ('${G}', '${day(now - 13 * DAY)}', 7), ('${G}', '${day(now - 7 * DAY)}', 3)`);
+    await as("garrison_web");
+    // The 7 days before this week: 13 to 7 days ago, its first day and last day included.
+    const week = await getInsightsBefore(db, G, 7);
+    expect(week).toHaveLength(7);
+    expect(week?.[0]).toMatchObject({ day: day(now - 13 * DAY), messages: 7 });
+    expect(week?.at(-1)).toMatchObject({ day: day(now - 7 * DAY), messages: 3 });
+    expect(week?.reduce((n, d) => n + d.joins, 0)).toBe(2);
+    // Counting began 13 days ago: the 10 days before these 10 were only partly counted.
+    expect(await getInsightsBefore(db, G, 10)).toBeNull();
   });
 });

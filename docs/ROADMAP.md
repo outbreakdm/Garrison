@@ -2149,4 +2149,14 @@ Decided (2026-11-12, owner):
   fields a form owns. Tests, type-check and Biome pass; checked in a local preview (desktop, phone,
   light, Free, viewer). Next: Giveaways and Role menus on the same popup.
 - 2026-12-26: Full dashboard revamp planned page by page in docs/REVAMP_V3.md (nine phases; Leveling
-  was phase 0). Waiting for the owner's go-ahead. It replaces the "Next" above.
+  was phase 0). Approved. It replaces the "Next" above.
+- 2026-12-26: Revamp phase 1, the foundation (not deployed). The page is one raised sheet beside the
+  menu, panels have 20px of air (16 on phones), controls sit a step lighter, and hover, change and
+  arrival share three timings. One chart (`insights/Chart.tsx`) replaced Bars everywhere: hover, tap
+  or arrow keys read a day out, and it draws the period before when the plan reaches that far and all
+  of it was counted (7 days on Free, up to 90 on Pro). Ctrl K opens a palette with actions, pages,
+  settings, members and cases; it and the search page share `lib/search.ts`, which now shows an
+  access group only what its groups open (cases and members used to show to every group). Eight
+  pages were missing from search (Tickets, Giveaways and others) and are in it now. Also `ListRow`,
+  `RoleChip`, `RecordSheet`, ghost empty states. `RecordSheet` and EditSheet's `remove` and `narrow`
+  are built but no page uses them yet. Next: phase 2, Overview, Insights, Leveling's leaderboard.

@@ -404,44 +404,7 @@ a.topbar__help:hover {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.searchbox {
-  position: relative;
-  flex: 0 1 320px;
-  min-width: 160px;
-}
-.searchbox .g-input {
-  width: 100%;
-  padding-right: 44px;
-}
-.searchbox__hint {
-  position: absolute;
-  right: 10px;
-  top: 50%;
-  transform: translateY(-50%);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--text-muted);
-  pointer-events: none;
-}
-.search-hit {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: var(--space-2);
-  margin: 0 calc(-1 * var(--space-2));
-  border-radius: var(--radius-sm);
-  color: var(--text);
-  text-decoration: none;
-}
-.search-hit:hover,
-.search-hit:focus-visible {
-  background: var(--surface-raised);
-}
 @media (max-width: 720px) {
-  .searchbox {
-    order: 10;
-    flex-basis: 100%;
-  }
 }
 
 /* Watch: escalation ladder */
@@ -922,7 +885,7 @@ a.g-btn--primary:hover {
    Finishes the states, the browser-drawn controls and the hierarchy the base
    styles leave at defaults. */
 :root {
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --surface-sunken: color-mix(in srgb, var(--surface) 55%, var(--bg));
   color-scheme: dark;
 }
@@ -2190,9 +2153,6 @@ a.topbar__help:hover {
   .topbar form > .g-btn--ghost {
     padding-right: var(--space-2);
     padding-left: var(--space-2);
-  }
-  .topbar .searchbox {
-    margin-top: 2px;
   }
 }
 .g-badge {
@@ -3720,12 +3680,6 @@ form[data-pending] [aria-busy="true"]::after {
 /* --- Phones (adapt pass) ---------------------------------------------------------------- */
 /* The shortcut hint is for keyboards; touch screens have none. */
 @media (hover: none) {
-  .searchbox__hint {
-    display: none;
-  }
-  .searchbox .g-input {
-    padding-right: var(--space-3);
-  }
 }
 /* A confirm inside a table cell opens beside its toggle. */
 .case-undo[open] > .confirm__toggle {

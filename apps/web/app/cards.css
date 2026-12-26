@@ -1652,7 +1652,7 @@
   }
 }
 
-/* Insights: charts drawn as SVG (Bars), a legend, and the busiest channels as meters. */
+/* Insights: the busiest channels as meters. Charts are in console.css. */
 .insights-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1664,72 +1664,6 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
-.chart {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-}
-.chart__max,
-.chart__axis {
-  color: var(--text-muted);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-.chart__svg {
-  display: block;
-  width: 100%;
-  overflow: visible;
-}
-.chart__base {
-  stroke: var(--line);
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
-}
-.chart__hit {
-  fill: transparent;
-}
-.chart__bar {
-  fill: color-mix(in srgb, var(--id, var(--accent)) 42%, var(--surface));
-}
-.chart__bar--down {
-  fill: color-mix(in srgb, var(--text-muted) 55%, var(--surface));
-}
-.chart__col:hover .chart__hit {
-  fill: color-mix(in srgb, var(--text) 6%, transparent);
-}
-.chart__col:hover .chart__bar {
-  fill: var(--id-text, var(--accent-strong));
-}
-.chart__col:hover .chart__bar--down {
-  fill: var(--text-muted);
-}
-.chart__axis {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-.chart-legend {
-  display: flex;
-  gap: var(--space-3);
-  color: var(--text-muted);
-  font-size: 12px;
-}
-.chart-legend__item {
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-}
-.chart-legend__key {
-  width: 10px;
-  height: 10px;
-  border-radius: var(--radius-mark);
-  background: var(--cobalt);
-}
-.chart-legend__key--down {
-  background: var(--orchid);
-}
-
 .meter-list {
   margin: 0;
   padding: 0 var(--space-4) var(--space-4);

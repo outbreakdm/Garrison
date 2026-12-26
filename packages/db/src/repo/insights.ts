@@ -1,4 +1,4 @@
-import { and, eq, gte, sql } from "drizzle-orm";
+import { and, eq, gte, lt, lte, sql } from "drizzle-orm";
 import type { Db } from "../client";
 import {
   activeMembersDaily,
@@ -138,100 +138,62 @@ export interface Insights {
   invites: { inviterId: string; inviterName: string | null; joins: number; stayed: number }[];
 }
 
-export async function getInsights(
+/** Messages, joins, leaves and active members for each of `days` UTC days from `start`. */
+async function dailyCounts(
   db: Db,
   guildId: string,
+  start: Date,
   days: number,
-  now = new Date(),
-): Promise<Insights> {
-  const since = new Date(now.getTime() - (days - 1) * 86_400_000);
-  const sinceDay = dayOf(since);
-  const sinceStart = new Date(`${sinceDay}T00:00:00Z`);
-  const weekAgo = new Date(now.getTime() - 7 * 86_400_000);
-
-  const [messages, flow, rolled, live, distinct, channels, hours, retention, invites] =
-    await Promise.all([
-      db
-        .select({ day: guildActivityDaily.day, messages: guildActivityDaily.messages })
-        .from(guildActivityDaily)
-        .where(and(eq(guildActivityDaily.guildId, guildId), gte(guildActivityDaily.day, sinceDay))),
-      db
-        .select({
-          day: sql<string>`to_char(${memberFlow.at} at time zone 'UTC', 'YYYY-MM-DD')`,
-          kind: memberFlow.kind,
-          n: sql<number>`count(*)::int`,
-        })
-        .from(memberFlow)
-        .where(and(eq(memberFlow.guildId, guildId), gte(memberFlow.at, sinceStart)))
-        .groupBy(sql`1`, memberFlow.kind),
-      db
-        .select({ day: activeMembersDaily.day, n: activeMembersDaily.members })
-        .from(activeMembersDaily)
-        .where(and(eq(activeMembersDaily.guildId, guildId), gte(activeMembersDaily.day, sinceDay))),
-      db
-        .select({ day: memberActivityDaily.day, n: sql<number>`count(*)::int` })
-        .from(memberActivityDaily)
-        .where(
-          and(eq(memberActivityDaily.guildId, guildId), gte(memberActivityDaily.day, sinceDay)),
-        )
-        .groupBy(memberActivityDaily.day),
-      days <= 30
-        ? db
-            .select({ n: sql<number>`count(distinct ${memberActivityDaily.userId})::int` })
-            .from(memberActivityDaily)
-            .where(
-              and(eq(memberActivityDaily.guildId, guildId), gte(memberActivityDaily.day, sinceDay)),
-            )
-        : Promise.resolve(null),
-      db
-        .select({
-          channelId: channelActivityDaily.channelId,
-          messages: sql<number>`sum(${channelActivityDaily.messages})::int`,
-        })
-        .from(channelActivityDaily)
-        .where(
-          and(eq(channelActivityDaily.guildId, guildId), gte(channelActivityDaily.day, sinceDay)),
-        )
-        .groupBy(channelActivityDaily.channelId)
-        .orderBy(sql`2 desc`)
-        .limit(10),
-      db
-        .select({
-          h: sql<number>`extract(hour from ${guildActivityHourly.hour} at time zone 'UTC')::int`,
-          messages: sql<number>`sum(${guildActivityHourly.messages})::int`,
-        })
-        .from(guildActivityHourly)
-        .where(
-          and(eq(guildActivityHourly.guildId, guildId), gte(guildActivityHourly.hour, sinceStart)),
-        )
-        .groupBy(sql`1`),
-      db.execute(sql`
-        select count(*)::int as joined,
-          count(*) filter (where not exists (
-            select 1 from member_flow l
-            where l.guild_id = j.guild_id and l.user_id = j.user_id and l.kind = 'leave'
-              and l.at >= j.at and l.at < j.at + interval '7 days'))::int as stayed
-        from member_flow j
-        where j.guild_id = ${guildId} and j.kind = 'join'
-          and j.at >= ${sinceStart.toISOString()}::timestamptz and j.at < ${weekAgo.toISOString()}::timestamptz`),
-      db.execute(sql`
-        select j.inviter_id as "inviterId", max(j.inviter_name) as "inviterName",
-          count(*)::int as joins,
-          count(*) filter (where j.at < ${weekAgo.toISOString()}::timestamptz and not exists (
-            select 1 from member_flow l
-            where l.guild_id = j.guild_id and l.user_id = j.user_id and l.kind = 'leave'
-              and l.at >= j.at and l.at < j.at + interval '7 days'))::int as stayed
-        from member_flow j
-        where j.guild_id = ${guildId} and j.kind = 'join' and j.inviter_id is not null
-          and j.at >= ${sinceStart.toISOString()}::timestamptz
-        group by j.inviter_id
-        order by joins desc
-        limit 10`),
-    ]);
-
+): Promise<InsightDay[]> {
+  const end = new Date(start.getTime() + days * 86_400_000);
+  const [first, after] = [dayOf(start), dayOf(end)];
+  const [messages, flow, rolled, live] = await Promise.all([
+    db
+      .select({ day: guildActivityDaily.day, messages: guildActivityDaily.messages })
+      .from(guildActivityDaily)
+      .where(
+        and(
+          eq(guildActivityDaily.guildId, guildId),
+          gte(guildActivityDaily.day, first),
+          lt(guildActivityDaily.day, after),
+        ),
+      ),
+    db
+      .select({
+        day: sql<string>`to_char(${memberFlow.at} at time zone 'UTC', 'YYYY-MM-DD')`,
+        kind: memberFlow.kind,
+        n: sql<number>`count(*)::int`,
+      })
+      .from(memberFlow)
+      .where(
+        and(eq(memberFlow.guildId, guildId), gte(memberFlow.at, start), lt(memberFlow.at, end)),
+      )
+      .groupBy(sql`1`, memberFlow.kind),
+    db
+      .select({ day: activeMembersDaily.day, n: activeMembersDaily.members })
+      .from(activeMembersDaily)
+      .where(
+        and(
+          eq(activeMembersDaily.guildId, guildId),
+          gte(activeMembersDaily.day, first),
+          lt(activeMembersDaily.day, after),
+        ),
+      ),
+    db
+      .select({ day: memberActivityDaily.day, n: sql<number>`count(*)::int` })
+      .from(memberActivityDaily)
+      .where(
+        and(
+          eq(memberActivityDaily.guildId, guildId),
+          gte(memberActivityDaily.day, first),
+          lt(memberActivityDaily.day, after),
+        ),
+      )
+      .groupBy(memberActivityDaily.day),
+  ]);
   const byDay = new Map<string, InsightDay>();
   for (let i = 0; i < days; i++) {
-    const day = dayOf(new Date(sinceStart.getTime() + i * 86_400_000));
+    const day = dayOf(new Date(start.getTime() + i * 86_400_000));
     byDay.set(day, { day, messages: 0, joins: 0, leaves: 0, active: 0 });
   }
   for (const m of messages) {
@@ -247,7 +209,98 @@ export async function getInsights(
     const d = byDay.get(r.day);
     if (d) d.active = r.n;
   }
-  const daily = [...byDay.values()];
+  return [...byDay.values()];
+}
+
+/** The first UTC day of a window of `days` ending today. */
+const windowStart = (days: number, now: Date) =>
+  new Date(`${dayOf(new Date(now.getTime() - (days - 1) * 86_400_000))}T00:00:00Z`);
+
+/**
+ * The `days` days before getInsights' window, to compare it with. Null when Garrison wasn't
+ * counting yet for all of them: half a period would make any change look like growth.
+ */
+export async function getInsightsBefore(
+  db: Db,
+  guildId: string,
+  days: number,
+  now = new Date(),
+): Promise<InsightDay[] | null> {
+  const start = new Date(windowStart(days, now).getTime() - days * 86_400_000);
+  const [counted] = await db
+    .select({ day: guildActivityDaily.day })
+    .from(guildActivityDaily)
+    .where(and(eq(guildActivityDaily.guildId, guildId), lte(guildActivityDaily.day, dayOf(start))))
+    .limit(1);
+  return counted ? dailyCounts(db, guildId, start, days) : null;
+}
+
+export async function getInsights(
+  db: Db,
+  guildId: string,
+  days: number,
+  now = new Date(),
+): Promise<Insights> {
+  const sinceStart = windowStart(days, now);
+  const sinceDay = dayOf(sinceStart);
+  const weekAgo = new Date(now.getTime() - 7 * 86_400_000);
+
+  const [daily, distinct, channels, hours, retention, invites] = await Promise.all([
+    dailyCounts(db, guildId, sinceStart, days),
+    days <= 30
+      ? db
+          .select({ n: sql<number>`count(distinct ${memberActivityDaily.userId})::int` })
+          .from(memberActivityDaily)
+          .where(
+            and(eq(memberActivityDaily.guildId, guildId), gte(memberActivityDaily.day, sinceDay)),
+          )
+      : Promise.resolve(null),
+    db
+      .select({
+        channelId: channelActivityDaily.channelId,
+        messages: sql<number>`sum(${channelActivityDaily.messages})::int`,
+      })
+      .from(channelActivityDaily)
+      .where(
+        and(eq(channelActivityDaily.guildId, guildId), gte(channelActivityDaily.day, sinceDay)),
+      )
+      .groupBy(channelActivityDaily.channelId)
+      .orderBy(sql`2 desc`)
+      .limit(10),
+    db
+      .select({
+        h: sql<number>`extract(hour from ${guildActivityHourly.hour} at time zone 'UTC')::int`,
+        messages: sql<number>`sum(${guildActivityHourly.messages})::int`,
+      })
+      .from(guildActivityHourly)
+      .where(
+        and(eq(guildActivityHourly.guildId, guildId), gte(guildActivityHourly.hour, sinceStart)),
+      )
+      .groupBy(sql`1`),
+    db.execute(sql`
+        select count(*)::int as joined,
+          count(*) filter (where not exists (
+            select 1 from member_flow l
+            where l.guild_id = j.guild_id and l.user_id = j.user_id and l.kind = 'leave'
+              and l.at >= j.at and l.at < j.at + interval '7 days'))::int as stayed
+        from member_flow j
+        where j.guild_id = ${guildId} and j.kind = 'join'
+          and j.at >= ${sinceStart.toISOString()}::timestamptz and j.at < ${weekAgo.toISOString()}::timestamptz`),
+    db.execute(sql`
+        select j.inviter_id as "inviterId", max(j.inviter_name) as "inviterName",
+          count(*)::int as joins,
+          count(*) filter (where j.at < ${weekAgo.toISOString()}::timestamptz and not exists (
+            select 1 from member_flow l
+            where l.guild_id = j.guild_id and l.user_id = j.user_id and l.kind = 'leave'
+              and l.at >= j.at and l.at < j.at + interval '7 days'))::int as stayed
+        from member_flow j
+        where j.guild_id = ${guildId} and j.kind = 'join' and j.inviter_id is not null
+          and j.at >= ${sinceStart.toISOString()}::timestamptz
+        group by j.inviter_id
+        order by joins desc
+        limit 10`),
+  ]);
+
   const sum = (k: keyof Omit<InsightDay, "day">) => daily.reduce((n, d) => n + d[k], 0);
   const hourly = Array.from({ length: 24 }, () => 0);
   for (const h of hours) if (h.h >= 0 && h.h < 24) hourly[h.h] = h.messages;

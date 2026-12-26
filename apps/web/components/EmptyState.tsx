@@ -126,6 +126,16 @@ export function EmptyState({
           )
         ) : null}
       </div>
+      {/* The faint shape of what will be here: rows, as the list will draw them. */}
+      <div className="empty__ghost" aria-hidden="true">
+        {["a", "b", "c"].map((k) => (
+          <span key={k}>
+            <i />
+            <i />
+            <i />
+          </span>
+        ))}
+      </div>
     </div>
   );
 }

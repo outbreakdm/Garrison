@@ -21,7 +21,8 @@ import { ViewTransition } from "react";
 import { WaitingForBot } from "@/components/BotOffline";
 import { DurationBar, untilText } from "@/components/DurationBar";
 import { ActionBadge, formatTime, plainMentions } from "@/components/format";
-import { Bars } from "@/components/insights/Bars";
+import { Chart } from "@/components/insights/Chart";
+import { ListRow, ListRows } from "@/components/ListRow";
 import { REQUEST_ERRORS } from "@/components/RequestsPanel";
 import { SetupCard } from "@/components/SetupCard";
 import { getDb } from "@/lib/db";
@@ -812,18 +813,12 @@ export default async function OverviewPage({
             {ins.totals.activePerDay.toLocaleString("en-US", { maximumFractionDigits: 1 })} members
             posting a day
           </p>
-          <Bars
-            bars={ins.daily.map((d) => ({
-              title: `${dayName(d.day)}: ${num(d.messages)} messages`,
-              value: d.messages,
-            }))}
-            height={150}
-            label="Messages each day, last 14 days"
-            axis={[
-              dayName(ins.daily[0]?.day ?? ""),
-              dayName(ins.daily[7]?.day ?? ""),
-              dayName(ins.daily.at(-1)?.day ?? ""),
-            ]}
+          <Chart
+            kind="line"
+            label="Messages each day (UTC), last 14 days"
+            names={{ value: "messages" }}
+            points={ins.daily.map((d) => ({ label: dayName(d.day), value: d.messages }))}
+            empty="Messages show here once members post."
           />
           <h3 className="ov-sub" id="ov-channels">
             Top channels
@@ -868,16 +863,18 @@ export default async function OverviewPage({
             </Link>
           </div>
           {cases.length ? (
-            <ul className="ov-cases">
+            <ListRows>
               {cases.map((c) => (
-                <li key={c.id}>
-                  <ActionBadge action={c.action} />
-                  <span className="ov-cases__who">{c.targetTag ?? "channel"}</span>
-                  <span className="ov-cases__why">{c.reason ?? "No reason given"}</span>
-                  <span className="ov-cases__when">{ago(c.createdAt)}</span>
-                </li>
+                <ListRow
+                  key={c.id}
+                  lead={<ActionBadge action={c.action} />}
+                  name={c.targetTag ?? "A channel"}
+                  detail={c.reason ? plainMentions(c.reason) : "No reason given"}
+                  meta={ago(c.createdAt)}
+                  href={`${base}/watch?q=%23${c.caseNumber}`}
+                />
               ))}
-            </ul>
+            </ListRows>
           ) : (
             <p className="ov-empty">No cases yet. Warnings, timeouts and bans show up here.</p>
           )}

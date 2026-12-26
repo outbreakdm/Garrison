@@ -30,7 +30,8 @@ export function halfDelta(values: number[]): number | null {
 
 export function Sparkline({ values, label }: { values: number[]; label: string }) {
   const pts = fold(values);
-  if (pts.length < 2) return null;
+  // A flat line at zero says nothing the number beside it doesn't.
+  if (pts.length < 2 || pts.every((v) => !v)) return null;
   const min = Math.min(...pts);
   const max = Math.max(...pts);
   const span = max - min || 1;
@@ -45,6 +46,7 @@ export function Sparkline({ values, label }: { values: number[]; label: string }
       viewBox={`0 0 ${W} ${H}`}
       width={W}
       height={H}
+      preserveAspectRatio="xMinYMid"
       role="img"
       aria-label={label}
     >

@@ -20,7 +20,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AutoSubmitSelect } from "@/components/AutoSubmitSelect";
 import { ProTag } from "@/components/cards/CardEditor";
-import { Bars } from "@/components/insights/Bars";
+import { Chart } from "@/components/insights/Chart";
 import { ProUpsell } from "@/components/ProUpsell";
 import { getDb } from "@/lib/db";
 import { requireGuildAccess } from "@/lib/session";
@@ -174,11 +174,6 @@ export default async function TicketAnalyticsPage({
     ...(days.get(key) ?? { opened: 0, closed: 0, stillOpen: 0 }),
   }));
   const axis = (i: number) => (keys[i] ? dayLabel(keys[i]) : "");
-  const axisLabels: [string, string, string] = [
-    axis(0),
-    axis(Math.floor(keys.length / 2)),
-    axis(keys.length - 1),
-  ];
   const base = `/servers/${guild.id}/parley/analytics`;
   const linkFor = (r: AnalyticsRange) => {
     const q = new URLSearchParams({ range: r });
@@ -397,14 +392,14 @@ export default async function TicketAnalyticsPage({
         </div>
         {(["opened", "closed", "stillOpen"] as const).map((k) => (
           <div className={`a-chart__series a-chart__series--${k}`} key={k}>
-            <Bars
+            <Chart
               label={`Tickets ${k === "stillOpen" ? "opened and still open" : k} per ${unit}`}
-              height={150}
-              bars={series.map((d) => ({
+              names={{ value: k === "stillOpen" ? "still open" : k }}
+              points={series.map((d) => ({
+                label: `${week ? "Week of " : ""}${dayLabel(d.key)}`,
                 value: d[k],
-                title: `${week ? "Week of " : ""}${dayLabel(d.key)}: ${d[k]} ${k === "stillOpen" ? "still open" : k}`,
               }))}
-              axis={axisLabels}
+              empty="Tickets show here once members open them."
             />
           </div>
         ))}

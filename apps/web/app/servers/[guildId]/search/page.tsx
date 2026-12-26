@@ -1,9 +1,7 @@
-import { cleanQuery, searchCases, searchMembers } from "@garrison/db";
+import { cleanQuery } from "@garrison/db";
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ActionBadge, plainMentions } from "@/components/format";
-import { getDb } from "@/lib/db";
-import { searchIndex } from "@/lib/search-index";
+import { ListRow, ListRows } from "@/components/ListRow";
+import { searchServer } from "@/lib/search";
 import { requireGuildAccess } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Search" };
@@ -16,18 +14,9 @@ export default async function SearchPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { guildId } = await params;
-  const { guild } = await requireGuildAccess(guildId, "any");
+  const { guild, access } = await requireGuildAccess(guildId, "any");
   const q = cleanQuery((await searchParams).q);
-  const base = `/servers/${guild.id}`;
-  const db = await getDb();
-  const [places, members, cases] = q
-    ? await Promise.all([
-        Promise.resolve(searchIndex(q)),
-        searchMembers(db, guild.id, q, 10),
-        searchCases(db, guild.id, q, 10),
-      ])
-    : [[], [], []];
-  const total = places.length + members.length + cases.length;
+  const groups = await searchServer({ guildId: guild.id, access, q, limit: 10 });
 
   return (
     <>
@@ -37,60 +26,44 @@ export default async function SearchPage({
           <p>Settings, pages, members and cases in {guild.name}.</p>
         </div>
       </div>
-      {!q ? (
-        <div className="g-card muted">
-          Type a setting, a member's name or ID, or a case number like #12.
-        </div>
-      ) : total === 0 ? (
-        <div className="g-card muted">Nothing matches. Try a shorter word or a case number.</div>
-      ) : (
+      <search>
+        <form className="search-form" action={`/servers/${guild.id}/search`} method="get">
+          <input
+            className="g-input"
+            name="q"
+            type="search"
+            maxLength={64}
+            autoComplete="off"
+            aria-label="Search settings, members, cases"
+            placeholder="A setting, a member's name or ID, or a case like #12"
+            defaultValue={q ?? ""}
+            key={q ?? ""}
+          />
+          <button type="submit" className="g-btn g-btn--secondary">
+            Search
+          </button>
+        </form>
+      </search>
+      {groups.length ? (
         <div className="grid-cards">
-          {places.length ? (
-            <section className="g-card card-col" aria-label="Settings and pages">
-              <h2 className="card-title">Settings and pages</h2>
-              {places.map((p) => (
-                <Link key={`${p.path}-${p.title}`} className="search-hit" href={`${base}${p.path}`}>
-                  <span>{p.title}</span>
-                  <span className="g-help">{p.where}</span>
-                </Link>
-              ))}
+          {groups.map((g) => (
+            <section key={g.name} className="g-card card-col" aria-label={g.name}>
+              <h2 className="card-title">{g.name}</h2>
+              <ListRows>
+                {g.hits.map((h) => (
+                  <ListRow
+                    key={`${h.href}-${h.title}`}
+                    href={h.href}
+                    name={h.title}
+                    detail={h.detail === "Page" ? undefined : h.detail}
+                  />
+                ))}
+              </ListRows>
             </section>
-          ) : null}
-          {members.length ? (
-            <section className="g-card card-col" aria-label="Members">
-              <h2 className="card-title">Members</h2>
-              {members.map((m) => (
-                <Link
-                  key={m.userId}
-                  className="search-hit"
-                  href={`${base}/ledger?user=${m.userId}`}
-                >
-                  <span>{m.name}</span>
-                  <span className="g-help">
-                    <span className="mono">{m.userId}</span> ·{" "}
-                    {m.level === null ? "has cases" : `level ${m.level}`}
-                  </span>
-                </Link>
-              ))}
-            </section>
-          ) : null}
-          {cases.length ? (
-            <section className="g-card card-col" aria-label="Cases">
-              <h2 className="card-title">Cases</h2>
-              {cases.map((c) => (
-                <Link key={c.id} className="search-hit" href={`${base}/watch?q=%23${c.caseNumber}`}>
-                  <span>
-                    <span className="mono">#{c.caseNumber}</span> <ActionBadge action={c.action} />{" "}
-                    {c.targetTag ?? "—"}
-                  </span>
-                  <span className="g-help">
-                    {c.reason ? plainMentions(c.reason) : "No reason given"}
-                  </span>
-                </Link>
-              ))}
-            </section>
-          ) : null}
+          ))}
         </div>
+      ) : (
+        <div className="g-card muted">Nothing matches. Try a shorter word or a case number.</div>
       )}
     </>
   );

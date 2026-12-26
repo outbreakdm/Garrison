@@ -112,9 +112,9 @@ components:
   panel:
     backgroundColor: "{colors.panel}"
     rounded: "{rounded.panel}"
-    padding: "16px"
+    padding: "20px"
   input:
-    backgroundColor: "{colors.panel-raised}"
+    backgroundColor: "#232323"
     textColor: "{colors.ink}"
     rounded: "{rounded.control}"
     padding: "8px 12px"
@@ -139,7 +139,7 @@ components:
 
 Garrison's dashboard is where an owner runs their Discord server, so it looks like a well-run control room: a near-black floor, flat panels a step lighter with hairline edges, and white where you act. Each panel opens with a header bar that names it, counts it and carries its switch or action, so state reads at a glance before any prose. Editors sit beside a live Discord preview, so what you write is what members will see. The look is our own, heavily inspired by Peak Bot (2026-11-15, replacing Card Table); Garrison keeps its name, shield, Archivo and its four section colors.
 
-Density is high but calm: 13 to 14px UI text, 52px header bars, 16px panel padding, 16px gaps. Color does jobs, never decoration: the four section colors tint icon tiles and gems so you always know which part of the server you're in; go, caution and alert mark state; white marks the one thing to do.
+Density is high but calm: 13 to 14px UI text, 52px header bars, 20px panel padding (16px on phones), 16px gaps. Color does jobs, never decoration: the four section colors tint icon tiles and gems so you always know which part of the server you're in; go, caution and alert mark state; white marks the one thing to do.
 
 **Key Characteristics:**
 - Flat panels on a near-black floor, edges drawn by 1px hairlines, no drop shadows at rest.
@@ -172,7 +172,9 @@ The current page's color reaches its icon tiles, gems, the server card's initial
 ### Neutral
 - **Floor** (#0a0a0a): page background.
 - **Panel** (#171717): every panel face.
-- **Panel Raised** (#1f1f1f): inputs, hover rows, count pills, user message bubbles.
+- **Page Sheet** (#111111): the raised, rounded sheet the page sits on, beside the menu on the floor. Inside it `--bg` is the sheet.
+- **Control** (#232323, line #333333): inputs and secondary buttons, a step lighter than the panel under them.
+- **Panel Raised** (#1f1f1f): hover rows, count pills, user message bubbles.
 - **Hairline** (#262626) and **Hairline Strong** (#333333): panel edges and dividers; the strong one for hover, open panels and dashed "new" tiles.
 - **Ink** (#ededed) and **Ink Muted** (#a1a1a1): text and secondary text.
 
@@ -203,8 +205,8 @@ Nothing else: a size between steps goes to the nearer one (the 2026-11-23 pass m
 The rules from docs/LAYOUT_PROPOSAL.md, as built. One meaning per column, one template per view.
 
 - **Four widths, nothing else:** 520 (small phones), 720 (the rail becomes the phone sheet), 1100 (side columns, previews and the 12-column Overview come in; rules below it use 1099) and 1280 ("On this page" beside Setup). Height queries and hover or motion queries are separate.
-- **Shell:** a 256px rail beside the page from 721px up. The logo, server card and plan card stay put; only the menu list between them scrolls, with Settings pinned at its foot. The top bar holds search, theme and account. The page is centered at up to 1280px.
-- **Phones (720px and under):** one bar row (server switcher, a search icon that opens the field across the top, theme, account), then the pinned page bar, which names the page and opens every page as a sheet. The page's own title is kept for screen readers only, so the head starts with its state, then its tabs. The first panel sits about 180px down.
+- **Shell:** a 256px rail beside the page from 721px up. The logo, server card and plan card stay put; only the menu list between them scrolls, with Settings pinned at its foot. The page is one raised sheet, 8px in from the window, with a hairline and 12px corners; the menu stands on the darker floor. The top bar holds search, theme and account. The page is centered at up to 1280px.
+- **Phones (720px and under):** one bar row (server switcher, a search icon that opens the palette full screen, theme, account), then the pinned page bar, which names the page and opens every page as a sheet. The page's own title is kept for screen readers only, so the head starts with its state, then its tabs. The first panel sits about 180px down.
 - **The head:** title, section tag and state on one line; the intro is one sentence of about 90 characters at most, with anything more under "How this works". A problem is said once, as the Needs-you strip across the foot of the head.
 - **Page tabs** split a module with several jobs (Moderation: Cases, Automod, Escalation and appeals). Each tab is its own address (`?tab=`), switches in place, and a `#section` link opens the tab it's on. Every tab stays on the page, hidden, so the head switch and the settings form always work.
 - **Templates.** Each tab or small page uses one:
@@ -237,7 +239,7 @@ Panels 12px, controls 8px, chips and badges 6px, pills and switches fully round,
 ## Components
 
 ### Header bar (signature)
-The first line of a panel: 52px tall, full width over a 1px hairline, 10px by 16px padding. Leads with the section gem in a tinted tile, then the title (15px, 650), a count pill (Panel Raised, 12px), and the switch, link or button on the right. Applied automatically to any panel whose first child is its title or title row; table panels and collapsible settings rows use the same tile. The bar's hairline is the panel's one divider: a list or its "nothing yet" line right under it draws none of its own.
+The first line of a panel: 52px tall, full width over a 1px hairline, 10px by 20px padding. Leads with the section gem in a tinted tile, then the title (15px, 650), a count pill (Panel Raised, 12px), and the switch, link or button on the right. Applied automatically to any panel whose first child is its title or title row; table panels and collapsible settings rows use the same tile. The bar's hairline is the panel's one divider: a list or its "nothing yet" line right under it draws none of its own.
 
 ### Settings panel that saves itself (redesign v2)
 Settings are open on the page, never folded behind "Change". `AutoSaveCard` is a panel whose header bar ends in the save mark: a ring and "Auto-saved", a spinning ring and "Saving…", a go dot and "Saved", an alert dot and "Not saved". Switches, picks and selects save at once; typing waits 0.8 s. Each save goes through the page's own action and lands in Settings history; a toast says what was saved and offers Undo. Before scripts load it shows a Save button instead. The older folded row (`details.panel`, facts and "Change") remains on pages not yet moved over.
@@ -302,7 +304,24 @@ Groups follow what an owner sets out to do: Overview, AI assistant and Insights 
 ### Color as place
 The four section colors say where something lives. The menu's icons carry their section's tint (Safety reads blue before you read a word); a panel or tile that belongs to another part of the server than the page it's on takes that part's color on its tile, gem and icon through `data-tint` (the Overview's Security panel and moderation stat in cobalt, raids in volt, charts in steel). Links, focus and selection keep the page's color. Charts and meters draw at a tint (about 40 to 55% of the section color over the panel), never a full fill. The landing's product shots wear the color of the page they show.
 
+### Popups
+Two, one look: **EditSheet** (fields, a live preview, one white button; Delete sits alone at the foot's left and asks first) and **RecordSheet** (one record, nothing to save). 560px, 840 with a preview, 440 narrow, full screen on phones. Hairline, lit top edge, deep shadow, the page dimmed and blurred behind.
+
+### Rows
+**SettingRow** is a setting: name, what it does, its value as a chip, Edit or a switch. **ListRow** is a record: badge, name, a quieter line, when; the whole row is the link. **RoleChip** names a role beside a dot in its own Discord color.
+
+### Charts
+One component, `Chart`: a line for a count over time, bars for hours and for two directions around a baseline. The data wears the page's section color (cobalt on steel pages), the period before is a thin grey line, and words stay in text colors. Pointing, tapping or the arrow keys read one column out. With nothing counted it draws a faint line and says what will be there.
+
+### Empty lists
+What will show here and the one thing to do, over three fading ghost rows.
+
+### Search
+Ctrl K (or the top bar's field) opens a palette: things to do first, then pages; typing finds settings, members and cases. People in access groups find only what their groups open.
+
 ### Motion
+Three timings on one curve (`--ease-out`): `--t-fast` .12s for a hover, `--t-mid` .16s for a control changing, `--t-slow` .2s for something arriving.
+
 One authored moment: the state ripple. Flip a module and the change travels: the head pill eases to its new color, the menu's light flares once in the new state's color (pop and ring, `data-changed`, first paint never flares), the toast says what happened. Feedback around it is small and fast: the save mark's dot lands, a Needs you note arrives, folds open by height. Reduced motion keeps every color and state change and drops the movement.
 
 Only what just happened moves. What is already on the page when it loads shows at once: an entrance on loaded content holds it invisible until the page's scripts are ready (two seconds on a slow phone). The AI chat pops in the message you sent and the reply on its way, not the conversation. A library tile that takes a moment to open its editor runs a thin bar along its foot after a beat (`LinkPending`).

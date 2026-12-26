@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bars } from "./Bars";
+import { Chart } from "./Chart";
 
 const hourLabel = (h: number) => `${String(h).padStart(2, "0")}:00`;
 
@@ -16,14 +16,11 @@ export function HourBars({ utc }: { utc: number[] }) {
   const local = Array.from({ length: 24 }, (_, h) => utc[(((h - offset) % 24) + 24) % 24] ?? 0);
   const zone = shift === null ? "UTC" : "your time";
   return (
-    <Bars
+    <Chart
       label={`Messages by hour of day, ${zone}`}
-      height={110}
-      bars={local.map((value, h) => ({
-        value,
-        title: `${hourLabel(h)} ${zone}: ${value.toLocaleString("en-US")} messages`,
-      }))}
-      axis={[hourLabel(0), `${hourLabel(12)} (${zone})`, hourLabel(23)]}
+      names={{ value: "messages" }}
+      points={local.map((value, h) => ({ value, label: hourLabel(h) }))}
+      empty="Hours fill in as members post."
     />
   );
 }

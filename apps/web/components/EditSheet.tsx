@@ -2,6 +2,7 @@
 
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { AutoResult } from "@/lib/autosave";
+import { SheetClose } from "./SheetClose";
 import { toast } from "./Toaster";
 
 type Action = (form: FormData) => Promise<AutoResult>;
@@ -36,6 +37,8 @@ export function EditSheet({
   stamp,
   fields,
   saveLabel,
+  narrow = false,
+  remove,
   children,
 }: {
   /** The dialog's id; its form is "<id>-form". */
@@ -54,6 +57,10 @@ export function EditSheet({
   /** The fields it owns, when the action's settings are split over several places. */
   fields?: string[];
   saveLabel: string;
+  /** For one or two fields: a smaller popup. */
+  narrow?: boolean;
+  /** Deletes what the popup edits, from the left of its foot, after asking. */
+  remove?: { label: string; ask: string; action: Action };
   children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -62,11 +69,11 @@ export function EditSheet({
   // A press that starts on a field and ends on the backdrop (selecting text) isn't a close.
   const pressedOutside = useRef(false);
   const [saving, setSaving] = useState(false);
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState<"discard" | "remove" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [epoch, setEpoch] = useState(0);
-  const latest = useRef({ action, undo, guildId });
-  latest.current = { action, undo, guildId };
+  const latest = useRef({ action, undo, remove, guildId });
+  latest.current = { action, undo, remove, guildId };
 
   const open = () => {
     const el = dialog.current;
@@ -79,7 +86,7 @@ export function EditSheet({
   /** Cancel, the cross, Esc or a click beside it. */
   const leave = () => {
     if (saving) return;
-    if (changed()) setAsking(true);
+    if (changed()) setAsking("discard");
     else close();
   };
 
@@ -104,19 +111,19 @@ export function EditSheet({
     else if (r.status === "error") toast({ message: r.message, tone: "error" });
   };
 
-  const save = async () => {
+  /** Send the form to `run`, then close and offer Undo; a refusal stays in the popup. */
+  const send = async (run: Action, failed: string) => {
     if (!form.current || saving) return;
-    if (!changed()) return close();
-    setAsking(false);
+    setAsking(null);
     setError(null);
     setSaving(true);
     const data = new FormData(form.current);
     data.set("_auto", "1");
     let r: AutoResult;
     try {
-      r = await latest.current.action(data);
+      r = await run(data);
     } catch {
-      r = { status: "error", message: "Couldn't reach Garrison. Nothing was saved; try again." };
+      r = { status: "error", message: failed };
     }
     setSaving(false);
     if (r.status === "error") return setError(r.message);
@@ -128,6 +135,15 @@ export function EditSheet({
         action: changeId ? { label: "Undo", run: () => void runUndo(changeId) } : undefined,
       });
     }
+  };
+
+  const save = () => {
+    if (!changed()) return close();
+    void send(latest.current.action, "Couldn't reach Garrison. Nothing was saved; try again.");
+  };
+  const removeIt = () => {
+    const gone = latest.current.remove;
+    if (gone) void send(gone.action, "Couldn't reach Garrison. Nothing was deleted; try again.");
   };
 
   return (
@@ -145,7 +161,7 @@ export function EditSheet({
       <dialog
         ref={dialog}
         id={id}
-        className="edit-sheet"
+        className={`edit-sheet${narrow ? " edit-sheet--narrow" : ""}`}
         aria-labelledby={`${id}-title`}
         onCancel={(e) => {
           // A file or color picker inside fires its own cancel.
@@ -155,7 +171,7 @@ export function EditSheet({
         }}
         onClose={(e) => {
           if (e.target !== dialog.current) return;
-          setAsking(false);
+          setAsking(null);
           setError(null);
           // Whatever was typed and not saved goes: next time starts from what's saved.
           setEpoch((n) => n + 1);
@@ -175,17 +191,7 @@ export function EditSheet({
               </h2>
               {about ? <p className="edit-sheet__about">{about}</p> : null}
             </div>
-            <button
-              type="button"
-              className="edit-sheet__close"
-              aria-label="Close"
-              disabled={saving}
-              onClick={leave}
-            >
-              <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
-                <path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" strokeWidth="1.5" />
-              </svg>
-            </button>
+            <SheetClose onClick={leave} disabled={saving} />
           </div>
           <form
             ref={form}
@@ -195,7 +201,7 @@ export function EditSheet({
             action={action as unknown as (f: FormData) => void}
             onSubmit={(e) => {
               e.preventDefault();
-              void save();
+              save();
             }}
           >
             <input type="hidden" name="guildId" value={guildId} />
@@ -213,22 +219,38 @@ export function EditSheet({
             {asking ? (
               <>
                 <span className="edit-sheet__ask" role="alert">
-                  Discard your changes?
+                  {asking === "remove" ? remove?.ask : "Discard your changes?"}
                 </span>
                 <button
                   ref={keep}
                   type="button"
                   className="g-btn g-btn--ghost"
-                  onClick={() => setAsking(false)}
+                  onClick={() => setAsking(null)}
                 >
-                  Keep editing
+                  {asking === "remove" ? "Keep it" : "Keep editing"}
                 </button>
-                <button type="button" className="g-btn g-btn--danger" onClick={close}>
-                  Discard
+                <button
+                  type="button"
+                  className="g-btn g-btn--danger"
+                  onClick={asking === "remove" ? removeIt : close}
+                >
+                  {asking === "remove" ? remove?.label : "Discard"}
                 </button>
               </>
             ) : (
               <>
+                {remove ? (
+                  // Joined to the form, so whoever can't save can't delete either (AccessGuard).
+                  <button
+                    type="button"
+                    form={`${id}-form`}
+                    className="g-btn g-btn--danger edit-sheet__remove"
+                    disabled={saving}
+                    onClick={() => setAsking("remove")}
+                  >
+                    {remove.label}
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   className="g-btn g-btn--ghost"

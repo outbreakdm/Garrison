@@ -26,6 +26,7 @@ import { HeadSwitch } from "@/components/ModuleHead";
 import { SetupLayout } from "@/components/PageLayouts";
 import { PageTabs, TabPanel } from "@/components/PageTabs";
 import { RequestsPanel } from "@/components/RequestsPanel";
+import { RoleChip } from "@/components/RoleChip";
 import { RowSwitch, SettingEmpty, SettingRow, SettingRows } from "@/components/SettingRow";
 import { SettingsNotice } from "@/components/settings";
 import { getDb } from "@/lib/db";
@@ -85,6 +86,7 @@ export default async function RanksPage({
   const card = readRankCard(settings.card);
   const roleOf = new Map(roles.map((r) => [r.id, r]));
   const roleNames = Object.fromEntries(roles.map((r) => [r.id, r.name]));
+  const roleColor = new Map((layout?.roles ?? []).map((r) => [r.id, r.color]));
   const grantable = roles.filter((r) => !r.managed && !isDangerousRole(r.permissions));
   const announceTo = channels.find((c) => c.id === settings.announceChannelId)?.name ?? null;
   // Every way the bot skips a reward (its own checks, rules.ts), said here before it happens.
@@ -443,7 +445,16 @@ export default async function RanksPage({
                     key={r.level}
                     name={`Level ${r.level}`}
                     help={messagesLine(r.level)}
-                    value={`@${roleNames[r.roleId ?? ""] ?? "deleted role"}`}
+                    value={
+                      roleNames[r.roleId ?? ""] ? (
+                        <RoleChip
+                          name={roleNames[r.roleId ?? ""] ?? ""}
+                          color={roleColor.get(r.roleId ?? "")}
+                        />
+                      ) : (
+                        "Deleted role"
+                      )
+                    }
                     warn={rewardProblem(r.roleId)}
                   />
                 ))}
@@ -474,7 +485,16 @@ export default async function RanksPage({
                   return (
                     <SettingRow
                       key={key}
-                      name={placeName.get(key) ?? (layout ? "Deleted" : "A role or channel")}
+                      name={
+                        b.kind === "role" && placeName.has(key) ? (
+                          <RoleChip
+                            name={(placeName.get(key) ?? "").slice(1)}
+                            color={roleColor.get(b.id)}
+                          />
+                        ) : (
+                          (placeName.get(key) ?? (layout ? "Deleted" : "A role or channel"))
+                        )
+                      }
                       help={boostsOn ? undefined : "Paused on Free."}
                       value={boostLabel(b.multiplier)}
                       off={!boostsOn || b.multiplier === 0}

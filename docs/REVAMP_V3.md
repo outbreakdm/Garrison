@@ -1,6 +1,6 @@
 # Revamp v3: the whole dashboard, at the level of PeakBot's December update
 
-Written 2026-12-26. Waiting for the owner's go-ahead. Builds on `PEAK_REVIEW_2026-12.md` (what we
+Written 2026-12-26, approved the same day. Phases 0 and 1 are done; phase 2 is next. Builds on `PEAK_REVIEW_2026-12.md` (what we
 saw) and replaces its build order. The rule stands: match how well it's made, never PeakBot's
 brand, words, art or exact pages.
 
@@ -28,14 +28,15 @@ switches with Undo, safety tools free. **Not doing:** a green menu, Inter, a dra
 Each phase is finished, tested, checked on desktop, phone and light theme, and committed before
 the next.
 
-### 0. Leveling (built, not committed)
+### 0. Leveling (done)
 The popup (`EditSheet`), the setting row (`SettingRow`), and Settings, rewards and boosts on them.
 
-### 1. Foundation: every page changes at once
+### 1. Foundation: every page changes at once (done)
 - **Shell:** the page sits in one raised, rounded sheet beside the menu; 20px panel padding;
   controls a step lighter; one motion set (.12, .16 and .2s, one curve).
-- **Popup:** Delete or Save draft on the left of the footer; a narrow size; a read-only version for
-  records; "Post to #channel" buttons.
+- **Popup:** Delete on the left of the footer (`remove`); a narrow size; a read-only version for
+  records (`RecordSheet`). "Save draft" and "Post to #channel" come with the first page that posts
+  (phase 3), since nothing uses them yet.
 - **Charts:** one component with range pills, the previous period behind it, hover values and a
   ghost state. Insights' existing bars and lines move onto it.
 - **Ghost empty state**, **role chips in the role's own color**, **one list row**.

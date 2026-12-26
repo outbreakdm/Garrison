@@ -4,6 +4,7 @@ import {
   getActiveGuild,
   getGuildPlan,
   getInsights,
+  getInsightsBefore,
 } from "@garrison/db";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
@@ -53,8 +54,10 @@ export default async function SharedInsightsPage({
   const asked = Number(query.days);
   const days = INSIGHT_WINDOWS.find((w) => w === asked && w <= maxDays) ?? 30;
   const tab = INSIGHT_TABS.find((t) => t.key === query.tab)?.key ?? "overview";
-  const [data, names] = await Promise.all([
+  const [data, before, names] = await Promise.all([
     getInsights(db, guild.id, days),
+    // Compared only as far back as the plan reaches: 7 days on Free, 90 on Pro.
+    days * 2 <= maxDays ? getInsightsBefore(db, guild.id, days) : null,
     channelNames(guild.id).catch(() => new Map<string, string>()),
   ]);
   const site = env().APP_URL.replace("://dash.", "://");
@@ -74,6 +77,7 @@ export default async function SharedInsightsPage({
         </div>
         <InsightsView
           data={data}
+          before={before}
           names={names}
           days={days}
           maxDays={maxDays}

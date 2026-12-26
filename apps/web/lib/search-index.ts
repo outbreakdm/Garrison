@@ -101,6 +101,39 @@ export const SEARCH_INDEX: SearchEntry[] = [
     null,
     "roster linked accounts games steam osrs rs3 runescape wow barracks",
   ),
+  page(
+    "/parley",
+    "Tickets",
+    null,
+    "tickets support panel help desk transcript claim close queue modmail",
+  ),
+  page(
+    "/applications",
+    "Applications",
+    null,
+    "applications apply form staff recruit questions review",
+  ),
+  page(
+    "/spoils",
+    "Giveaways",
+    null,
+    "giveaways giveaway prize raffle winners reroll entries spoils",
+  ),
+  page(
+    "/beacon",
+    "Stream alerts",
+    null,
+    "stream alerts twitch youtube kick live notifications social beacon",
+  ),
+  page("/honors", "Starboard", null, "starboard stars best posts hall of fame highlights honors"),
+  page("/fun", "Fun", null, "fun games birthdays birthday counting trivia"),
+  page(
+    "/utilities",
+    "Utilities",
+    null,
+    "utilities tools roles back on rejoin sticky messages self clearing channels timed temporary roles",
+  ),
+  page("/plan", "Plan", null, "plan pro billing upgrade price subscription invoice cancel payment"),
   page("/ranks", "Leveling", null, "xp level leaderboard rewards ranks"),
   page(
     "/insignia",
@@ -170,6 +203,52 @@ export const SEARCH_INDEX: SearchEntry[] = [
   setting("ledger", "Logs", "Keep events for", "retention days prune"),
   page("/help", "Help", null, "help how guide docs documentation commands what does pro include"),
   ...HELP_ENTRIES,
+];
+
+const action = (path: string, title: string, where: string, keywords: string): SearchEntry => ({
+  title,
+  where,
+  path,
+  keywords,
+});
+
+/** Things to do, each opening the editor or form that does it. The first few show unasked. */
+export const SEARCH_ACTIONS: SearchEntry[] = [
+  action("/spoils?edit=new#new", "Start a giveaway", "Giveaways", "new create prize raffle"),
+  action(
+    "/dispatch?edit=new#new",
+    "Write a message",
+    "Messages",
+    "new create post announcement embed",
+  ),
+  action(
+    "/insignia?edit=new#new",
+    "Make a role menu",
+    "Role menus",
+    "new create reaction roles buttons",
+  ),
+  action("/watch#moderate", "Moderate a member", "Moderation", "warn timeout kick ban mute"),
+  action("/gatehouse#lockdown", "Lock down the server", "Security", "lockdown raid emergency lock"),
+  action(
+    "/ranks?tab=settings#rewards",
+    "Change level rewards",
+    "Leveling",
+    "add reward role level xp",
+  ),
+  action("/parley?edit=new#new", "Make a ticket panel", "Tickets", "new create support button"),
+  action(
+    "/beacon?edit=new#new",
+    "Follow a stream",
+    "Stream alerts",
+    "new add twitch youtube kick channel",
+  ),
+  action(
+    "/applications#new-form",
+    "Make an application form",
+    "Applications",
+    "new create staff apply",
+  ),
+  action("/quartermaster", "Ask the AI assistant", "AI assistant", "build set up plan"),
 ];
 
 /** Every word of the query must appear in the title, place or keywords. */

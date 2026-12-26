@@ -1,10 +1,11 @@
-import type { getInsights } from "@garrison/db";
+import type { getInsights, InsightDay } from "@garrison/db";
 import Link from "next/link";
 import { ProTag } from "@/components/cards/CardEditor";
 import { EmptyState } from "@/components/EmptyState";
-import { Bars } from "@/components/insights/Bars";
+import { Chart } from "@/components/insights/Chart";
 import { HourBars } from "@/components/insights/HourBars";
 import { halfDelta, Sparkline } from "@/components/insights/Sparkline";
+import { change } from "@/components/insights/scale";
 
 export const INSIGHT_WINDOWS = [7, 30, 90, 365] as const;
 export const INSIGHT_TABS = [
@@ -31,6 +32,7 @@ const short = (day: string) =>
  */
 export function InsightsView({
   data,
+  before = null,
   names,
   days,
   maxDays,
@@ -40,6 +42,8 @@ export function InsightsView({
   shared = false,
 }: {
   data: Awaited<ReturnType<typeof getInsights>>;
+  /** The period before this one, day for day, when the plan reaches it and it was all counted. */
+  before?: InsightDay[] | null;
   names: Map<string, string>;
   days: number;
   maxDays: number;
@@ -50,10 +54,6 @@ export function InsightsView({
   shared?: boolean;
 }) {
   const { totals, retention } = data;
-  const first = data.daily[0]?.day ?? "";
-  const mid = data.daily[Math.floor(data.daily.length / 2)]?.day ?? "";
-  const last = data.daily.at(-1)?.day ?? "";
-  const axis: [string, string, string] = [short(first), short(mid), `${short(last)} (UTC)`];
   const net = totals.joins - totals.leaves;
   const channelTotal = data.channels.reduce((s, c) => s + c.messages, 0);
   const empty = totals.messages === 0 && totals.joins === 0 && totals.leaves === 0;
@@ -62,6 +62,53 @@ export function InsightsView({
     active: data.daily.map((d) => d.active),
     net: data.daily.map((d) => d.joins - d.leaves),
   };
+  const beforeName = `the ${days} days before`;
+  // Against the whole period before when there is one, else the range's second half against its first.
+  const delta = (k: "messages" | "active") =>
+    before
+      ? {
+          value: change(
+            before.reduce((s, d) => s + d[k], 0),
+            data.daily.reduce((s, d) => s + d[k], 0),
+          ),
+          against: `Against ${beforeName}`,
+        }
+      : {
+          value: halfDelta(series[k]),
+          against: `The last ${Math.floor(days / 2)} days against the ${Math.floor(days / 2)} before`,
+        };
+  const messagesChart = (
+    <section className="g-card card-col" aria-labelledby="ins-messages">
+      <h2 className="card-title" id="ins-messages">
+        Messages per day
+      </h2>
+      <Chart
+        kind="line"
+        label={`Messages per day (UTC), last ${days} days`}
+        names={{ value: "messages", before: before ? beforeName : undefined }}
+        points={data.daily.map((d, i) => ({
+          label: short(d.day),
+          value: d.messages,
+          before: before?.[i]?.messages,
+          note: `${n(d.active)} ${d.active === 1 ? "member" : "members"} posted`,
+        }))}
+        empty="Messages show here once members post."
+      />
+    </section>
+  );
+  const membersChart = (
+    <section className="g-card card-col" aria-labelledby="ins-members">
+      <h2 className="card-title" id="ins-members">
+        Joins and leaves
+      </h2>
+      <Chart
+        label={`Joins above the line and leaves below, per day (UTC), last ${days} days`}
+        names={{ value: "joined", down: "left" }}
+        points={data.daily.map((d) => ({ label: short(d.day), value: d.joins, down: d.leaves }))}
+        empty="Joins and leaves show here as they happen."
+      />
+    </section>
+  );
   return (
     <>
       <div className="ins-bar">
@@ -109,7 +156,7 @@ export function InsightsView({
             label="Messages"
             value={n(totals.messages)}
             sub={`${n(Math.round(totals.messages / days))} a day`}
-            delta={halfDelta(series.messages)}
+            delta={delta("messages")}
             trend={series.messages}
             days={days}
           />
@@ -122,7 +169,7 @@ export function InsightsView({
                 ? "Average posting each day"
                 : `Posted at least once · ${n(totals.activePerDay)} a day`
             }
-            delta={halfDelta(series.active)}
+            delta={delta("active")}
             trend={series.active}
             days={days}
           />
@@ -158,63 +205,15 @@ export function InsightsView({
 
       {tab === "overview" ? (
         <div className="insights-grid">
-          <section className="g-card card-col" aria-labelledby="ins-messages">
-            <h2 className="card-title" id="ins-messages">
-              Messages per day
-            </h2>
-            <Bars
-              label={`Messages per day, last ${days} days`}
-              axis={axis}
-              bars={data.daily.map((d) => ({
-                value: d.messages,
-                title: `${short(d.day)}: ${n(d.messages)} messages, ${n(d.active)} members posted`,
-              }))}
-            />
-          </section>
-          <section className="g-card card-col" aria-labelledby="ins-members">
-            <div className="row-between">
-              <h2 className="card-title" id="ins-members">
-                Joins and leaves
-              </h2>
-              <span className="chart-legend">
-                <span className="chart-legend__item">
-                  <span className="chart-legend__key" aria-hidden="true" /> Joined
-                </span>
-                <span className="chart-legend__item">
-                  <span className="chart-legend__key chart-legend__key--down" aria-hidden="true" />{" "}
-                  Left
-                </span>
-              </span>
-            </div>
-            <Bars
-              label={`Joins above the line and leaves below, per day, last ${days} days`}
-              axis={axis}
-              bars={data.daily.map((d) => ({
-                value: d.joins,
-                down: d.leaves,
-                title: `${short(d.day)}: ${n(d.joins)} joined, ${n(d.leaves)} left`,
-              }))}
-            />
-          </section>
+          {messagesChart}
+          {membersChart}
         </div>
       ) : null}
 
       {tab === "activity" ? (
         <>
           <div className="insights-grid">
-            <section className="g-card card-col" aria-labelledby="ins-messages">
-              <h2 className="card-title" id="ins-messages">
-                Messages per day
-              </h2>
-              <Bars
-                label={`Messages per day, last ${days} days`}
-                axis={axis}
-                bars={data.daily.map((d) => ({
-                  value: d.messages,
-                  title: `${short(d.day)}: ${n(d.messages)} messages, ${n(d.active)} members posted`,
-                }))}
-              />
-            </section>
+            {messagesChart}
             <section className="g-card card-col" aria-labelledby="ins-hours">
               <h2 className="card-title" id="ins-hours">
                 Busiest hours
@@ -262,34 +261,7 @@ export function InsightsView({
       {tab === "members" ? (
         <>
           <div className="insights-grid">
-            <section className="g-card card-col" aria-labelledby="ins-members">
-              <div className="row-between">
-                <h2 className="card-title" id="ins-members">
-                  Joins and leaves
-                </h2>
-                <span className="chart-legend">
-                  <span className="chart-legend__item">
-                    <span className="chart-legend__key" aria-hidden="true" /> Joined
-                  </span>
-                  <span className="chart-legend__item">
-                    <span
-                      className="chart-legend__key chart-legend__key--down"
-                      aria-hidden="true"
-                    />{" "}
-                    Left
-                  </span>
-                </span>
-              </div>
-              <Bars
-                label={`Joins above the line and leaves below, per day, last ${days} days`}
-                axis={axis}
-                bars={data.daily.map((d) => ({
-                  value: d.joins,
-                  down: d.leaves,
-                  title: `${short(d.day)}: ${n(d.joins)} joined, ${n(d.leaves)} left`,
-                }))}
-              />
-            </section>
+            {membersChart}
             <section className="g-card card-col" aria-labelledby="ins-stayed">
               <h2 className="card-title" id="ins-stayed">
                 Stayed a week
@@ -372,12 +344,11 @@ function StatTile({
   value: string;
   unit?: string;
   sub: string;
-  delta?: number | null;
+  delta?: { value: number | null; against: string };
   tone?: "go" | "caution";
   trend?: number[];
   days: number;
 }) {
-  const half = Math.floor(days / 2);
   return (
     <div className="g-card stat-tile">
       <span className="stat-tile__label">{label}</span>
@@ -386,13 +357,8 @@ function StatTile({
         {unit ? <span className="unit">{unit}</span> : null}
       </span>
       <span className="stat-tile__foot">
-        {delta !== undefined && delta !== null ? (
-          <span
-            className={`stat-tile__delta ${delta > 0 ? "tone-go" : delta < 0 ? "tone-caution" : ""}`}
-            title={`The last ${half} days against the ${half} before`}
-          >
-            {delta > 0 ? "▲" : delta < 0 ? "▼" : "•"} {Math.abs(delta)}%
-          </span>
+        {delta && delta.value !== null ? (
+          <Delta value={delta.value} against={delta.against} />
         ) : null}
         <span className="g-help">{sub}</span>
       </span>
@@ -403,5 +369,23 @@ function StatTile({
         />
       ) : null}
     </div>
+  );
+}
+
+/** A change, with a drawn arrow so its direction doesn't rest on color. */
+function Delta({ value, against }: { value: number; against: string }) {
+  return (
+    <span
+      className={`stat-tile__delta${value > 0 ? " tone-go" : value < 0 ? " tone-caution" : ""}`}
+      title={against}
+    >
+      {value ? (
+        <svg viewBox="0 0 8 8" width="8" height="8" aria-hidden="true">
+          <path d={value > 0 ? "M4 1 7.5 7h-7z" : "M4 7 .5 1h7z"} fill="currentColor" />
+        </svg>
+      ) : null}
+      <span className="sr-only">{value > 0 ? "up " : value < 0 ? "down " : "no change, "}</span>
+      {Math.abs(value)}%
+    </span>
   );
 }
