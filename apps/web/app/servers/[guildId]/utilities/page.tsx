@@ -172,6 +172,7 @@ export default async function UtilitiesPage({ params }: { params: Promise<{ guil
       action={saveSticky}
       stamp={contentKey(x)}
       saveLabel={x ? "Save sticky" : "Add sticky"}
+      adds={!x}
       narrow
       lazy
       remove={
@@ -199,6 +200,7 @@ export default async function UtilitiesPage({ params }: { params: Promise<{ guil
       action={saveClearing}
       stamp={contentKey(x)}
       saveLabel={x ? "Save channel" : "Add channel"}
+      adds={!x}
       narrow
       lazy
       remove={

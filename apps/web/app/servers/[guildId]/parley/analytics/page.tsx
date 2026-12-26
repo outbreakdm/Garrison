@@ -18,6 +18,7 @@ import {
 } from "@garrison/db";
 import type { Metadata } from "next";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { AutoSubmitSelect } from "@/components/AutoSubmitSelect";
 import { ProTag } from "@/components/cards/CardEditor";
 import { Chart } from "@/components/insights/Chart";
@@ -25,7 +26,7 @@ import { ProUpsell } from "@/components/ProUpsell";
 import { getDb } from "@/lib/db";
 import { requireGuildAccess } from "@/lib/session";
 import { TicketsHead } from "../TicketsHead";
-import { goalLabel, span } from "../when";
+import { bucketKeys, dayLabel, goalLabel, span } from "../when";
 
 export const metadata: Metadata = { title: "Ticket analytics" };
 
@@ -91,30 +92,33 @@ function Tile({
   );
 }
 
-/** The days (or weeks) of a range, as the YYYY-MM-DD keys the database groups by. */
-function bucketKeys(since: Date, until: Date, tz: string, week: boolean) {
-  const fmt = new Intl.DateTimeFormat("en-CA", {
-    timeZone: tz,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  });
-  const keys: string[] = [];
-  for (let t = since.getTime(); t <= until.getTime(); t += DAY / 2) {
-    let key = fmt.format(new Date(t));
-    if (week) {
-      const d = new Date(`${key}T00:00:00Z`);
-      d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
-      key = d.toISOString().slice(0, 10);
-    }
-    if (keys[keys.length - 1] !== key && !keys.includes(key)) keys.push(key);
-  }
-  return keys;
-}
-const dayLabel = (key: string) =>
-  new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(
-    new Date(`${key}T00:00:00Z`),
+/** One number in a card's list: what it is, what it means, and how it moved. */
+function Num({
+  name,
+  value,
+  note,
+  delta,
+}: {
+  name: string;
+  value: string;
+  note?: ReactNode;
+  delta?: { text: string; tone: string } | null;
+}) {
+  return (
+    <div className="num-row">
+      <dt className="num-row__name">
+        {name}
+        {note ? <span className="num-row__note">{note}</span> : null}
+      </dt>
+      <dd className="num-row__value">
+        {value}
+        {delta ? (
+          <span className={`num-row__note stat-tile__note--${delta.tone}`}>{delta.text}</span>
+        ) : null}
+      </dd>
+    </div>
   );
+}
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const hourLabel = (h: number) => `${String(h).padStart(2, "0")}:00`;
@@ -173,7 +177,6 @@ export default async function TicketAnalyticsPage({
     key,
     ...(days.get(key) ?? { opened: 0, closed: 0, stillOpen: 0 }),
   }));
-  const axis = (i: number) => (keys[i] ? dayLabel(keys[i]) : "");
   const base = `/servers/${guild.id}/parley/analytics`;
   const linkFor = (r: AnalyticsRange) => {
     const q = new URLSearchParams({ range: r });
@@ -246,164 +249,143 @@ export default async function TicketAnalyticsPage({
         </nav>
       </div>
 
-      <section className="stat-section" aria-labelledby="a-volume">
-        <h2 className="stat-section__title" id="a-volume">
-          Volume
-        </h2>
-        <div className="stat-grid">
-          <Tile
-            label="Tickets opened"
-            value={String(cur.opened)}
-            delta={compare(cur.opened, p("opened"), label)}
-            note={`In the last ${label}`}
-          />
-          <Tile
-            label="Open now"
-            value={String(openNow.open)}
-            note={
-              openNow.open
-                ? `${openNow.waitingOnTeam} waiting on your team${openNow.onHold ? `, ${openNow.onHold} on hold` : ""}`
-                : "Nothing open"
-            }
-            tone={openNow.waitingOnTeam ? "caution" : undefined}
-          />
-          <Tile
-            label="Backlog age"
-            value={span(openNow.backlogAge)}
-            note="Median age of tickets open now"
-          />
-          <Tile
-            label="Tickets closed"
-            value={String(cur.closed)}
-            delta={compare(cur.closed, p("closed"), label)}
-            note={`In the last ${label}`}
-          />
-        </div>
+      <section className="stat-grid" aria-label="At a glance">
+        <Tile
+          label="Opened"
+          value={String(cur.opened)}
+          delta={compare(cur.opened, p("opened"), label)}
+          note={`In the last ${label}`}
+        />
+        <Tile
+          label="Closed"
+          value={String(cur.closed)}
+          delta={compare(cur.closed, p("closed"), label)}
+          note={`In the last ${label}`}
+        />
+        <Tile
+          label="First reply"
+          value={span(cur.firstResponse)}
+          delta={compare(cur.firstResponse, p("firstResponse"), label, { time: true })}
+          note="Median wait"
+        />
+        <Tile
+          label="Open now"
+          value={String(openNow.open)}
+          note={
+            openNow.open
+              ? `${openNow.waitingOnTeam} waiting on your team${openNow.onHold ? `, ${openNow.onHold} on hold` : ""}`
+              : "Nothing open"
+          }
+          tone={openNow.waitingOnTeam ? "caution" : undefined}
+        />
       </section>
 
-      <section className="stat-section" aria-labelledby="a-speed">
-        <h2 className="stat-section__title" id="a-speed">
-          Speed
-        </h2>
-        <div className="stat-grid">
-          <Tile
-            label="First response"
-            value={span(cur.firstResponse)}
-            delta={compare(cur.firstResponse, p("firstResponse"), label, { time: true })}
-            note="Median wait for a first staff reply"
-          />
-          <Tile
-            label="Replied within goal"
-            value={pct(cur.withinTarget)}
-            delta={compare(cur.withinTarget, p("withinTarget"), label, { points: true })}
-            note={`Goal: ${goalLabel(target)}. Change it under Setup.`}
-          />
-          <Tile
-            label="Time to claim"
-            value={span(cur.claim)}
-            delta={compare(cur.claim, p("claim"), label, { time: true })}
-            note="Median until someone on staff took it"
-          />
-          <Tile
-            label="Resolution time"
-            value={span(cur.resolution)}
-            delta={compare(cur.resolution, p("resolution"), label, { time: true })}
-            note="Median from opening to closing"
-          />
+      <section className="g-card card-col" aria-labelledby="a-days">
+        <div className="card-head">
+          <h2 className="card-title" id="a-days">
+            Opened and closed per {unit}
+          </h2>
+          <span className="g-help">Last {label}.</span>
         </div>
+        <Chart
+          label={`Tickets opened and closed per ${unit}, last ${label}`}
+          names={{ value: "opened", down: "closed" }}
+          points={series.map((d) => ({
+            label: `${week ? "Week of " : ""}${dayLabel(d.key)}`,
+            value: d.opened,
+            down: d.closed,
+            note: d.stillOpen ? `${d.stillOpen} still open` : undefined,
+          }))}
+          empty="Tickets show here once members open them."
+        />
       </section>
 
-      <section className="stat-section" aria-labelledby="a-outcomes">
-        <h2 className="stat-section__title" id="a-outcomes">
-          Outcomes
-        </h2>
-        <div className="stat-grid stat-grid--five">
-          <Tile
-            label="Satisfaction"
-            value={cur.rating === null ? "—" : `${one(cur.rating)} / 5`}
-            note={
-              cur.rated
-                ? `${cur.rated} ${cur.rated === 1 ? "rating" : "ratings"}, ${pct(share(cur.rated, cur.closed))} of closed tickets`
-                : config.ratings
-                  ? "No ratings yet"
-                  : "Turn on ratings under Setup"
-            }
-          />
-          <Tile
-            label="Solved in one reply"
-            value={pct(share(cur.oneReply, cur.closed))}
-            note={`Of ${cur.closed} closed ${cur.closed === 1 ? "ticket" : "tickets"}`}
-          />
-          <Tile
-            label="Closed without a reply"
-            value={pct(share(cur.noReply, cur.closed))}
-            note={`${cur.noReply} ${cur.noReply === 1 ? "ticket" : "tickets"}`}
-          />
-          <Tile
-            label="Reopened tickets"
-            value={pct(share(cur.reopened, cur.closed))}
-            note={`${cur.reopened} ${cur.reopened === 1 ? "ticket" : "tickets"}`}
-          />
-          <Tile
-            label="Messages per ticket"
-            value={one(cur.messages)}
-            note={
-              cur.messages === null
-                ? null
-                : `Team ${one(cur.staffMessages)}, member ${one(cur.memberMessages)}`
-            }
-          />
-        </div>
-        <p className="g-help">
-          Showing the last {label}
-          {before ? `, compared with the ${label} before` : ""}. Open now counts every open ticket.
-          Closed tickets are kept {kept} days on this plan, so analytics reach back that far.
-        </p>
-      </section>
-
-      <section className="g-card a-chart" aria-labelledby="a-days">
-        <div className="a-chart__head">
-          <div>
-            <h2 className="card-title" id="a-days">
-              Tickets per {unit}
-            </h2>
-            <p className="g-help">Over the last {label}</p>
-          </div>
-          <div className="seg a-chart__pick" role="radiogroup" aria-label="Show">
-            {(
-              [
-                ["opened", "Opened"],
-                ["closed", "Closed"],
-                ["stillOpen", "Still open"],
-              ] as const
-            ).map(([k, name], i) => (
-              <label className="seg__item" key={k}>
-                <input
-                  type="radio"
-                  name="a-series"
-                  value={k}
-                  defaultChecked={i === 0}
-                  className="sr-only"
-                />
-                {name}
-              </label>
-            ))}
-          </div>
-        </div>
-        {(["opened", "closed", "stillOpen"] as const).map((k) => (
-          <div className={`a-chart__series a-chart__series--${k}`} key={k}>
-            <Chart
-              label={`Tickets ${k === "stillOpen" ? "opened and still open" : k} per ${unit}`}
-              names={{ value: k === "stillOpen" ? "still open" : k }}
-              points={series.map((d) => ({
-                label: `${week ? "Week of " : ""}${dayLabel(d.key)}`,
-                value: d[k],
-              }))}
-              empty="Tickets show here once members open them."
+      <div className="num-cards">
+        <section className="g-card" aria-labelledby="a-speed">
+          <h2 className="card-title" id="a-speed">
+            Speed
+          </h2>
+          <dl className="num-rows">
+            <Num
+              name="Replied within goal"
+              value={pct(cur.withinTarget)}
+              delta={compare(cur.withinTarget, p("withinTarget"), label, { points: true })}
+              note={
+                <>
+                  Goal: {goalLabel(target)}.{" "}
+                  <Link href={`/servers/${guild.id}/parley?tab=setup&edit=goal`}>Change it</Link>
+                </>
+              }
             />
-          </div>
-        ))}
-      </section>
+            <Num
+              name="Time to claim"
+              value={span(cur.claim)}
+              delta={compare(cur.claim, p("claim"), label, { time: true })}
+              note="Median until someone on staff took it"
+            />
+            <Num
+              name="Time to close"
+              value={span(cur.resolution)}
+              delta={compare(cur.resolution, p("resolution"), label, { time: true })}
+              note="Median from opening to closing"
+            />
+            <Num
+              name="Age of open tickets"
+              value={span(openNow.backlogAge)}
+              note="Median, for tickets open now"
+            />
+          </dl>
+        </section>
+
+        <section className="g-card" aria-labelledby="a-outcomes">
+          <h2 className="card-title" id="a-outcomes">
+            Outcomes
+          </h2>
+          <dl className="num-rows">
+            <Num
+              name="Rating"
+              value={cur.rating === null ? "—" : `${one(cur.rating)} / 5`}
+              note={
+                cur.rated ? (
+                  `${cur.rated} ${cur.rated === 1 ? "rating" : "ratings"}, ${pct(share(cur.rated, cur.closed))} of closed tickets`
+                ) : config.ratings ? (
+                  "No ratings yet"
+                ) : (
+                  <Link href={`/servers/${guild.id}/parley?tab=setup#setup`}>Turn on ratings</Link>
+                )
+              }
+            />
+            <Num
+              name="Solved in one reply"
+              value={pct(share(cur.oneReply, cur.closed))}
+              note={`Of ${cur.closed} closed ${cur.closed === 1 ? "ticket" : "tickets"}`}
+            />
+            <Num
+              name="Closed without a reply"
+              value={pct(share(cur.noReply, cur.closed))}
+              note={`${cur.noReply} ${cur.noReply === 1 ? "ticket" : "tickets"}`}
+            />
+            <Num
+              name="Reopened"
+              value={pct(share(cur.reopened, cur.closed))}
+              note={`${cur.reopened} ${cur.reopened === 1 ? "ticket" : "tickets"}`}
+            />
+            <Num
+              name="Messages per ticket"
+              value={one(cur.messages)}
+              note={
+                cur.messages === null
+                  ? null
+                  : `Team ${one(cur.staffMessages)}, member ${one(cur.memberMessages)}`
+              }
+            />
+          </dl>
+        </section>
+      </div>
+      <p className="g-help">
+        {before ? `Compared with the ${label} before. ` : ""}Closed tickets are kept {kept} days on
+        this plan, so analytics reach back that far.
+      </p>
 
       {hours && staff ? (
         <>

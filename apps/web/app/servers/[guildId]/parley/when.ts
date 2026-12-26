@@ -29,3 +29,29 @@ export function span(minutes: number | null) {
   const h = Math.round((m % 1440) / 60);
   return h ? `${d}d ${h}h` : `${d}d`;
 }
+
+/** The days (or weeks) of a range, as the YYYY-MM-DD keys the database groups by. */
+export function bucketKeys(since: Date, until: Date, tz: string, week: boolean) {
+  const fmt = new Intl.DateTimeFormat("en-CA", {
+    timeZone: tz,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  const keys: string[] = [];
+  for (let t = since.getTime(); t <= until.getTime(); t += 43_200_000) {
+    let key = fmt.format(new Date(t));
+    if (week) {
+      const d = new Date(`${key}T00:00:00Z`);
+      d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+      key = d.toISOString().slice(0, 10);
+    }
+    if (keys[keys.length - 1] !== key && !keys.includes(key)) keys.push(key);
+  }
+  return keys;
+}
+/** "Nov 14" for one of those keys. */
+export const dayLabel = (key: string) =>
+  new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(
+    new Date(`${key}T00:00:00Z`),
+  );

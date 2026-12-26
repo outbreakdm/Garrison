@@ -3,11 +3,18 @@
 import { usePathname } from "next/navigation";
 import { toggleTheme } from "@/app/theme-actions";
 
-/** Light or dark, and you stay on the page you were on (the action checks the path). */
+/** Light or dark, and you stay on the page and tab you were on (the action checks the path). */
 export function ThemeToggle({ back, theme }: { back: string; theme: "dark" | "light" }) {
   const pathname = usePathname();
   return (
-    <form action={toggleTheme}>
+    <form
+      action={toggleTheme}
+      onSubmit={(e) => {
+        const from = e.currentTarget.elements.namedItem("back");
+        if (from instanceof HTMLInputElement)
+          from.value = `${window.location.pathname}${window.location.search}`;
+      }}
+    >
       <input type="hidden" name="back" value={pathname || back} />
       <button
         type="submit"

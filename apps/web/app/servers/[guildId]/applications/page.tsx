@@ -1,164 +1,51 @@
 import {
   APPLICATION_LIMITS,
+  APPLICATIONS_DAYS,
   type ApplicationForm,
+  applicationCounts,
+  applicationsPerDay,
   entitlements,
   getApplicationForms,
   getGuildPlan,
   listApplications,
   readApplicationForms,
-  VERIFY_LIMITS,
 } from "@garrison/db";
 import type { Metadata } from "next";
+import { EmptyState } from "@/components/EmptyState";
 import { formatTime } from "@/components/format";
 import { HowItWorks } from "@/components/HowItWorks";
+import { Chart } from "@/components/insights/Chart";
+import { ListHead, PlusIcon } from "@/components/ListHead";
+import { ListRows, RowInside } from "@/components/ListRow";
 import { HeadStatus } from "@/components/ModuleHead";
+import { PlansLink } from "@/components/ProUpsell";
+import { RecordFacts, RecordSheet } from "@/components/RecordSheet";
 import { RequestsPanel } from "@/components/RequestsPanel";
-import { CheckList } from "@/components/settings";
+import { dayPoints } from "@/lib/chart-days";
 import { getDb } from "@/lib/db";
 import { listGuildRoles, listTextChannels } from "@/lib/discord";
-import { readFlash } from "@/lib/flash";
+import { contentKey, readFlash } from "@/lib/flash";
 import { isDangerousRole } from "@/lib/permissions";
 import { requireGuildAccess } from "@/lib/session";
+import { ago } from "../parley/when";
 import { requestAction } from "../requests";
+import { undoChange } from "../settings/actions";
 import { removeForm, saveForm } from "./actions";
+import { ApplicationPreview, FormEditor } from "./FormEditor";
 
 export const metadata: Metadata = { title: "Applications" };
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const DAYS = 30;
+/** The list filters (?show=), in pill order: what waits for staff comes first. */
+const SHOWS = ["waiting", "accepted", "declined"] as const;
+const SHOW_LABELS: Record<(typeof SHOWS)[number], string> = {
+  waiting: "Waiting",
+  accepted: "Accepted",
+  declined: "Declined",
+};
+const BADGE = { waiting: "g-badge--accent", accepted: "g-badge--go", declined: "g-badge--off" };
 
-/** A form's fields: blank for a new one. Questions are five rows; empty rows are skipped. */
-function FormFields({
-  f,
-  channels,
-  roles,
-}: {
-  f: ApplicationForm | null;
-  channels: { id: string; name: string }[];
-  roles: { id: string; name: string }[];
-}) {
-  const rows = Array.from({ length: VERIFY_LIMITS.parts }, (_, i) => f?.questions[i] ?? null);
-  return (
-    <div className="appl__fields">
-      <div className="appl__pair">
-        <label className="g-field">
-          <span className="g-label">Name</span>
-          <input
-            className="g-input"
-            name="name"
-            defaultValue={f?.name ?? ""}
-            maxLength={APPLICATION_LIMITS.name}
-            placeholder="Raid team"
-            required
-          />
-        </label>
-        <label className="g-field">
-          <span className="g-label">Button</span>
-          <input
-            className="g-input"
-            name="buttonLabel"
-            defaultValue={f?.buttonLabel ?? "Apply"}
-            maxLength={APPLICATION_LIMITS.button}
-          />
-        </label>
-      </div>
-      <label className="g-field">
-        <span className="g-label">Panel title</span>
-        <input
-          className="g-input"
-          name="title"
-          defaultValue={f?.title ?? ""}
-          maxLength={APPLICATION_LIMITS.title}
-          placeholder="Join the raid team"
-          required
-        />
-      </label>
-      <label className="g-field">
-        <span className="g-label">Panel text</span>
-        <textarea
-          className="g-input"
-          name="body"
-          rows={2}
-          defaultValue={f?.body ?? ""}
-          maxLength={APPLICATION_LIMITS.body}
-          placeholder="We raid Tuesdays and Thursdays at 8 PM. Tell us about your character."
-        />
-      </label>
-      <label className="g-field">
-        <span className="g-label">Note at the top of the form (optional)</span>
-        <textarea
-          className="g-input"
-          name="intro"
-          rows={2}
-          defaultValue={f?.intro ?? ""}
-          maxLength={VERIFY_LIMITS.intro}
-        />
-        <span className="g-help">Discord's form holds five parts: the note counts as one.</span>
-      </label>
-      <fieldset className="appl__questions">
-        <legend className="g-label">Questions</legend>
-        {rows.map((q, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: fixed question rows
-          <div className="appl__q" key={i}>
-            <input type="hidden" name="qid" value={q?.id ?? ""} />
-            <input
-              className="g-input"
-              name="qlabel"
-              defaultValue={q?.label ?? ""}
-              maxLength={VERIFY_LIMITS.label}
-              placeholder={i === 0 ? "What class and level do you play?" : `Question ${i + 1}`}
-              aria-label={`Question ${i + 1}`}
-              required={i === 0}
-            />
-            <input
-              className="g-input"
-              name="qhelp"
-              defaultValue={q?.help ?? ""}
-              maxLength={VERIFY_LIMITS.help}
-              placeholder="Hint (optional)"
-              aria-label={`Hint for question ${i + 1}`}
-            />
-            <select
-              className="g-input"
-              name="qlong"
-              defaultValue={q?.long ? "long" : "short"}
-              aria-label={`Answer box for question ${i + 1}`}
-            >
-              <option value="short">One line</option>
-              <option value="long">Paragraph</option>
-            </select>
-          </div>
-        ))}
-      </fieldset>
-      <div className="appl__pair">
-        <label className="g-field">
-          <span className="g-label">Applications go to</span>
-          <select
-            className="g-input"
-            name="reviewChannelId"
-            defaultValue={f?.reviewChannelId ?? ""}
-            required
-          >
-            <option value="" disabled>
-              Pick a staff channel
-            </option>
-            {channels.map((c) => (
-              <option key={c.id} value={c.id}>
-                #{c.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <CheckList
-          name="acceptRoleIds"
-          label="Roles given on accept"
-          value={f?.acceptRoleIds ?? []}
-          options={roles.map((r) => ({ id: r.id, label: `@${r.name}` }))}
-          help={`Up to ${APPLICATION_LIMITS.roles}. Roles with staff powers aren't offered.`}
-        />
-      </div>
-    </div>
-  );
-}
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 export default async function ApplicationsPage({
   params,
@@ -170,26 +57,34 @@ export default async function ApplicationsPage({
   const { guildId } = await params;
   const { guild } = await requireGuildAccess(guildId, "applications");
   const query = await searchParams;
+  const show = SHOWS.find((k) => k === query.show) ?? "waiting";
   const db = await getDb();
-  const [raw, plan, recent, channels, allRoles, flash] = await Promise.all([
+  const [raw, plan, list, counts, perDay, channels, allRoles, flash] = await Promise.all([
     getApplicationForms(db, guild.id),
     getGuildPlan(db, guild.id),
-    listApplications(db, guild.id, 50),
+    listApplications(db, guild.id, 50, show),
+    applicationCounts(db, guild.id),
+    applicationsPerDay(db, guild.id, DAYS),
     listTextChannels(guild.id).catch(() => []),
     listGuildRoles(guild.id).catch(() => []),
     readFlash(),
   ]);
-  const ent = entitlements(plan);
   const forms = readApplicationForms(raw);
-  const limit = ent["applications.forms"];
-  const waiting = recent.filter((a) => a.status === "waiting");
-  const decided = recent.filter((a) => a.status !== "waiting").slice(0, 15);
+  const limit = entitlements(plan)["applications.forms"];
+  const full = forms.length >= limit;
+  const paused = Math.max(0, forms.length - limit);
   const roles = allRoles
     .filter((r) => r.id !== guild.id && !r.managed && !isDangerousRole(r.permissions))
     .sort((a, b) => b.position - a.position)
     .map((r) => ({ id: r.id, name: r.name }));
   const textChannels = channels.map((c) => ({ id: c.id, name: c.name }));
+  const channelName = new Map(channels.map((c) => [c.id, c.name]));
   const roleName = new Map(allRoles.map((r) => [r.id, r.name]));
+  const total = counts.waiting + counts.accepted + counts.declined;
+  const base = `/servers/${guild.id}/applications`;
+  const gives = (f: ApplicationForm | undefined) =>
+    f?.acceptRoleIds.map((r) => `@${roleName.get(r) ?? "deleted role"}`).join(", ") || null;
+  const edits = { guildId: guild.id, channels: textChannels, roles, undo: undoChange };
 
   return (
     <>
@@ -203,16 +98,16 @@ export default async function ApplicationsPage({
           </HowItWorks>
         </div>
         <HeadStatus
-          on={waiting.length > 0}
+          on={counts.waiting > 0}
           word={null}
           text={
-            waiting.length
-              ? `${plural(waiting.length, "application")} waiting`
+            counts.waiting
+              ? `${plural(counts.waiting, "application")} waiting`
               : forms.length
                 ? `${plural(forms.length, "form")}, nothing waiting`
                 : "No forms yet"
           }
-          href={forms.length ? undefined : "#new-form"}
+          href={forms.length ? undefined : "?edit=new"}
           action="Make one"
         />
       </div>
@@ -227,6 +122,15 @@ export default async function ApplicationsPage({
           {flash.error}
         </div>
       ) : null}
+      {paused ? (
+        <div className="notice notice--pro" role="status">
+          <span>
+            This server has {forms.length} forms and its plan runs {limit}, so the last{" "}
+            {plural(paused, "form is", "forms are")} paused: still saved, not taking applications.{" "}
+            <PlansLink guildId={guild.id} className="" />
+          </span>
+        </div>
+      ) : null}
 
       <RequestsPanel
         guildId={guild.id}
@@ -234,156 +138,263 @@ export default async function ApplicationsPage({
         query={query}
       />
 
-      <section className="g-card appl" id="review" aria-labelledby="review-title">
-        <h2 className="card-title" id="review-title">
-          Waiting for staff
-        </h2>
-        {waiting.length ? (
-          <ul className="appl__list">
-            {waiting.map((a) => (
-              <li key={a.id} className="appl__app">
-                <div className="appl__who">
-                  <strong>{a.username}</strong>
-                  <span className="muted">
-                    {a.formName} · {formatTime(a.createdAt, "UTC")}
-                  </span>
-                </div>
-                <dl className="appl__answers">
-                  {a.answers.map((x) => (
-                    <div key={x.label}>
-                      <dt>{x.label}</dt>
-                      <dd>{x.value}</dd>
-                    </div>
-                  ))}
-                </dl>
-                <div className="appl__decide">
-                  {(["accept", "decline"] as const).map((op) => (
-                    <form action={requestAction} key={op}>
-                      <input type="hidden" name="guildId" value={guild.id} />
-                      <input type="hidden" name="page" value="applications" />
-                      <input type="hidden" name="kind" value="application_decide" />
-                      <input type="hidden" name="id" value={a.id} />
-                      <input type="hidden" name="op" value={op} />
-                      <button
-                        type="submit"
-                        className={`g-btn g-btn--sm ${op === "accept" ? "g-btn--primary" : "g-btn--ghost"}`}
-                      >
-                        {op === "accept" ? "Accept" : "Decline"}
-                      </button>
-                    </form>
-                  ))}
-                </div>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="appl__empty">
-            Nothing waiting. New applications show here and in each form's staff channel.
-          </p>
-        )}
-        {decided.length ? (
-          <details className="appl__past">
-            <summary>Decided lately ({decided.length})</summary>
-            <ul className="appl__done">
-              {decided.map((a) => (
-                <li key={a.id}>
-                  <strong>{a.username}</strong> · {a.formName} ·{" "}
-                  {a.status === "accepted" ? "accepted" : "declined"}
-                  {a.decidedBy ? ` by ${a.decidedBy}` : ""}
-                </li>
-              ))}
-            </ul>
-          </details>
-        ) : null}
-      </section>
+      {total ? (
+        <>
+          <section className="g-card card-col" aria-labelledby="sent-title">
+            <div className="card-head">
+              <h2 className="card-title" id="sent-title">
+                Applications a day
+              </h2>
+              <span className="g-help">Last {DAYS} days.</span>
+            </div>
+            <Chart
+              label={`Applications a day, last ${DAYS} days`}
+              names={{ value: "applications" }}
+              points={dayPoints(perDay, (value) => ({ value }))}
+              height={120}
+              empty={`Nobody applied in the last ${DAYS} days.`}
+            />
+          </section>
 
-      <section className="g-card appl" id="forms" aria-labelledby="forms-title">
-        <h2 className="card-title" id="forms-title">
-          Forms
-        </h2>
-        <p className="card-sub">
-          {forms.length} of {limit} used.{" "}
-          {plan === "free"
-            ? `Garrison Pro runs up to ${APPLICATION_LIMITS.forms}.`
-            : "Kept 90 days after someone applies."}
-        </p>
+          <ListHead
+            filters={SHOWS.map((k) => ({
+              key: k,
+              label: SHOW_LABELS[k],
+              n: counts[k],
+              href: k === "waiting" ? base : `${base}?show=${k}`,
+            }))}
+            current={show}
+          />
+          <section className="g-card" id="review" aria-labelledby="review-title">
+            <h2 className="card-title" id="review-title">
+              {show === "waiting" ? "Waiting for staff" : SHOW_LABELS[show]}{" "}
+              <span className="count">{list.length}</span>
+            </h2>
+            {list.length ? (
+              <ListRows>
+                {list.map((a) => {
+                  const st = a.status as (typeof SHOWS)[number];
+                  const formId = `decide-${a.id}`;
+                  const roles = gives(forms.find((f) => f.id === a.formId));
+                  return (
+                    <li className="rec-row" key={a.id}>
+                      <RecordSheet
+                        id={`application-${a.id}`}
+                        title={a.username}
+                        about={`${a.formName}, ${ago(a.createdAt)}`}
+                        triggerLabel={`Open the ${a.formName} application from ${a.username}`}
+                        row={
+                          <RowInside
+                            name={a.username}
+                            detail={[a.formName, a.answers[0]?.value].filter(Boolean).join(" · ")}
+                            meta={
+                              <>
+                                {ago(a.createdAt)}
+                                {st === "waiting" ? null : (
+                                  <span className={`g-badge ${BADGE[st]}`}>{SHOW_LABELS[st]}</span>
+                                )}
+                              </>
+                            }
+                          />
+                        }
+                        foot={
+                          st === "waiting" ? (
+                            <>
+                              <button
+                                type="submit"
+                                form={formId}
+                                name="op"
+                                value="decline"
+                                className="g-btn g-btn--ghost"
+                              >
+                                Decline
+                              </button>
+                              <button
+                                type="submit"
+                                form={formId}
+                                name="op"
+                                value="accept"
+                                className="g-btn g-btn--primary"
+                              >
+                                Accept
+                              </button>
+                            </>
+                          ) : null
+                        }
+                      >
+                        <dl className="answers">
+                          {a.answers.map((x) => (
+                            <div key={x.label}>
+                              <dt>{x.label}</dt>
+                              <dd>{x.value}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                        <RecordFacts
+                          facts={[
+                            ["Sent", formatTime(a.createdAt)],
+                            ...(st === "waiting"
+                              ? [["Accept gives", roles ?? "No role"] as [string, string]]
+                              : [
+                                  [
+                                    SHOW_LABELS[st],
+                                    [
+                                      a.decidedBy ? `by ${a.decidedBy}` : null,
+                                      a.decidedAt ? formatTime(a.decidedAt) : null,
+                                    ]
+                                      .filter(Boolean)
+                                      .join(", ") || "—",
+                                  ] as [string, string],
+                                ]),
+                          ]}
+                        />
+                        {st === "waiting" ? (
+                          <form action={requestAction} id={formId}>
+                            <input type="hidden" name="guildId" value={guild.id} />
+                            <input type="hidden" name="page" value="applications" />
+                            <input type="hidden" name="kind" value="application_decide" />
+                            <input type="hidden" name="id" value={a.id} />
+                          </form>
+                        ) : null}
+                      </RecordSheet>
+                    </li>
+                  );
+                })}
+              </ListRows>
+            ) : (
+              <EmptyState compact mark="inbox" title={`Nothing ${show}`}>
+                {show === "waiting"
+                  ? "New applications show here and in each form's staff channel."
+                  : `Applications are kept ${APPLICATIONS_DAYS} days.`}
+              </EmptyState>
+            )}
+          </section>
+        </>
+      ) : null}
+
+      <section id="forms" aria-labelledby="forms-title" className="card-col">
+        <ListHead
+          title="Forms"
+          titleId="forms-title"
+          count={`${forms.length} of ${limit} ${limit === 1 ? "form" : "forms"}`}
+          create={
+            full
+              ? {
+                  label: "New form",
+                  href: base,
+                  disabled: `${limit} of ${limit} forms used${plan === "free" ? `. Pro runs ${APPLICATION_LIMITS.forms}` : ""}.`,
+                }
+              : undefined
+          }
+          action={
+            full ? undefined : (
+              <FormEditor
+                {...edits}
+                saved={null}
+                action={saveForm}
+                stamp={`new-${forms.length}`}
+                trigger={
+                  <>
+                    <PlusIcon /> New form
+                  </>
+                }
+              />
+            )
+          }
+        />
         {forms.length ? (
-          <ul className="appl__list">
-            {forms.map((f, i) => (
-              <li key={f.id} className="appl__form" id={`form-${f.id}`}>
-                <details>
-                  <summary className="appl__summary">
-                    <span className="appl__name">{f.name}</span>
-                    <span className="muted">
-                      {plural(f.questions.length, "question")}
-                      {f.acceptRoleIds.length
-                        ? ` · gives ${f.acceptRoleIds.map((r) => `@${roleName.get(r) ?? "a deleted role"}`).join(", ")}`
-                        : ""}
-                      {i >= limit ? " · paused on this plan" : ""}
-                    </span>
-                  </summary>
-                  <form action={requestAction} className="appl__post">
-                    <input type="hidden" name="guildId" value={guild.id} />
-                    <input type="hidden" name="page" value="applications" />
-                    <input type="hidden" name="kind" value="post_application_panel" />
-                    <input type="hidden" name="formId" value={f.id} />
-                    <label className="g-field">
-                      <span className="g-label">Post its panel in</span>
-                      <select className="g-input" name="channelId" required defaultValue="">
-                        <option value="" disabled>
-                          Pick a channel
-                        </option>
-                        {textChannels.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            #{c.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <button type="submit" className="g-btn g-btn--secondary g-btn--sm">
-                      Post
-                    </button>
-                  </form>
-                  <form action={saveForm} className="appl__edit">
-                    <input type="hidden" name="guildId" value={guild.id} />
-                    <input type="hidden" name="id" value={f.id} />
-                    <FormFields f={f} channels={textChannels} roles={roles} />
-                    <div className="appl__do">
-                      <button type="submit" className="g-btn g-btn--primary g-btn--sm">
-                        Save
-                      </button>
-                    </div>
-                  </form>
-                  <form action={removeForm} className="appl__remove">
-                    <input type="hidden" name="guildId" value={guild.id} />
-                    <input type="hidden" name="id" value={f.id} />
-                    <button type="submit" className="g-btn g-btn--ghost g-btn--sm">
-                      Remove
-                    </button>
-                  </form>
-                </details>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        {forms.length >= limit ? (
-          <p className="appl__empty">
-            This server has {plural(limit, "form")}, its plan's most.
-            {plan === "free" ? ` Garrison Pro runs up to ${APPLICATION_LIMITS.forms}.` : ""}
-          </p>
+          <div className="menu-tiles">
+            {forms.map((f, i) => {
+              const review = channelName.get(f.reviewChannelId);
+              const facts = [
+                plural(f.questions.length, "question"),
+                review ? `to #${review}` : "staff channel deleted",
+                gives(f) ? `gives ${gives(f)}` : null,
+              ].filter(Boolean);
+              const off = i >= limit;
+              return (
+                <article className="g-card menu-tile" id={`form-${f.id}`} key={f.id}>
+                  <div className="menu-tile__look">
+                    <ApplicationPreview words={f} />
+                  </div>
+                  <div className="menu-tile__text">
+                    <h3 className="menu-tile__name">{f.name}</h3>
+                    {off || !review ? (
+                      <span className="g-badge g-badge--caution">
+                        {off ? "Paused" : "Needs a channel"}
+                      </span>
+                    ) : null}
+                    <p className="menu-tile__facts">{facts.join(" · ")}</p>
+                  </div>
+                  <div className="menu-tile__foot">
+                    <FormEditor
+                      {...edits}
+                      saved={f}
+                      action={saveForm}
+                      remove={removeForm}
+                      stamp={contentKey(f)}
+                    />
+                    <RecordSheet
+                      id={`${f.id}-post`}
+                      title={`Post ${f.name}`}
+                      about="Garrison posts the panel as itself. Its button opens the saved form."
+                      button={{
+                        label: "Post in Discord",
+                        small: true,
+                        disabled: off
+                          ? "Paused: the server has more forms than its plan runs."
+                          : undefined,
+                      }}
+                      foot={
+                        <button
+                          type="submit"
+                          form={`${f.id}-post-form`}
+                          className="g-btn g-btn--primary"
+                        >
+                          Post panel
+                        </button>
+                      }
+                    >
+                      <form id={`${f.id}-post-form`} action={requestAction}>
+                        <input type="hidden" name="guildId" value={guild.id} />
+                        <input type="hidden" name="page" value="applications" />
+                        <input type="hidden" name="kind" value="post_application_panel" />
+                        <input type="hidden" name="formId" value={f.id} />
+                        <label className="g-field" htmlFor={`${f.id}-channel`}>
+                          <span>Channel</span>
+                          <select
+                            className="g-input"
+                            id={`${f.id}-channel`}
+                            name="channelId"
+                            required
+                            defaultValue=""
+                          >
+                            <option value="" disabled>
+                              Pick a channel
+                            </option>
+                            {textChannels.map((c) => (
+                              <option key={c.id} value={c.id}>
+                                #{c.name}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      </form>
+                    </RecordSheet>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
         ) : (
-          <details className="appl__new" id="new-form" open={!forms.length}>
-            <summary className="g-btn g-btn--secondary g-btn--sm">New form</summary>
-            <form action={saveForm} className="appl__edit">
-              <input type="hidden" name="guildId" value={guild.id} />
-              <FormFields f={null} channels={textChannels} roles={roles} />
-              <div className="appl__do">
-                <button type="submit" className="g-btn g-btn--primary g-btn--sm">
-                  Add form
-                </button>
-              </div>
-            </form>
-          </details>
+          <EmptyState
+            mark="inbox"
+            title="No forms yet"
+            action={{ label: "New form", href: "?edit=new" }}
+          >
+            Write a few questions and pick a staff channel, then post the panel where members can
+            apply.
+          </EmptyState>
         )}
       </section>
     </>

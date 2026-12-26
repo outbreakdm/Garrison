@@ -820,110 +820,6 @@ a.g-btn--primary:hover {
   padding: 10px var(--space-4);
 }
 
-/* --- Saved items as tiles (Role menus, Messages) -------------------------------------------
-   Each saved item is a tile: its mark, name, facts and whether it's out in Discord. The last
-   tile is dashed: make a new one. Opening a tile spreads it across the row to edit. */
-.item-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: var(--space-4);
-  align-items: stretch;
-}
-.item-grid > .panel[open] {
-  grid-column: 1 / -1;
-}
-.item-tile__mark {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--id, var(--accent)) 14%, var(--surface-raised));
-}
-.item-tile:not([open]) > .panel__summary {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-template-areas:
-    "mark title"
-    "facts facts"
-    "state state";
-  align-content: start;
-  gap: var(--space-2) var(--space-3);
-  min-height: 132px;
-  padding: var(--space-4);
-}
-.item-tile:not([open]) .item-tile__mark {
-  grid-area: mark;
-}
-.item-tile:not([open]) .panel__title {
-  grid-area: title;
-  align-self: center;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.item-tile:not([open]) .panel__facts {
-  grid-area: facts;
-  display: grid;
-  gap: 2px;
-  color: var(--text-muted);
-  font-size: 12.5px;
-}
-.item-tile:not([open]) .item-tile__state {
-  grid-area: state;
-  justify-self: start;
-  align-self: end;
-}
-.item-tile:not([open]) .panel__cue,
-.item-tile:not([open]) > .panel__summary > .g-badge--caution {
-  display: none;
-}
-.item-tile__mark::after {
-  content: "";
-  width: 9px;
-  height: 9px;
-  border-radius: var(--radius-mark);
-  background: var(--id-text, var(--accent-strong));
-  transform: rotate(45deg);
-}
-.item-tile[open] .item-tile__state {
-  display: none;
-}
-/* The new tile: dashed, a plus in a square, its hint underneath. */
-.item-tile--new:not([open]) {
-  border-style: dashed;
-  border-color: var(--line-strong);
-  background: none;
-}
-.item-tile--new:not([open]) > .panel__summary {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  min-height: 132px;
-  text-align: center;
-}
-.item-tile--new:not([open]) > .panel__summary::before {
-  content: "+";
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-md);
-  background: var(--surface-raised);
-  color: var(--text);
-  font-size: 20px;
-  line-height: 1;
-}
-.item-tile--new:not([open]) .panel__hint {
-  color: var(--text-muted);
-  font-size: 12.5px;
-}
-.item-tile--new:not([open]) .panel__cue {
-  display: none;
-}
-
 /* --- Editors beside their preview ------------------------------------------------------------ */
 .console .preview-pane {
   top: 76px;
@@ -3653,18 +3549,6 @@ form[data-locked] .seg__opt:has(input:disabled) {
 }
 
 /* Tickets' counts: a compact strip on phones, not three full-width boxes. */
-@media (max-width: 720px) {
-  .queue-stats {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-2);
-  }
-  .queue-stat {
-    padding: 10px 12px;
-  }
-  .queue-stat .g-stat {
-    font-size: 22px;
-  }
-}
 /* Spare repeating rows stay in the form, hidden until Add reveals them (their own display
    rules would otherwise beat the hidden attribute). */
 .stat-row[hidden],
@@ -3832,33 +3716,7 @@ form[data-locked] .seg__opt:has(input:disabled) {
   order: 1;
 }
 
-/* --- Layout, phase C: library tiles open their editor on a page of its own --------------- */
-a.item-tile {
-  display: block;
-  color: var(--text);
-  text-decoration: none;
-  transition:
-    border-color var(--t-mid) var(--ease-out),
-    background-color var(--t-mid) var(--ease-out);
-}
-a.item-tile:hover {
-  border-color: color-mix(in srgb, var(--id, var(--accent)) 45%, var(--line));
-  color: var(--text);
-}
-a.item-tile:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-.editor-page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  scroll-margin-top: 96px;
-}
 /* The open item stands alone in its grid, across the full width. */
-.item-grid > .editor-page {
-  grid-column: 1 / -1;
-}
 .editor-page__back {
   display: inline-flex;
   align-self: flex-start;
@@ -3883,13 +3741,6 @@ a.item-tile:focus-visible {
 }
 .editor-page__back:hover .editor-page__arrow {
   transform: translateX(-3px) rotate(45deg);
-}
-.editor-page > .editor-page__card > .panel__summary {
-  border-bottom: 1px solid var(--line);
-  cursor: default;
-}
-.editor-page > .editor-page__card > .panel__summary:hover {
-  background: none;
 }
 
 /* "How this works": the rest of an intro, one click away. */
@@ -4483,17 +4334,7 @@ a.item-tile:focus-visible {
   position: relative;
   overflow: hidden;
 }
-/* A tile whose editor is on its way: a thin bar runs along its foot, after a beat. */
-a.item-tile {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
 /* The face fills the tile, so its hover shade reaches the tile's foot in a taller row. */
-a.item-tile:not([open]) > .panel__summary {
-  flex: 1;
-}
 .link-pending {
   position: absolute;
   right: 0;
@@ -5196,223 +5037,6 @@ a.item-tile:not([open]) > .panel__summary {
   }
 }
 
-/* Auto-responders and tags on the Messages page: a list of folded rows, each opening to its form. */
-.resp {
-  display: grid;
-  gap: var(--space-3);
-}
-.resp__list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-}
-.resp__item + .resp__item {
-  border-top: 1px solid var(--line);
-}
-.resp__item.is-off .resp__name {
-  color: var(--text-muted);
-}
-.resp__summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 12px;
-  padding: 10px 14px;
-  cursor: pointer;
-  list-style: none;
-}
-.resp__summary::-webkit-details-marker {
-  display: none;
-}
-.resp__name {
-  font-weight: 650;
-}
-.resp__when {
-  color: var(--text-muted);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-.resp__form {
-  display: grid;
-  gap: var(--space-3);
-  padding: 4px 14px 14px;
-}
-.resp__fields {
-  display: grid;
-  gap: var(--space-3);
-}
-.resp__trigger,
-.resp__row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: var(--space-3);
-}
-.resp__do {
-  display: flex;
-  gap: 8px;
-}
-.resp__remove {
-  padding: 0 14px 14px;
-}
-.resp__empty {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: 13.5px;
-}
-.resp__new > summary {
-  list-style: none;
-  width: max-content;
-}
-.resp__new > summary::-webkit-details-marker {
-  display: none;
-}
-.resp__new[open] > .resp__form {
-  margin-top: var(--space-3);
-  padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-}
-
-/* Applications: forms folded into rows, each opening to post and edit; the review list on top. */
-.appl {
-  display: grid;
-  gap: var(--space-3);
-}
-.appl__list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-}
-.appl__list > li + li {
-  border-top: 1px solid var(--line);
-}
-.appl__summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 12px;
-  padding: 10px 14px;
-  cursor: pointer;
-  list-style: none;
-}
-.appl__summary::-webkit-details-marker {
-  display: none;
-}
-.appl__name {
-  font-weight: 650;
-}
-.appl__post {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 8px;
-  padding: 4px 14px 12px;
-  border-bottom: 1px solid var(--line);
-}
-.appl__edit {
-  display: grid;
-  gap: var(--space-3);
-  padding: 12px 14px;
-}
-.appl__fields {
-  display: grid;
-  gap: var(--space-3);
-}
-.appl__pair {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: var(--space-3);
-}
-.appl__questions {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.appl__q {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto;
-  gap: 8px;
-}
-.appl__do {
-  display: flex;
-  gap: 8px;
-}
-.appl__remove {
-  padding: 0 14px 14px;
-}
-.appl__empty {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: 13.5px;
-}
-.appl__app {
-  display: grid;
-  gap: 8px;
-  padding: 12px 14px;
-}
-.appl__who {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  align-items: baseline;
-}
-.appl__answers {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-}
-.appl__answers dt {
-  color: var(--text-muted);
-  font-size: 12.5px;
-  font-weight: 600;
-}
-.appl__answers dd {
-  margin: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.appl__decide {
-  display: flex;
-  gap: 8px;
-}
-.appl__past summary,
-.appl__new > summary {
-  cursor: pointer;
-  width: max-content;
-}
-.appl__new > summary {
-  list-style: none;
-}
-.appl__new > summary::-webkit-details-marker {
-  display: none;
-}
-.appl__new[open] > .appl__edit {
-  margin-top: var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-}
-.appl__done {
-  margin: 8px 0 0;
-  padding-left: 18px;
-  color: var(--text-muted);
-  font-size: 13px;
-}
-@media (max-width: 640px) {
-  .appl__q {
-    grid-template-columns: 1fr;
-  }
-}
-
 /* --- Distill (2026-11-22): less scrolling for the same settings ----------------------------
    Lists of short things flow into columns; repeating pickers show what's set plus one spare. */
 
@@ -5751,10 +5375,6 @@ input[form^="bulk-"] {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-}
-.ticket-pick > .ticket-row {
-  flex: 1 1 auto;
-  min-width: 0;
 }
 /* Closed tickets have no box: keep their rows lined up with the ones that do. */
 .queue__list:has(input[form="bulk-tickets"]) .ticket-pick:not(:has(input)) {
@@ -6398,17 +6018,6 @@ input[form^="bulk-"] {
 .seg__item--locked .pro-tag {
   font-size: 11px;
 }
-.stat-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.stat-section__title {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: 13.5px;
-  font-weight: 600;
-}
 .stat-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -6416,9 +6025,6 @@ input[form^="bulk-"] {
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   background: var(--surface);
-}
-.stat-grid--five {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 .stat-grid .stat-tile {
   gap: 6px;
@@ -6441,42 +6047,6 @@ input[form^="bulk-"] {
 }
 .stat-tile__note--good {
   color: var(--go);
-}
-.stat-section > .g-help {
-  margin: 0;
-}
-
-.a-chart {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-.a-chart__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-.a-chart__head .g-help {
-  margin: 2px 0 0;
-}
-.a-chart__pick .seg__item {
-  cursor: pointer;
-}
-.a-chart__pick .seg__item:has(input:checked) {
-  background: var(--surface-raised);
-  color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--line-strong);
-}
-.a-chart__pick .seg__item:has(input:focus-visible) {
-  outline: 2px solid var(--focus);
-  outline-offset: 1px;
-}
-.a-chart:has(input[value="opened"]:checked) .a-chart__series:not(.a-chart__series--opened),
-.a-chart:has(input[value="closed"]:checked) .a-chart__series:not(.a-chart__series--closed),
-.a-chart:has(input[value="stillOpen"]:checked) .a-chart__series:not(.a-chart__series--stillOpen) {
-  display: none;
 }
 
 .a-heat {
@@ -6533,15 +6103,8 @@ input[form^="bulk-"] {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-
-@media (max-width: 1100px) {
-  .stat-grid--five {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
 @media (max-width: 860px) {
-  .stat-grid,
-  .stat-grid--five {
+  .stat-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .stat-grid .stat-tile {
@@ -8420,5 +7983,79 @@ html:has(.palette[open]) {
     order: 3;
     width: 100%;
     margin-left: 0;
+  }
+}
+
+/* === Phase 6: tickets, applications, messages, alerts, server stats ======================= */
+/* Numbers in a list, two cards side by side: each number's name, what it means, how it moved. */
+.num-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+.num-rows {
+  margin: 0;
+}
+.num-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: 11px 0;
+}
+.num-row + .num-row {
+  border-top: 1px solid var(--line);
+}
+.num-row__name {
+  font-weight: 600;
+}
+.num-row__value {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.num-row__note {
+  display: block;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 18px;
+}
+/* An alert's card is short: its tile needs less room. */
+.menu-tile__look--short {
+  height: 190px;
+}
+/* A message's tile is one link: its builder is a page of its own. */
+.menu-tile--link {
+  position: relative;
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 120ms ease;
+}
+.menu-tile--link .menu-tile__text {
+  padding-bottom: var(--space-4);
+}
+.menu-tile--link:hover {
+  border-color: var(--line-strong);
+}
+/* The way back sits above the builder's title. */
+.page-head .editor-page__back {
+  margin-bottom: 6px;
+}
+/* A channel list is narrow, so its settings get the room. */
+.msg-look--side {
+  grid-template-columns: minmax(200px, 280px) minmax(0, 1fr);
+}
+@media (max-width: 1099px) {
+  .msg-look--side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 860px) {
+  .num-cards {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

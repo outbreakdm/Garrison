@@ -1,6 +1,11 @@
 import { RESPONDER_LIMITS, type Responder } from "@garrison/db";
 import { removeResponder, saveResponder } from "@/app/servers/[guildId]/dispatch/responder-actions";
-import { CheckList } from "./settings";
+import { undoChange } from "@/app/servers/[guildId]/settings/actions";
+import { contentKey } from "@/lib/flash";
+import { EditSheet } from "./EditSheet";
+import { PlusIcon } from "./ListHead";
+import { SettingEmpty, SettingRow, SettingRows } from "./SettingRow";
+import { CheckList, Switch } from "./settings";
 
 const TRIGGER_WORDS: Record<Responder["trigger"], string> = {
   word: "Says the word",
@@ -17,9 +22,10 @@ function Fields({
   channels: { id: string; name: string }[];
 }) {
   return (
-    <div className="resp__fields">
+    <div className="sheet-form">
+      <input type="hidden" name="id" value={r?.id ?? ""} />
       <label className="g-field">
-        <span className="g-label">Name</span>
+        <span className="field-label">Name</span>
         <input
           className="g-input"
           name="name"
@@ -29,9 +35,9 @@ function Fields({
           required
         />
       </label>
-      <div className="resp__trigger">
+      <div className="field-row">
         <label className="g-field">
-          <span className="g-label">When someone</span>
+          <span className="field-label">When someone</span>
           <select className="g-input" name="trigger" defaultValue={r?.trigger ?? "word"}>
             {(Object.keys(TRIGGER_WORDS) as Responder["trigger"][]).map((t) => (
               <option key={t} value={t}>
@@ -41,7 +47,7 @@ function Fields({
           </select>
         </label>
         <label className="g-field">
-          <span className="g-label">Word, phrase or tag name</span>
+          <span className="field-label">Word, phrase or tag name</span>
           <input
             className="g-input"
             name="text"
@@ -53,7 +59,7 @@ function Fields({
         </label>
       </div>
       <label className="g-field">
-        <span className="g-label">Garrison replies</span>
+        <span className="field-label">Garrison replies</span>
         <textarea
           className="g-input"
           name="reply"
@@ -64,41 +70,40 @@ function Fields({
           required
         />
       </label>
-      <div className="resp__row">
-        <CheckList
-          name="channelIds"
-          label="Only in (words and phrases)"
-          value={r?.channelIds ?? []}
-          options={channels.map((c) => ({ id: c.id, label: `#${c.name}` }))}
-          help="None picked: every channel."
-        />
-        <label className="g-field">
-          <span className="g-label">Wait between replies</span>
-          <select
-            className="g-input"
-            name="cooldownSeconds"
-            defaultValue={String(r?.cooldownSeconds ?? 30)}
-          >
-            {[0, 10, 30, 60, 300, 900, 3600].map((s) => (
-              <option key={s} value={s}>
-                {s === 0
-                  ? "No wait"
-                  : s < 60
-                    ? `${s} seconds`
-                    : s < 3600
-                      ? `${s / 60} min`
-                      : "1 hour"}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+      <CheckList
+        name="channelIds"
+        label="Only in (words and phrases)"
+        value={r?.channelIds ?? []}
+        options={channels.map((c) => ({ id: c.id, label: `#${c.name}` }))}
+        help="None picked: every channel."
+      />
+      <label className="g-field">
+        <span className="field-label">Wait between replies</span>
+        <select
+          className="g-input"
+          name="cooldownSeconds"
+          defaultValue={String(r?.cooldownSeconds ?? 30)}
+        >
+          {[0, 10, 30, 60, 300, 900, 3600].map((s) => (
+            <option key={s} value={s}>
+              {s === 0
+                ? "No wait"
+                : s < 60
+                  ? `${s} seconds`
+                  : s < 3600
+                    ? `${s / 60} min`
+                    : "1 hour"}
+            </option>
+          ))}
+        </select>
+      </label>
+      {r ? <Switch name="enabled" defaultChecked={r.enabled} label="On" /> : null}
     </div>
   );
 }
 
 /**
- * Auto-responders and /tag commands on the Messages page: Garrison answers a word or a
+ * Auto-responders and /tag commands on the Messages page, a row each with its popup: Garrison answers a word or a
  * phrase in chat, or posts a tag when someone runs /tag. Free keeps 10, Pro 100.
  */
 export function RespondersPanel({
@@ -113,79 +118,83 @@ export function RespondersPanel({
   channels: { id: string; name: string }[];
 }) {
   const full = list.length >= limit;
+  const saves = { action: saveResponder, undo: undoChange, guildId };
   return (
-    <section className="g-card resp" id="responders" aria-labelledby="resp-title">
-      <div className="resp__head">
-        <div>
-          <h2 className="card-title" id="resp-title">
-            Auto-responders and tags
-          </h2>
-          <p className="card-sub">
-            Garrison answers a word or a phrase in chat, or posts a tag when someone runs{" "}
-            <code>/tag</code>. {list.length} of {limit} used.
-          </p>
-        </div>
+    <section className="g-card" id="responders" aria-labelledby="resp-title">
+      <div className="card-head">
+        <h2 className="card-title" id="resp-title">
+          Auto-responders and tags
+        </h2>
+        <span className="count">
+          {list.length} of {limit}
+        </span>
+        {full ? (
+          <button
+            type="button"
+            className="g-btn g-btn--secondary g-btn--sm"
+            disabled
+            title={`${limit} of ${limit} used${limit < RESPONDER_LIMITS.max ? `. Pro keeps ${RESPONDER_LIMITS.max}` : ""}.`}
+          >
+            <PlusIcon /> Add one
+          </button>
+        ) : (
+          <EditSheet
+            {...saves}
+            id="new-responder"
+            title="New auto-responder or tag"
+            trigger={
+              <>
+                <PlusIcon /> Add one
+              </>
+            }
+            stamp={`new-${list.length}`}
+            saveLabel="Add it"
+            adds
+            openFor="new-responder"
+            narrow
+            lazy
+          >
+            <Fields r={null} channels={channels} />
+          </EditSheet>
+        )}
       </div>
       {list.length ? (
-        <ul className="resp__list">
+        <SettingRows>
           {list.map((r, i) => (
-            <li key={r.id} className={`resp__item${r.enabled ? "" : " is-off"}`}>
-              <details>
-                <summary className="resp__summary">
-                  <span className="resp__name">{r.name}</span>
-                  <span className="resp__when">
-                    {r.trigger === "command" ? `/tag ${r.text}` : `"${r.text}"`}
-                    {i >= limit ? " · paused on this plan" : r.enabled ? "" : " · off"}
-                  </span>
-                </summary>
-                <form action={saveResponder} className="resp__form">
-                  <input type="hidden" name="guildId" value={guildId} />
-                  <input type="hidden" name="id" value={r.id} />
+            <SettingRow
+              key={r.id}
+              name={r.name}
+              help={
+                <span className="clip-line">
+                  {r.trigger === "command" ? `/tag ${r.text}` : `“${r.text}”`}: {r.reply}
+                </span>
+              }
+              value={i >= limit ? "Paused" : r.enabled ? "On" : "Off"}
+              off={i >= limit || !r.enabled}
+              control={
+                <EditSheet
+                  {...saves}
+                  id={`responder-${r.id}`}
+                  title={r.name}
+                  trigger="Edit"
+                  triggerLabel={`Edit ${r.name}`}
+                  stamp={contentKey(r)}
+                  saveLabel="Save"
+                  remove={{ label: "Delete", ask: `Delete ${r.name}?`, action: removeResponder }}
+                  narrow
+                  lazy
+                >
                   <Fields r={r} channels={channels} />
-                  <label className="check">
-                    <input type="checkbox" name="enabled" defaultChecked={r.enabled} />
-                    <span>On</span>
-                  </label>
-                  <div className="resp__do">
-                    <button type="submit" className="g-btn g-btn--primary g-btn--sm">
-                      Save
-                    </button>
-                  </div>
-                </form>
-                <form action={removeResponder} className="resp__remove">
-                  <input type="hidden" name="guildId" value={guildId} />
-                  <input type="hidden" name="id" value={r.id} />
-                  <button type="submit" className="g-btn g-btn--ghost g-btn--sm">
-                    Remove
-                  </button>
-                </form>
-              </details>
-            </li>
+                </EditSheet>
+              }
+            />
           ))}
-        </ul>
+        </SettingRows>
       ) : (
-        <p className="resp__empty">
-          None yet. A common first one: someone says "rules", Garrison points them to #rules.
-        </p>
-      )}
-      {full ? (
-        <p className="resp__empty">
-          This server has {limit} responders, its plan's most. Garrison Pro keeps up to{" "}
-          {RESPONDER_LIMITS.max}.
-        </p>
-      ) : (
-        <details className="resp__new">
-          <summary className="g-btn g-btn--secondary g-btn--sm">Add a responder</summary>
-          <form action={saveResponder} className="resp__form">
-            <input type="hidden" name="guildId" value={guildId} />
-            <Fields r={null} channels={channels} />
-            <div className="resp__do">
-              <button type="submit" className="g-btn g-btn--primary g-btn--sm">
-                Add
-              </button>
-            </div>
-          </form>
-        </details>
+        <SettingEmpty>
+          Garrison answers a word or a phrase in chat, or posts a tag when someone runs /tag. A
+          common first one: someone says "rules", Garrison points them to #rules.
+        </SettingEmpty>
       )}
     </section>
   );

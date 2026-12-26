@@ -43,6 +43,8 @@ export function EditSheet({
   openFor,
   triggerClass = "g-btn g-btn--secondary g-btn--sm",
   remove,
+  need,
+  adds,
   children,
 }: {
   /** The dialog's id; its form is "<id>-form". */
@@ -70,6 +72,10 @@ export function EditSheet({
   triggerClass?: string;
   /** Deletes what the popup edits, from the left of its foot, after asking. */
   remove?: { label: string; ask: string; action: Action };
+  /** Only a manager may change it (AccessGuard), as in AutoSaveCard. */
+  need?: "manager";
+  /** It makes something new, so its starting values are worth saving as they are. */
+  adds?: boolean;
   children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -152,7 +158,7 @@ export function EditSheet({
   };
 
   const save = () => {
-    if (!changed()) return close();
+    if (!adds && !changed()) return close();
     // Fields that can't be saved as they are say why (data-hold), like in AutoSaveCard.
     const hold = form.current?.querySelector<HTMLElement>("[data-hold]")?.dataset.hold;
     if (hold) return setError(hold);
@@ -215,6 +221,7 @@ export function EditSheet({
           <form
             ref={form}
             id={`${id}-form`}
+            data-need={need}
             className="edit-sheet__form"
             aria-labelledby={`${id}-title`}
             action={action as unknown as (f: FormData) => void}

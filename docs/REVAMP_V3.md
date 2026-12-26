@@ -1,6 +1,6 @@
 # Revamp v3: the whole dashboard, at the level of PeakBot's December update
 
-Written 2026-12-26, approved the same day. Phases 0 to 5 are done; phase 6 is next. Builds on `PEAK_REVIEW_2026-12.md` (what we
+Written 2026-12-26, approved the same day. Phases 0 to 6 are done; phase 7 is next. Builds on `PEAK_REVIEW_2026-12.md` (what we
 saw) and replaces its build order. The rule stands: match how well it's made, never PeakBot's
 brand, words, art or exact pages.
 
@@ -77,7 +77,7 @@ The popup (`EditSheet`), the setting row (`SettingRow`), and Settings, rewards a
 | Lineup board, templates | Same shell and cards; the board keeps its full page |
 | Voice rooms | Live rooms first, settings as rows |
 
-### 6. Posts and support
+### 6. Posts and support (done)
 | Page | Change |
 |---|---|
 | Tickets, ticket analytics, a ticket | Opened, closed and reply time on top; panels and settings as rows and popups; the inbox keeps its own layout |

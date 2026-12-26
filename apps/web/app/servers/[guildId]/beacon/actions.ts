@@ -15,9 +15,10 @@ import {
   readAlertFeeds,
 } from "@garrison/db";
 import { redirect } from "next/navigation";
+import type { AutoResult } from "@/lib/autosave";
 import { getDb } from "@/lib/db";
 import { listNotifiableRoles, listTextChannels } from "@/lib/discord";
-import { flashBack } from "@/lib/flash";
+import { answer, type Outcome } from "@/lib/outcome";
 import { checkGuildAccess } from "@/lib/session";
 
 /**
@@ -26,8 +27,9 @@ import { checkGuildAccess } from "@/lib/session";
  * Channels and roles must belong to this server.
  */
 
-const back = (guildId: string, outcome: { ok: string } | { error: string }, open = "") =>
-  flashBack(`/servers/${guildId}/beacon`, outcome, `${open ? `?edit=${open}#${open}` : ""}`);
+/** A popup gets the answer in place; a plain post goes back with that alert open. */
+const back = (form: FormData, guildId: string, outcome: Outcome, open = "") =>
+  answer(form, `/servers/${guildId}/beacon`, outcome, open ? `?edit=${open}` : "");
 
 async function load(form: FormData) {
   const access = await checkGuildAccess(String(form.get("guildId") ?? ""), "editor", "beacon");
@@ -55,9 +57,9 @@ async function belongs(guildId: string, feed: { channelId: string; roleId: strin
   return null;
 }
 
-async function save(ctx: Ctx, next: unknown[], ok: string, open = "") {
+async function save(form: FormData, ctx: Ctx, next: unknown[], ok: string, open = "") {
   const checked = checkAlertFeeds(next, ctx.ent, ctx.feeds);
-  if (!checked.ok) return back(ctx.guild.id, { error: checked.error }, open);
+  if (!checked.ok) return back(form, ctx.guild.id, { error: checked.error }, open);
   const result = await applySettingsChange(await getDb(), {
     guildId: ctx.guild.id,
     module: "alerts",
@@ -67,22 +69,24 @@ async function save(ctx: Ctx, next: unknown[], ok: string, open = "") {
   });
   if (!result.ok)
     return back(
+      form,
       ctx.guild.id,
-      { error: result.reason === "unchanged" ? "Nothing changed." : "Try again in a minute." },
+      result.reason === "unchanged" ? "unchanged" : { error: "Try again in a minute." },
       open,
     );
-  return back(ctx.guild.id, { ok }, open);
+  return back(form, ctx.guild.id, { ok, changeId: result.change.id }, open);
 }
 
 const crypto01 = () => randomInt(0, 1_000_000) / 1_000_000;
 
-export async function addFeed(form: FormData) {
+export async function addFeed(form: FormData): Promise<AutoResult> {
   const ctx = await load(form);
   const provider =
     ALERT_PROVIDER_LIST.find((p) => p === form.get("provider")) ?? ("twitch" as const);
   const handle = normalizeHandle(provider, String(form.get("handle") ?? ""));
   if (!handle)
     return back(
+      form,
       ctx.guild.id,
       {
         error:
@@ -102,8 +106,9 @@ export async function addFeed(form: FormData) {
     accent: null,
   };
   const problem = await belongs(ctx.guild.id, feed);
-  if (problem) return back(ctx.guild.id, { error: problem }, "new");
+  if (problem) return back(form, ctx.guild.id, { error: problem }, "new");
   return save(
+    form,
     ctx,
     [...ctx.feeds, feed],
     `Added ${handle}. Garrison checks it within a few minutes; the first check only notes what's there.`,
@@ -111,25 +116,27 @@ export async function addFeed(form: FormData) {
   );
 }
 
-export async function saveFeed(form: FormData) {
+export async function saveFeed(form: FormData): Promise<AutoResult> {
   const ctx = await load(form);
   let feed: AlertFeed;
   try {
     feed = JSON.parse(String(form.get("feed") ?? "")) as AlertFeed;
   } catch {
-    return back(ctx.guild.id, { error: "That form wasn't valid. Refresh and try again." });
+    return back(form, ctx.guild.id, { error: "That form wasn't valid. Refresh and try again." });
   }
   const id = typeof feed?.id === "string" ? feed.id : "";
   const was = ctx.feeds.find((f) => f.id === id);
-  if (!was) return back(ctx.guild.id, { error: "That alert was removed. Refresh and try again." });
+  if (!was)
+    return back(form, ctx.guild.id, { error: "That alert was removed. Refresh and try again." });
   // The provider is fixed once added: changing it would be a different alert.
   const next = { ...feed, provider: was.provider };
   const problem = await belongs(ctx.guild.id, {
     channelId: String(next.channelId),
     roleId: next.roleId ? String(next.roleId) : null,
   });
-  if (problem) return back(ctx.guild.id, { error: problem }, id);
+  if (problem) return back(form, ctx.guild.id, { error: problem }, id);
   return save(
+    form,
     ctx,
     ctx.feeds.map((f) => (f.id === id ? next : f)),
     "Saved the alert.",
@@ -137,12 +144,13 @@ export async function saveFeed(form: FormData) {
   );
 }
 
-export async function removeFeed(form: FormData) {
+export async function removeFeed(form: FormData): Promise<AutoResult> {
   const ctx = await load(form);
   const id = String(form.get("feedId") ?? "");
   const gone = ctx.feeds.find((f) => f.id === id);
-  if (!gone) return back(ctx.guild.id, { error: "That alert was already removed." });
+  if (!gone) return back(form, ctx.guild.id, { error: "That alert was already removed." });
   return save(
+    form,
     ctx,
     ctx.feeds.filter((f) => f.id !== id),
     `Removed the alert for ${gone.handle}. Undo it from Settings history.`,

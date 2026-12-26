@@ -738,15 +738,19 @@ export async function requestAction(form: FormData) {
   const asked = field(form, "page");
   const page = PAGES.has(asked) || MEMBER_PAGE.test(asked) || TICKET_PAGE.test(asked) ? asked : "";
   const base = `/servers/${guild.id}${page ? `/${page}` : ""}`;
-  // Groups and raids: back to the tab it was asked from.
-  const tab: Record<string, string> =
-    page !== "rally"
-      ? {}
-      : /raid/.test(field(form, "kind"))
-        ? { tab: "raids" }
-        : field(form, "kind") === "post_lfg_panel"
-          ? { tab: "panel" }
-          : {};
+  // Pages with tabs: back to the one it was asked from.
+  const asks = field(form, "kind");
+  const from =
+    page === "rally"
+      ? /raid/.test(asks)
+        ? "raids"
+        : asks === "post_lfg_panel"
+          ? "panel"
+          : null
+      : page === "parley" && asks === "post_ticket_panel"
+        ? "panels"
+        : null;
+  const tab: Record<string, string> = from ? { tab: from } : {};
   // Edit on the request's area (View for one that only changes the requester's own place). Acting
   // on members or the server's structure through the bot also needs a manager, or a group
   // trusted with that switch: the bot holds powers an editor may not have in Discord.

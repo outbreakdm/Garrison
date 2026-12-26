@@ -27,7 +27,7 @@ import { checkGuildAccess } from "@/lib/session";
 
 /** A message panel saves itself (an answer); a plain post goes back with the tile open. */
 const back = (form: FormData, guildId: string, outcome: Outcome, open = "") =>
-  answer(form, `/servers/${guildId}/dispatch`, outcome, open ? `?edit=${open}#${open}` : "");
+  answer(form, `/servers/${guildId}/dispatch`, outcome, open ? `?edit=${open}` : "");
 
 async function load(form: FormData) {
   const access = await checkGuildAccess(String(form.get("guildId") ?? ""), "editor", "dispatch");

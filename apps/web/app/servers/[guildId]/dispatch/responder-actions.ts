@@ -12,9 +12,10 @@ import {
   readResponders,
 } from "@garrison/db";
 import { redirect } from "next/navigation";
+import type { AutoResult } from "@/lib/autosave";
 import { getDb } from "@/lib/db";
 import { listTextChannels } from "@/lib/discord";
-import { flashBack } from "@/lib/flash";
+import { answer, type Outcome } from "@/lib/outcome";
 import { checkGuildAccess } from "@/lib/session";
 
 /**
@@ -36,12 +37,18 @@ async function load(form: FormData) {
   return { ...access, db, ent: entitlements(plan), list: readResponders(raw) };
 }
 
-const back = (guildId: string, outcome: { ok: string } | { error: string }) =>
-  flashBack(`/servers/${guildId}/dispatch`, outcome, "#responders");
+/** A popup gets the answer in place; a plain post goes back to the list. */
+const back = (form: FormData, guildId: string, outcome: Outcome) =>
+  answer(form, `/servers/${guildId}/dispatch`, outcome, "#responders");
 
-async function save(ctx: Awaited<ReturnType<typeof load>>, next: unknown[], ok: string) {
+async function save(
+  form: FormData,
+  ctx: Awaited<ReturnType<typeof load>>,
+  next: unknown[],
+  ok: string,
+) {
   const checked = checkResponders(next, ctx.ent, ctx.list);
-  if (!checked.ok) return back(ctx.guild.id, { error: checked.error });
+  if (!checked.ok) return back(form, ctx.guild.id, { error: checked.error });
   const result = await applySettingsChange(ctx.db, {
     guildId: ctx.guild.id,
     module: "messages",
@@ -50,22 +57,26 @@ async function save(ctx: Awaited<ReturnType<typeof load>>, next: unknown[], ok: 
     username: ctx.session.username,
   });
   if (!result.ok)
-    return back(ctx.guild.id, {
-      error: result.reason === "unchanged" ? "Nothing changed." : "Try again in a minute.",
-    });
-  return back(ctx.guild.id, { ok });
+    return back(
+      form,
+      ctx.guild.id,
+      result.reason === "unchanged" ? "unchanged" : { error: "Try again in a minute." },
+    );
+  return back(form, ctx.guild.id, { ok, changeId: result.change.id });
 }
 
 /** Add a responder, or save changes to one (`id`). */
-export async function saveResponder(form: FormData) {
+export async function saveResponder(form: FormData): Promise<AutoResult> {
   const ctx = await load(form);
   const id = String(form.get("id") ?? "");
   const was = ctx.list.find((r) => r.id === id);
+  if (id && !was)
+    return back(form, ctx.guild.id, { error: "That one was removed. Refresh and try again." });
   const channelIds = form.getAll("channelIds").map(String).filter(Boolean);
   if (channelIds.length) {
     const ours = new Set((await listTextChannels(ctx.guild.id).catch(() => [])).map((c) => c.id));
     if (!channelIds.every((c) => ours.has(c)))
-      return back(ctx.guild.id, { error: "Pick channels from this server's list." });
+      return back(form, ctx.guild.id, { error: "Pick channels from this server's list." });
   }
   const next: Responder = {
     id: was?.id ?? newId(crypto01),
@@ -78,6 +89,7 @@ export async function saveResponder(form: FormData) {
     enabled: was ? form.get("enabled") === "on" : true,
   };
   return save(
+    form,
     ctx,
     was ? ctx.list.map((r) => (r.id === was.id ? next : r)) : [...ctx.list, next],
     was
@@ -86,12 +98,13 @@ export async function saveResponder(form: FormData) {
   );
 }
 
-export async function removeResponder(form: FormData) {
+export async function removeResponder(form: FormData): Promise<AutoResult> {
   const ctx = await load(form);
   const id = String(form.get("id") ?? "");
   const gone = ctx.list.find((r) => r.id === id);
-  if (!gone) return back(ctx.guild.id, { error: "That responder was already removed." });
+  if (!gone) return back(form, ctx.guild.id, { error: "That responder was already removed." });
   return save(
+    form,
     ctx,
     ctx.list.filter((r) => r.id !== id),
     `Removed ${gone.name}. Undo it from Settings history.`,

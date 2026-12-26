@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Db } from "./client";
 import {
+  applicationCounts,
+  applicationsPerDay,
   casesByDay,
   caseTotals,
   coinsPerDay,
@@ -13,6 +15,7 @@ import {
 import { upsertGuild } from "./repo/guilds";
 import { searchLedger } from "./repo/ledger";
 import {
+  applications,
   economyLedger,
   giveawayEntries,
   giveaways,
@@ -230,5 +233,31 @@ describe("what the module pages chart", () => {
       ["Molten Core", 1, 5],
     ]);
     expect(await raidFill(db, "701", 1)).toHaveLength(1);
+  });
+
+  it("counts applications by day and by where they stand", async () => {
+    const apply = (day: string, status: string, guildId = "701") => ({
+      guildId,
+      formId: "raidteam",
+      formName: "Raid team",
+      userId: "1",
+      username: "ana",
+      answers: [],
+      status,
+      createdAt: on(day),
+    });
+    await db
+      .insert(applications)
+      .values([
+        apply("01", "accepted"),
+        apply("07", "declined"),
+        apply("09", "waiting"),
+        apply("09", "accepted"),
+        apply("09", "waiting", "702"),
+      ]);
+    expect(await applicationsPerDay(db, "701", 4, now)).toEqual([1, 0, 2, 0]);
+    // Every one on record, not only the charted days.
+    expect(await applicationCounts(db, "701")).toEqual({ waiting: 1, accepted: 2, declined: 1 });
+    expect(await applicationCounts(db, "703")).toEqual({ waiting: 0, accepted: 0, declined: 0 });
   });
 });

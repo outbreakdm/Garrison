@@ -85,11 +85,18 @@ export async function getApplication(db: Db, guildId: string, id: string) {
 }
 
 /** The latest applications in a server, newest first, for the dashboard. */
-export async function listApplications(db: Db, guildId: string, limit = 50) {
+export async function listApplications(
+  db: Db,
+  guildId: string,
+  limit = 50,
+  status?: "waiting" | "accepted" | "declined",
+) {
   return db
     .select()
     .from(applications)
-    .where(eq(applications.guildId, guildId))
+    .where(
+      and(eq(applications.guildId, guildId), status ? eq(applications.status, status) : undefined),
+    )
     .orderBy(desc(applications.createdAt))
     .limit(limit);
 }

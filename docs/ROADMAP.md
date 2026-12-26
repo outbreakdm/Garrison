@@ -2206,3 +2206,13 @@ Decided (2026-11-12, owner):
   links (`?create=1`, `?post=1`) open the popups. `OrganizedRaid` and `CompactLayout` are gone. Checked
   in a local preview (desktop, phone, both themes, viewer, empty server; saving). Not tried: posting in
   a real Discord. Next: phase 6, tickets, applications, messages, stream alerts, server stats.
+- 2026-12-26: Dashboard revamp phase 6: posts and support. Tickets open on the last 30 days
+  (opened, closed, first reply, within goal), with settings as rows and panels as cards; ticket
+  analytics uses the shared chart. Applications has a chart, forms as cards, and opens each
+  application in place with Accept and Decline. Messages and stream alerts are cards with a mini
+  preview; the message builder keeps its own page. Auto-responders, server stats counters and
+  members' streams are rows with popups, each saved on its own. Fixed on the way: a popup that
+  adds something closed without saving when its starting values were left as they were
+  (utilities had it too), and the theme button dropped the open tab. Checked with sample data on
+  desktop, phone, both themes and an empty Free server. Posting to a real Discord wasn't tried.
+  Not deployed.

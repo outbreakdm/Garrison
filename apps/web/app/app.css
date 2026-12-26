@@ -3401,15 +3401,6 @@ form[data-pending] [aria-busy="true"]::after {
 .duration__bar--alert::-moz-progress-bar {
   background: var(--alert);
 }
-.ticket-row__when {
-  display: grid;
-  gap: 6px;
-  justify-items: end;
-}
-.ticket-row__when .duration__bar {
-  width: 100%;
-  height: 4px;
-}
 @media (max-width: 720px) {
   /* Page-head actions stack full width, the primary first. */
   .page-head > .row-between {

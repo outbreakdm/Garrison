@@ -1,6 +1,7 @@
 import { and, count, desc, eq, gt, gte, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import type { Db } from "../client";
 import {
+  applications,
   economyLedger,
   giveawayEntries,
   giveaways,
@@ -236,4 +237,36 @@ export async function raidFill(db: Db, guildId: string, limit: number) {
     spots: slots.reduce((n, s) => n + s.count, 0),
     signed: (style === "organized" ? by.get(r.id)?.coming : by.get(r.id)?.seated) ?? 0,
   }));
+}
+
+/** Applications by the day they were sent, for the last `days` days. */
+export async function applicationsPerDay(
+  db: Db,
+  guildId: string,
+  days: number,
+  now = new Date(),
+): Promise<number[]> {
+  const first = firstDay(days, now);
+  const rows = await db
+    .select({
+      day: sql<number>`floor(extract(epoch from ${applications.createdAt}) / 86400)::int`,
+      n: count(),
+    })
+    .from(applications)
+    .where(
+      and(eq(applications.guildId, guildId), gte(applications.createdAt, new Date(first * DAY))),
+    )
+    .groupBy(sql`1`);
+  return fill(days, first, rows, { n: 0 }).map((r) => r.n);
+}
+
+/** Every application on record, by where it stands. */
+export async function applicationCounts(db: Db, guildId: string) {
+  const rows = await db
+    .select({ status: applications.status, n: count() })
+    .from(applications)
+    .where(eq(applications.guildId, guildId))
+    .groupBy(applications.status);
+  const of = (s: string) => rows.find((r) => r.status === s)?.n ?? 0;
+  return { waiting: of("waiting"), accepted: of("accepted"), declined: of("declined") };
 }

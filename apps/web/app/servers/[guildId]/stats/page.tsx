@@ -3,11 +3,20 @@ import {
   getGuildPlan,
   getServerStats,
   listStatChannels,
+  STAT_KINDS,
+  STATS_CATEGORY_NAME,
+  STATS_LIMITS,
+  type StatCounter,
   type StatKind,
+  statName,
 } from "@garrison/db";
 import type { Metadata } from "next";
+import { AutoSaveCard } from "@/components/AutoSave";
+import { EditSheet } from "@/components/EditSheet";
 import { HowItWorks } from "@/components/HowItWorks";
+import { PlusIcon } from "@/components/ListHead";
 import { HeadNote, HeadSwitch } from "@/components/ModuleHead";
+import { SettingEmpty, SettingRow, SettingRows } from "@/components/SettingRow";
 import { SettingsNotice } from "@/components/settings";
 import { getDb } from "@/lib/db";
 import { botPermissions, getServerLayout, guildCounts } from "@/lib/discord";
@@ -16,8 +25,9 @@ import { contentKey, readFlash } from "@/lib/flash";
 import { pageStatus } from "@/lib/module-states";
 import { requireGuildAccess } from "@/lib/session";
 import { undoChange } from "../settings/actions";
-import { saveServerStats } from "./actions";
-import { StatsEditor } from "./StatsEditor";
+import { removeCounter, saveCounter, saveServerStats } from "./actions";
+import { ChannelList } from "./ChannelList";
+import { CounterEditor } from "./CounterEditor";
 
 export const metadata: Metadata = { title: "Server stats" };
 
@@ -59,6 +69,26 @@ export default async function ServerStatsPage({
   const shown = Object.fromEntries(
     records.filter((r) => r.count !== null).map((r) => [r.counterKey, r.count as number]),
   );
+  const roles = (layout?.roles ?? [])
+    .filter((x) => !x.managed)
+    .map((x) => ({ id: x.id, name: x.name }));
+  const roleName = new Map((layout?.roles ?? []).map((x) => [x.id, x.name]));
+  const voiceName = new Map(voice.map((v) => [v.id, v.name]));
+  const categories = (layout?.categories ?? []).map((x) => ({ id: x.id, name: x.name }));
+  const category = categories.find((x) => x.id === config.categoryId)?.name ?? STATS_CATEGORY_NAME;
+  const limit = Math.min(entitlements(plan)["stats.counters"], STATS_LIMITS.counters);
+  const { counters } = config;
+  const full = counters.length >= limit;
+  const countOf = (x: StatCounter) =>
+    shown[x.key] ?? (x.kind === "role" ? null : (known[x.kind] ?? null));
+  const nameOf = (x: StatCounter) =>
+    statName(x.template, countOf(x), x.roleId ? roleName.get(x.roleId) : null);
+  const saves = {
+    undo: undoChange,
+    guildId: guild.id,
+    stamp: contentKey(config),
+  };
+  const edits = { ...saves, action: saveCounter, counters, roles, voice, category, known };
   const canManage = perms === null || (perms & (MANAGE_CHANNELS | ADMINISTRATOR)) !== 0n;
 
   return (
@@ -89,7 +119,7 @@ export default async function ServerStatsPage({
         ) : status.state === "blocked" ? (
           <HeadNote
             reason={status.reason ?? "Something it needs is missing."}
-            href="#settings"
+            href="?edit=new"
             action="Add one"
           />
         ) : null}
@@ -106,22 +136,142 @@ export default async function ServerStatsPage({
       ) : null}
       <SettingsNotice query={query} />
 
-      <StatsEditor
-        guildId={guild.id}
-        counters={config.counters}
-        categoryId={config.categoryId}
-        limit={entitlements(plan)["stats.counters"]}
-        roles={(layout?.roles ?? [])
-          .filter((r) => !r.managed)
-          .map((r) => ({ id: r.id, name: r.name }))}
-        voice={voice}
-        categories={(layout?.categories ?? []).map((c) => ({ id: c.id, name: c.name }))}
-        known={known}
-        shown={shown}
+      <AutoSaveCard
+        {...saves}
+        id="settings"
+        title="Counters"
         action={saveServerStats}
-        undo={undoChange}
-        stamp={contentKey(config)}
-      />
+        saveLabel="Save server stats"
+        fields={["enabled"]}
+        aside={
+          <>
+            <span className="count">
+              {counters.length} of {limit}
+            </span>
+            {full ? (
+              <button
+                type="button"
+                className="g-btn g-btn--secondary g-btn--sm"
+                disabled
+                title={`${limit} of ${limit} counters used${plan === "free" ? `. Pro runs ${STATS_LIMITS.counters}` : ""}.`}
+              >
+                <PlusIcon /> Add a counter
+              </button>
+            ) : (
+              <CounterEditor
+                {...edits}
+                saved={null}
+                shown={null}
+                trigger={
+                  <>
+                    <PlusIcon /> Add a counter
+                  </>
+                }
+              />
+            )}
+          </>
+        }
+        footer={
+          counters.length ? (
+            <div className="msg-look msg-look--side">
+              <div className={config.enabled ? undefined : "msg-look__clip--off"}>
+                <ChannelList
+                  category={category}
+                  counters={counters.map((x, i) => ({
+                    key: x.key,
+                    name: nameOf(x),
+                    own: Boolean(x.channelId),
+                    paused: i >= limit,
+                  }))}
+                />
+              </div>
+              <SettingRows>
+                {counters.map((x, i) => {
+                  const own = x.channelId ? voiceName.get(x.channelId) : null;
+                  return (
+                    <SettingRow
+                      key={x.key}
+                      name={
+                        x.kind === "role"
+                          ? `Members with @${(x.roleId && roleName.get(x.roleId)) ?? "deleted role"}`
+                          : STAT_KINDS[x.kind].label
+                      }
+                      help={
+                        i >= limit
+                          ? "Paused on Free: Garrison Pro runs it."
+                          : x.channelId
+                            ? "In a channel you picked."
+                            : `${STAT_KINDS[x.kind].about}.`
+                      }
+                      warn={
+                        x.channelId && layout && !own
+                          ? "Its channel was deleted. Pick another."
+                          : null
+                      }
+                      value={countOf(x)?.toLocaleString("en-US") ?? "Not counted yet"}
+                      off={countOf(x) === null}
+                      control={
+                        <CounterEditor
+                          {...edits}
+                          saved={x}
+                          shown={shown[x.key] ?? null}
+                          remove={removeCounter}
+                        />
+                      }
+                    />
+                  );
+                })}
+                <SettingRow
+                  name="Category"
+                  help="For the channels Garrison makes. Members see them but can't join."
+                  value={category}
+                  control={
+                    <EditSheet
+                      {...saves}
+                      id="category-edit"
+                      title="Where the channels go"
+                      about="Channels you picked yourself stay where they are."
+                      trigger="Edit"
+                      triggerLabel="Edit the category"
+                      action={saveServerStats}
+                      fields={["categoryId"]}
+                      saveLabel="Save category"
+                      narrow
+                    >
+                      <label className="g-field" htmlFor="categoryId">
+                        <span className="field-label">Category</span>
+                        <select
+                          className="g-input"
+                          id="categoryId"
+                          name="categoryId"
+                          defaultValue={config.categoryId ?? ""}
+                        >
+                          <option value="">A “{STATS_CATEGORY_NAME}” category at the top</option>
+                          {categories.map((x) => (
+                            <option key={x.id} value={x.id}>
+                              {x.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </EditSheet>
+                  }
+                />
+              </SettingRows>
+            </div>
+          ) : (
+            <SettingEmpty>
+              No counters yet. Members, bots, boosts, channels, roles, or everyone with one role:
+              add the first and turn it on above.
+            </SettingEmpty>
+          )
+        }
+      >
+        {null}
+      </AutoSaveCard>
+      <p className="g-help">
+        Numbers refresh every ten minutes, Discord's limit for renaming a channel.
+      </p>
     </>
   );
 }

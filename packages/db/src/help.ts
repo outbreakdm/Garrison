@@ -176,8 +176,8 @@ export const HELP = {
     about:
       "A panel with one button per topic opens a private channel for the member and your staff roles, with its transcript kept. Modmail lets members open one by DMing Garrison.",
     steps: [
-      "Tickets → Panels: make a panel, its topics and the staff roles who see tickets.",
-      "Post the panel in a channel (or ask the AI assistant to). Turn on modmail in Tickets settings if you want it.",
+      "Tickets → Setup: pick the staff roles who see tickets. Tickets → Panels: make a panel and its topics.",
+      "Post the panel in a channel (or ask the AI assistant to). Turn on modmail under Setup if you want it.",
       "With Pro, staff run /ticket assist in a ticket: the AI reads it and your tags, and privately drafts a summary and a reply, using a few supplies.",
     ],
     commands: ["/ticket close", "/ticket claim", "/ticket assist", "/ticket add", "/ticket remove"],
