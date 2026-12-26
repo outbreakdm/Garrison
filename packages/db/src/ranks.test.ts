@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Db } from "./client";
+import { messagesToLevel, xpForNextLevel } from "./rank-boosts";
 import { upsertGuild } from "./repo/guilds";
 import {
   awardVoiceXpMany,
@@ -11,7 +12,6 @@ import {
   listRankRewards,
   setRankReward,
   updateRanksSettings,
-  xpForNextLevel,
 } from "./repo/ranks";
 import { memberXp } from "./schema";
 import { createTestDb } from "./testing";
@@ -23,6 +23,9 @@ describe("level curve", () => {
     expect(levelForXp(99).level).toBe(0);
     expect(levelForXp(100)).toEqual({ level: 1, intoLevel: 0, needed: 155 });
     expect(levelForXp(255)).toEqual({ level: 2, intoLevel: 0, needed: 220 });
+  });
+  it("says about how many messages a level takes, at 20 XP each", () => {
+    expect([0, 1, 2, 3].map(messagesToLevel)).toEqual([0, 5, 13, 24]);
   });
 });
 

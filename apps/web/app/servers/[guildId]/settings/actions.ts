@@ -16,7 +16,7 @@ import {
 } from "@garrison/db";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { type AutoResult, ERRORS, isAuto, SAVED } from "@/lib/autosave";
+import { type AutoResult, ERRORS, isAuto, ownedFields, SAVED } from "@/lib/autosave";
 import { getDb } from "@/lib/db";
 import { listGuildRoles, listTextChannels } from "@/lib/discord";
 import { env } from "@/lib/env";
@@ -28,10 +28,10 @@ import {
   ledgerForm,
   opsForm,
   parseLadder,
+  parseRanks,
   parseRewards,
   parseStaffRoles,
   pick,
-  ranksForm,
   verificationForm,
   watchForm,
 } from "@/lib/settings-schema";
@@ -263,13 +263,11 @@ export async function saveOps(form: FormData): Promise<AutoResult> {
 
 export async function saveRanks(form: FormData): Promise<AutoResult> {
   const { guild } = await authorize(form, "ranks");
-  const parsed = ranksForm.safeParse(
-    pick(form, ["enabled", "voiceXp", "announce", "announceChannelId"]),
-  );
-  if (!parsed.success) return failed(form, guild.id, PLACES.ranks, "range");
-  else if (!(await channelBelongs(guild.id, parsed.data.announceChannelId)))
+  const parsed = parseRanks(form, ownedFields(form));
+  if (!parsed.ok) return failed(form, guild.id, PLACES.ranks, parsed.error);
+  else if (!(await channelBelongs(guild.id, parsed.value.announceChannelId ?? null)))
     return failed(form, guild.id, PLACES.ranks, "bad_channel");
-  else return save("ranks", form, parsed.data, PLACES.ranks);
+  else return save("ranks", form, parsed.value, PLACES.ranks);
 }
 
 export async function saveLedger(form: FormData): Promise<AutoResult> {

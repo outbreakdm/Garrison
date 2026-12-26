@@ -13,8 +13,20 @@ export interface RankBoost {
 
 export const BOOST_MULTIPLIERS = [0, 0.5, 1.5, 2, 3] as const;
 export const BOOSTS_MAX = 10;
-/** XP for each minute in voice, before boosts. Messages give 15 to 25, once a minute. */
+/** XP for each minute in voice, before boosts. */
 export const VOICE_XP = 10;
+/** XP for a message, picked at random between these, once a minute at most, before boosts. */
+export const MESSAGE_XP = { min: 15, max: 25 } as const;
+
+/** XP needed to go from `level` to `level + 1`. A common, gently rising curve. */
+export const xpForNextLevel = (level: number) => 5 * level * level + 50 * level + 100;
+
+/** About how many messages that earn XP it takes to reach a level from nothing, without boosts. */
+export function messagesToLevel(level: number) {
+  let xp = 0;
+  for (let l = 0; l < level; l++) xp += xpForNextLevel(l);
+  return Math.ceil(xp / ((MESSAGE_XP.min + MESSAGE_XP.max) / 2));
+}
 
 const SNOWFLAKE = /^\d{17,20}$/;
 

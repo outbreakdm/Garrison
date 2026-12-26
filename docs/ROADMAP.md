@@ -2141,3 +2141,12 @@ Decided (2026-11-12, owner):
   now uses the pooler's session mode (`sessionPoolerUrl`, port 5432). The error log now groups
   the same problem at different times (timestamps normalized) and says which table and why
   (`describeError`, Drizzle's `cause` kept in the detail). Not deployed yet.
+- 2026-12-26: Leveling reworked after the PeakBot review (docs/PEAK_REVIEW_2026-12.md, item 1; not
+  deployed): a shared editor popup (`EditSheet.tsx`) and setting rows (`SettingRow.tsx`). Settings
+  reads as a summary; level-up message, rewards and boosts open in a popup with a preview of the
+  message, saved on its button with Undo. Rewards moved from its own tab into Settings, and says
+  when a role can't be given (deleted, too powerful, above Garrison's). `saveRanks` takes only the
+  fields a form owns. Tests, type-check and Biome pass; checked in a local preview (desktop, phone,
+  light, Free, viewer). Next: Giveaways and Role menus on the same popup.
+- 2026-12-26: Full dashboard revamp planned page by page in docs/REVAMP_V3.md (nine phases; Leveling
+  was phase 0). Waiting for the owner's go-ahead. It replaces the "Next" above.

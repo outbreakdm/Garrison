@@ -1,5 +1,6 @@
 import { and, asc, count, desc, eq, gt, isNotNull, lt, sql } from "drizzle-orm";
 import type { Db } from "../client";
+import { xpForNextLevel } from "../rank-boosts";
 import {
   memberXp,
   type RanksSettings,
@@ -8,9 +9,6 @@ import {
   rankSeasons,
   ranksSettings,
 } from "../schema";
-
-/** XP needed to go from `level` to `level + 1`. A common, gently rising curve. */
-export const xpForNextLevel = (level: number) => 5 * level * level + 50 * level + 100;
 
 /** Level reached with `xp` total XP. */
 export function levelForXp(xp: number) {

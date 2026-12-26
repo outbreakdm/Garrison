@@ -5,6 +5,7 @@ import {
   ledgerForm,
   opsForm,
   parseLadder,
+  parseRanks,
   pick,
   ranksForm,
   templatesChangeText,
@@ -125,6 +126,46 @@ describe("ranksForm", () => {
     expect(ranksForm.safeParse({ announce: "everyone", announceChannelId: "" }).success).toBe(
       false,
     );
+  });
+});
+
+describe("parseRanks", () => {
+  const ch = "123456789012345678";
+  const form = (o: Record<string, string>) => {
+    const f = new FormData();
+    for (const [k, v] of Object.entries(o)) f.set(k, v);
+    return f;
+  };
+  it("changes only the fields the form owns", () => {
+    expect(parseRanks(form({ enabled: "on" }), new Set(["enabled", "voiceXp"]))).toEqual({
+      ok: true,
+      value: { enabled: true, voiceXp: false },
+    });
+    expect(
+      parseRanks(
+        form({ announce: "channel", announceChannelId: ch }),
+        new Set(["announce", "announceChannelId"]),
+      ),
+    ).toEqual({ ok: true, value: { announce: "channel", announceChannelId: ch } });
+  });
+  it("clears the channel when level-ups stop going to one", () => {
+    expect(parseRanks(form({ announce: "off" }), new Set(["announce"]))).toEqual({
+      ok: true,
+      value: { announce: "off", announceChannelId: null },
+    });
+  });
+  it("never touches the channel from a form that doesn't own where level-ups go", () => {
+    expect(parseRanks(form({}), new Set(["announceChannelId"]))).toEqual({ ok: true, value: {} });
+  });
+  it("asks for the channel, and reads everything from a full form", () => {
+    expect(parseRanks(form({ announce: "channel" }), null)).toEqual({
+      ok: false,
+      error: "announce_channel",
+    });
+    expect(parseRanks(form({ enabled: "on", announce: "same_channel" }), null)).toEqual({
+      ok: true,
+      value: { enabled: true, voiceXp: false, announce: "same_channel", announceChannelId: null },
+    });
   });
 });
 

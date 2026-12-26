@@ -1,22 +1,23 @@
 import {
-  BOOST_MULTIPLIERS,
   BOOSTS_MAX,
   entitlements,
+  getGuildLanguage,
   getGuildPlan,
   getLeaderboard,
   getRanksSettings,
   levelForXp,
   listRankRewards,
   listSeasons,
+  MESSAGE_XP,
   readBoosts,
   readRankCard,
   SEASON_NAME_MAX,
+  VOICE_XP,
 } from "@garrison/db";
 import type { Metadata } from "next";
-import { AddRow } from "@/components/AddRow";
 import { AutoSaveCard } from "@/components/AutoSave";
 import { ProTag } from "@/components/cards/CardEditor";
-import { Segmented } from "@/components/choices";
+import { EditSheet } from "@/components/EditSheet";
 import { EmptyState } from "@/components/EmptyState";
 import { formatTime } from "@/components/format";
 import { HowItWorks } from "@/components/HowItWorks";
@@ -25,10 +26,10 @@ import { HeadSwitch } from "@/components/ModuleHead";
 import { SetupLayout } from "@/components/PageLayouts";
 import { PageTabs, TabPanel } from "@/components/PageTabs";
 import { RequestsPanel } from "@/components/RequestsPanel";
-import { ChannelSelect, SettingsNotice, Switch } from "@/components/settings";
-import { formAction } from "@/lib/autosave";
+import { RowSwitch, SettingEmpty, SettingRow, SettingRows } from "@/components/SettingRow";
+import { SettingsNotice } from "@/components/settings";
 import { getDb } from "@/lib/db";
-import { getServerLayout, listGuildRoles, listTextChannels } from "@/lib/discord";
+import { botTopPosition, getServerLayout, listGuildRoles, listTextChannels } from "@/lib/discord";
 import { contentKey, readFlash } from "@/lib/flash";
 import { isDangerousRole } from "@/lib/permissions";
 import { requireGuildAccess } from "@/lib/session";
@@ -36,12 +37,14 @@ import { REWARD_ROWS } from "@/lib/settings-schema";
 import { requestAction } from "../requests";
 import { saveRanks, saveRewards, undoChange } from "../settings/actions";
 import { saveBoosts, saveRankCard } from "./actions";
+import { BoostFields, LevelUpFields, RewardFields } from "./LevelingFields";
+import { boostLabel, messagesLine } from "./labels";
 import { RankCardEditor } from "./RankCardEditor";
 
 export const metadata: Metadata = { title: "Leveling" };
 
-/** Leveling's tabs: who's on top first, then how XP works, the card and the rewards. */
-const LEVELING_TABS = ["board", "settings", "card", "rewards"] as const;
+/** Leveling's tabs: who's on top first, then how XP and rewards work, then the card. */
+const LEVELING_TABS = ["board", "settings", "card"] as const;
 
 export default async function RanksPage({
   params,
@@ -54,8 +57,8 @@ export default async function RanksPage({
   const { guild, session } = await requireGuildAccess(guildId, "ranks");
   const query = await searchParams;
   const db = await getDb();
-  const [settings, top, rewards, roles, channels, plan, flash, layout, seasons] = await Promise.all(
-    [
+  const [settings, top, rewards, roles, channels, plan, flash, layout, seasons, lang, botTop] =
+    await Promise.all([
       getRanksSettings(db, guild.id),
       getLeaderboard(db, guild.id, 25),
       listRankRewards(db, guild.id),
@@ -65,8 +68,9 @@ export default async function RanksPage({
       readFlash(),
       getServerLayout(guild.id).catch(() => null),
       listSeasons(db, guild.id),
-    ],
-  );
+      getGuildLanguage(db, guild.id),
+      botTopPosition(guild.id),
+    ]);
   const ent = entitlements(plan);
   const boosts = readBoosts(settings.boosts);
   const placeName = new Map<string, string>([
@@ -78,10 +82,99 @@ export default async function RanksPage({
       (c) => [`channel:${c.id}`, `${c.kind === "voice" ? "🔊" : "#"}${c.name}`] as [string, string],
     ),
   ]);
-  const multLabel = (m: number) => (m === 0 ? "No XP" : `×${m}`);
   const card = readRankCard(settings.card);
-  const roleName = new Map(roles.map((r) => [r.id, r.name]));
+  const roleOf = new Map(roles.map((r) => [r.id, r]));
+  const roleNames = Object.fromEntries(roles.map((r) => [r.id, r.name]));
   const grantable = roles.filter((r) => !r.managed && !isDangerousRole(r.permissions));
+  const announceTo = channels.find((c) => c.id === settings.announceChannelId)?.name ?? null;
+  // Every way the bot skips a reward (its own checks, rules.ts), said here before it happens.
+  // Roles come back empty when Discord didn't answer: that's no news about any of them.
+  const rewardProblem = (roleId: string | null) => {
+    if (!roles.length) return null;
+    const role = roleId ? roleOf.get(roleId) : undefined;
+    if (!role) return "This role was deleted. Pick another.";
+    if (role.managed) return "Discord manages this role, so nobody can be given it.";
+    if (isDangerousRole(role.permissions))
+      return "This role has admin or moderation powers now, so Garrison won't give it.";
+    if (botTop !== null && role.position >= botTop)
+      return "Garrison's role is below this one. Move it higher in Discord's role list.";
+    return null;
+  };
+  const boostPlaces = [
+    {
+      label: "Roles",
+      options: (layout?.roles ?? [])
+        .filter((r) => !r.managed)
+        .map((r) => ({ value: `role:${r.id}`, label: `@${r.name}` })),
+    },
+    {
+      label: "Categories",
+      options: (layout?.categories ?? []).map((c) => ({ value: `channel:${c.id}`, label: c.name })),
+    },
+    {
+      label: "Channels",
+      options: [...(layout?.loose ?? []), ...(layout?.categories ?? []).flatMap((c) => c.channels)]
+        .filter((c) => c.kind !== "other")
+        .map((c) => ({
+          value: `channel:${c.id}`,
+          label: `${c.kind === "voice" ? "🔊" : "#"}${c.name}`,
+        })),
+    },
+  ].filter((p) => p.options.length);
+  const boostsOn = ent["ranks.boosts"];
+  const rewardSheet = (trigger: string) => (
+    <EditSheet
+      id="rewards-edit"
+      title="Level rewards"
+      about="Members get the role when they reach the level, and keep it."
+      trigger={trigger}
+      triggerLabel={rewards.length ? "Edit level rewards" : undefined}
+      action={saveRewards}
+      undo={undoChange}
+      guildId={guild.id}
+      stamp={contentKey(rewards)}
+      saveLabel="Save rewards"
+    >
+      <RewardFields
+        saved={rewards.map((r) => ({ level: r.level, roleId: r.roleId ?? "" }))}
+        roles={grantable.map((r) => ({ id: r.id, name: r.name }))}
+        roleNames={roleNames}
+        max={REWARD_ROWS}
+        announce={settings.announce}
+        channel={announceTo}
+        lang={lang}
+      />
+    </EditSheet>
+  );
+  const boostSheet = (trigger: string) => (
+    <EditSheet
+      id="boosts-edit"
+      title="XP boosts"
+      about="More XP for a role or in a channel, or none at all. With several, the biggest counts, and No XP always wins."
+      trigger={trigger}
+      triggerLabel={boosts.length ? "Edit XP boosts" : undefined}
+      action={saveBoosts}
+      undo={undoChange}
+      guildId={guild.id}
+      stamp={contentKey(boosts)}
+      saveLabel="Save boosts"
+    >
+      <BoostFields
+        saved={boosts}
+        places={boostPlaces}
+        placeNames={Object.fromEntries(placeName)}
+        max={BOOSTS_MAX}
+        canEdit={boostsOn}
+        note={
+          boostsOn ? null : (
+            <p className="sheet-note">
+              These are paused: boosts need Pro. On Free you can remove them all, not change them.
+            </p>
+          )
+        }
+      />
+    </EditSheet>
+  );
   return (
     <>
       <div className="page-head">
@@ -110,7 +203,6 @@ export default async function RanksPage({
           { id: "board", label: "Leaderboard" },
           { id: "settings", label: "Settings" },
           { id: "card", label: "Rank card" },
-          { id: "rewards", label: "Rewards", count: rewards.length },
         ]}
       />
       <SettingsNotice query={query} />
@@ -265,126 +357,142 @@ export default async function RanksPage({
         <SetupLayout>
           <AutoSaveCard
             id="settings"
-            title="Leveling"
+            title="Earning XP"
             action={saveRanks}
             undo={undoChange}
             guildId={guild.id}
             stamp={settings.updatedAt.getTime()}
             saveLabel="Save leveling settings"
+            fields={["enabled", "voiceXp"]}
+            footer={
+              <SettingRows>
+                <SettingRow
+                  name="Level-up message"
+                  help="Posted when someone reaches a new level."
+                  value={
+                    settings.announce === "off"
+                      ? "Off"
+                      : settings.announce === "channel"
+                        ? announceTo
+                          ? `#${announceTo}`
+                          : "One channel"
+                        : "Same channel"
+                  }
+                  off={settings.announce === "off"}
+                  warn={
+                    settings.announce === "channel" && channels.length && !announceTo
+                      ? "That channel was deleted, so nothing is posted. Pick another."
+                      : null
+                  }
+                  control={
+                    <EditSheet
+                      id="levelup-edit"
+                      title="Level-up message"
+                      about="Garrison posts it when someone reaches a new level."
+                      trigger="Edit"
+                      triggerLabel="Edit the level-up message"
+                      action={saveRanks}
+                      undo={undoChange}
+                      guildId={guild.id}
+                      stamp={contentKey([settings.announce, settings.announceChannelId])}
+                      fields={["announce", "announceChannelId"]}
+                      saveLabel="Save message"
+                    >
+                      <LevelUpFields
+                        announce={settings.announce}
+                        channelId={settings.announceChannelId}
+                        channels={channels.map((c) => ({ id: c.id, name: c.name }))}
+                        lang={lang}
+                      />
+                    </EditSheet>
+                  }
+                />
+              </SettingRows>
+            }
           >
-            <p className="g-help">
-              XP for chatting, once a minute at most. Off keeps everyone's XP; nobody earns more.
-            </p>
-            <Switch
-              name="voiceXp"
-              defaultChecked={settings.voiceXp}
-              label="XP for time in voice"
-              help="10 XP a minute with someone else there. Not while deafened or in the AFK channel."
-            />
-            <Segmented
-              name="announce"
-              label="Level-up messages"
-              value={settings.announce}
-              options={[
-                { value: "same_channel", label: "Same channel", recommended: true },
-                { value: "channel", label: "One channel" },
-                { value: "off", label: "Off" },
-              ]}
-            />
-            <label className="g-field" htmlFor="announceChannelId">
-              <span>Level-up channel</span>
-              <ChannelSelect
-                name="announceChannelId"
-                value={settings.announceChannelId}
-                channels={channels}
-                none="Pick a channel"
+            <SettingRows>
+              <SettingRow
+                name="Messages"
+                help="Once a minute at most, however many they send."
+                value={`${MESSAGE_XP.min} to ${MESSAGE_XP.max} XP`}
               />
-            </label>
+              <SettingRow
+                name="Time in voice"
+                help="With someone else there. Not while deafened or in the AFK channel."
+                value={`${VOICE_XP} XP a minute`}
+                off={!settings.voiceXp}
+                htmlFor="voice-xp"
+                control={
+                  <RowSwitch id="voice-xp" name="voiceXp" defaultChecked={settings.voiceXp} />
+                }
+              />
+            </SettingRows>
           </AutoSaveCard>
 
-          <AutoSaveCard
-            id="boosts"
-            title="XP boosts"
-            action={saveBoosts}
-            undo={undoChange}
-            guildId={guild.id}
-            stamp={contentKey(boosts)}
-            saveLabel="Save boosts"
-            aside={<ProTag on={ent["ranks.boosts"]} />}
-          >
-            <p className="g-help">
-              More XP for a role or in a channel, or none at all (a bot-commands channel). With
-              several, the biggest counts, and No XP always wins.
-              {boosts.length && !ent["ranks.boosts"] ? " Saved on Pro, paused on Free." : ""}
-            </p>
-            <div className="boost-rows" id="boost-rows">
-              {Array.from({ length: Math.min(BOOSTS_MAX, boosts.length + 3) }, (_, i) => {
-                const b = boosts[i];
-                const value = b ? `${b.kind}:${b.id}` : "";
-                return (
-                  <div
-                    className="boost-row"
-                    key={b ? value : `new-${i}`}
-                    hidden={i > boosts.length}
-                  >
-                    <select
-                      className="g-input"
-                      name={`boost${i}_target`}
-                      aria-label={`Boost ${i + 1} role or channel`}
-                      defaultValue={value}
-                      disabled={!ent["ranks.boosts"] && !b}
-                    >
-                      <option value="">No boost</option>
-                      {b && !placeName.has(value) ? <option value={value}>Removed</option> : null}
-                      <optgroup label="Roles">
-                        {(layout?.roles ?? [])
-                          .filter((r) => !r.managed)
-                          .map((r) => (
-                            <option key={r.id} value={`role:${r.id}`}>
-                              @{r.name}
-                            </option>
-                          ))}
-                      </optgroup>
-                      <optgroup label="Categories">
-                        {(layout?.categories ?? []).map((c) => (
-                          <option key={c.id} value={`channel:${c.id}`}>
-                            {c.name}
-                          </option>
-                        ))}
-                      </optgroup>
-                      <optgroup label="Channels">
-                        {[
-                          ...(layout?.loose ?? []),
-                          ...(layout?.categories ?? []).flatMap((c) => c.channels),
-                        ]
-                          .filter((c) => c.kind !== "other")
-                          .map((c) => (
-                            <option key={c.id} value={`channel:${c.id}`}>
-                              {c.kind === "voice" ? "🔊" : "#"}
-                              {c.name}
-                            </option>
-                          ))}
-                      </optgroup>
-                    </select>
-                    <select
-                      className="g-input"
-                      name={`boost${i}_mult`}
-                      aria-label={`Boost ${i + 1} multiplier`}
-                      defaultValue={String(b?.multiplier ?? 2)}
-                      disabled={!ent["ranks.boosts"] && !b}
-                    >
-                      {BOOST_MULTIPLIERS.map((m) => (
-                        <option key={m} value={m}>
-                          {multLabel(m)}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                );
-              })}
+          <section className="g-card" id="rewards" aria-labelledby="rewards-title">
+            <div className="card-head">
+              <h2 className="card-title" id="rewards-title">
+                Level rewards
+              </h2>
+              {rewards.length ? rewardSheet("Edit") : null}
             </div>
-            {ent["ranks.boosts"] ? <AddRow list="boost-rows" label="Add a boost" /> : null}
-          </AutoSaveCard>
+            {rewards.length ? (
+              <SettingRows>
+                {rewards.map((r) => (
+                  <SettingRow
+                    key={r.level}
+                    name={`Level ${r.level}`}
+                    help={messagesLine(r.level)}
+                    value={`@${roleNames[r.roleId ?? ""] ?? "deleted role"}`}
+                    warn={rewardProblem(r.roleId)}
+                  />
+                ))}
+              </SettingRows>
+            ) : (
+              <SettingEmpty action={rewardSheet("Add a reward")}>
+                Give a role when someone reaches a level. They keep it, even after a season ends.
+              </SettingEmpty>
+            )}
+          </section>
+
+          <section className="g-card" id="boosts" aria-labelledby="boosts-title">
+            <div className="card-head">
+              <h2 className="card-title" id="boosts-title">
+                XP boosts
+              </h2>
+              {boosts.length || !boostsOn ? (
+                <span className="autosave__head">
+                  <ProTag on={boostsOn} />
+                  {boosts.length ? boostSheet("Edit") : null}
+                </span>
+              ) : null}
+            </div>
+            {boosts.length ? (
+              <SettingRows>
+                {boosts.map((b) => {
+                  const key = `${b.kind}:${b.id}`;
+                  return (
+                    <SettingRow
+                      key={key}
+                      name={placeName.get(key) ?? (layout ? "Deleted" : "A role or channel")}
+                      help={boostsOn ? undefined : "Paused on Free."}
+                      value={boostLabel(b.multiplier)}
+                      off={!boostsOn || b.multiplier === 0}
+                      warn={
+                        layout && !placeName.has(key)
+                          ? "It isn't in this server anymore. Remove it."
+                          : null
+                      }
+                    />
+                  );
+                })}
+              </SettingRows>
+            ) : (
+              <SettingEmpty action={boostsOn ? boostSheet("Add a boost") : null}>
+                Double XP for boosters, or none in a bot-commands channel.
+              </SettingEmpty>
+            )}
+          </section>
         </SetupLayout>
       </TabPanel>
       <TabPanel id="card" tabs={LEVELING_TABS}>
@@ -398,70 +506,6 @@ export default async function RanksPage({
           undo={undoChange}
           stamp={contentKey(card)}
         />
-      </TabPanel>
-      <TabPanel id="rewards" tabs={LEVELING_TABS}>
-        <form
-          action={formAction(saveRewards)}
-          id="rewards"
-          className="g-card card-col"
-          key={JSON.stringify(rewards)}
-        >
-          <input type="hidden" name="guildId" value={guild.id} />
-          <h2 className="card-title">Level rewards</h2>
-          <p className="g-help">
-            Members get the role when they reach the level, and keep it. Roles with admin or
-            moderation powers aren't offered. Garrison's role must sit above these roles.
-          </p>
-          <div className="reward-rows" id="reward-rows">
-            {Array.from({ length: REWARD_ROWS }, (_, i) => {
-              const r = rewards[i];
-              return (
-                <div
-                  className="reward-row"
-                  key={r ? `lvl-${r.level}` : `new-${i}`}
-                  hidden={i > rewards.length}
-                >
-                  <input
-                    className="g-input"
-                    name={`reward${i}_level`}
-                    type="number"
-                    min={1}
-                    max={500}
-                    placeholder="Level"
-                    aria-label={`Reward ${i + 1} level`}
-                    defaultValue={r?.level ?? ""}
-                  />
-                  <select
-                    className="g-input"
-                    name={`reward${i}_role`}
-                    aria-label={`Reward ${i + 1} role`}
-                    defaultValue={r?.roleId ?? ""}
-                  >
-                    <option value="">No reward</option>
-                    {r?.roleId && !grantable.some((g) => g.id === r.roleId) ? (
-                      <option value={r.roleId}>@{roleName.get(r.roleId) ?? "deleted role"}</option>
-                    ) : null}
-                    {grantable.map((g) => (
-                      <option key={g.id} value={g.id}>
-                        @{g.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              );
-            })}
-          </div>
-          <AddRow list="reward-rows" label="Add a reward" />
-          <div className="form-foot">
-            <button type="submit" className="g-btn g-btn--primary">
-              Save rewards
-            </button>
-            <span className="g-help">
-              Saved together, since a reward needs both its level and its role. Every change is in
-              Settings history and can be undone.
-            </span>
-          </div>
-        </form>
       </TabPanel>
     </>
   );

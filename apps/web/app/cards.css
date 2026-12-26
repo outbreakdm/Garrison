@@ -1515,19 +1515,12 @@
   }
 }
 
-/* Ranks: XP boost rows (where, then how much). */
+/* A repeating list of rows (roles from game stats). */
 .boost-rows {
   display: grid;
   gap: var(--space-2);
   max-width: 40rem;
 }
-.boost-row {
-  display: grid;
-  grid-template-columns: minmax(0, 360px) 8.5rem;
-  justify-content: start;
-  gap: var(--space-2);
-}
-
 /* Ranks: finished seasons, each opening to its top 10. */
 .season-row > details > summary {
   cursor: pointer;

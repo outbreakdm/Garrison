@@ -1,8 +1,9 @@
+import { MESSAGE_XP } from "@garrison/db";
 import { DANGEROUS_PERMISSIONS, permissionNames } from "../gatehouse/nuke.js";
 
 export const XP_COOLDOWN_MS = 60_000;
-export const XP_MIN = 15;
-export const XP_MAX = 25;
+export const XP_MIN = MESSAGE_XP.min;
+export const XP_MAX = MESSAGE_XP.max;
 
 export interface RoleFacts {
   id: string;

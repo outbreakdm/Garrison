@@ -30,6 +30,7 @@ export const SAVED: Record<string, string> = {
 export const ERRORS: Record<string, string> = {
   range: "Some values were out of range. Nothing was saved.",
   bad_channel: "That channel isn't a text channel in this server. Nothing was saved.",
+  announce_channel: "Pick the channel for level-up messages. Nothing was saved.",
   timezone: "That isn't a time zone. Use a name like America/Chicago.",
   role: "Pick roles from this server's list. Nothing was saved.",
   dangerous_role:

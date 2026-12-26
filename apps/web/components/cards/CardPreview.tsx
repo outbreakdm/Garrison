@@ -93,7 +93,13 @@ export function CardPreview({
  * Garrison's message in a channel, drawn as Discord draws it: the channel, Garrison's avatar,
  * name, App tag and time, then whatever the message holds.
  */
-function DiscordFrame({ channel, children }: { channel?: string | null; children: ReactNode }) {
+export function DiscordFrame({
+  channel,
+  children,
+}: {
+  channel?: string | null;
+  children: ReactNode;
+}) {
   return (
     <figure className="dc" aria-label="Preview of the message in Discord">
       <div className="dc__channel">

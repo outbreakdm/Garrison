@@ -116,6 +116,25 @@ export const ranksForm = z
     announceChannelId: v.announce === "channel" ? v.announceChannelId : null,
   }));
 
+/**
+ * What a leveling save changes. The settings are split over a switch in the page head, a row
+ * and a popup, so only the fields the form owns (`own`, lib/autosave ownedFields) are read;
+ * null means the form holds them all. The channel goes with where level-ups are posted.
+ */
+export function parseRanks(form: FormData, own: Set<string> | null) {
+  const has = (k: string) => !own || own.has(k === "announceChannelId" ? "announce" : k);
+  const raw = pick(form, ["enabled", "voiceXp", "announce", "announceChannelId"]);
+  if (!has("announce")) Object.assign(raw, { announce: "off", announceChannelId: "" });
+  if (raw.announce === "channel" && !raw.announceChannelId)
+    return { ok: false as const, error: "announce_channel" };
+  const parsed = ranksForm.safeParse({ ...raw, announceChannelId: raw.announceChannelId ?? "" });
+  if (!parsed.success) return { ok: false as const, error: "range" };
+  const patch: Partial<z.infer<typeof ranksForm>> = Object.fromEntries(
+    Object.entries(parsed.data).filter(([k]) => has(k)),
+  );
+  return { ok: true as const, value: patch };
+}
+
 export const ledgerForm = z.object({
   channelId: snowflakeOrNone,
   // Matches /logs settings and the database check; ledger_prune() clamps to the same range.
