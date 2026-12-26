@@ -30,11 +30,16 @@ export function FlowPanel({
   title,
   onClose,
   onRemove,
+  removeLabel = "Delete step",
+  wide = false,
   children,
 }: {
   title: string;
   onClose: () => void;
   onRemove?: () => void;
+  removeLabel?: string;
+  /** Room for a whole message editor. */
+  wide?: boolean;
   children: ReactNode;
 }) {
   const box = useRef<HTMLElement>(null);
@@ -53,7 +58,12 @@ export function FlowPanel({
     };
   }, []);
   return (
-    <aside className="flow-panel" aria-label={title} ref={box} tabIndex={-1}>
+    <aside
+      className={`flow-panel${wide ? " flow-panel--wide" : ""}`}
+      aria-label={title}
+      ref={box}
+      tabIndex={-1}
+    >
       <div className="flow-panel__head">
         <h2 className="flow-panel__title">{title}</h2>
         <SheetClose onClick={onClose} />
@@ -62,7 +72,7 @@ export function FlowPanel({
       <div className="flow-panel__foot">
         {onRemove ? (
           <button type="button" className="g-btn g-btn--danger" onClick={onRemove}>
-            Delete step
+            {removeLabel}
           </button>
         ) : null}
         <button type="button" className="g-btn g-btn--primary" onClick={onClose}>

@@ -6,13 +6,13 @@ import {
   VERIFY_LIMITS,
   type VerifyQuestion,
 } from "@garrison/db/cards";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { DiscordFrame } from "@/components/cards/CardPreview";
 import { DiscordMarkdown } from "@/components/cards/markdown";
 import { saveVerification } from "../settings/actions";
 import type { Places } from "../workflows/draft";
 import { FlowIcon, type FlowIconName } from "../workflows/FlowIcon";
-import { Canvas, Presets, useCanvas, useFlowSave, useStay } from "../workflows/FlowKit";
+import { Canvas, Presets, useCanvas, useFlowSave, useFollow, useStay } from "../workflows/FlowKit";
 import { Branch, Card, type CardTools, Line, Menu } from "../workflows/FlowMap";
 import { FlowPanel, RolePick, Stepper, Tiles } from "../workflows/FlowPanel";
 
@@ -185,18 +185,7 @@ export function VerifyFlow({
   const dirty = changed.length > 0;
   useStay(dirty);
 
-  // What's saved changed (an undo, someone else): follow it, unless something is being
-  // written here.
-  const stamp = JSON.stringify(saved);
-  const seen = useRef(stamp);
-  const mine = useRef(now);
-  mine.current = now;
-  useEffect(() => {
-    if (seen.current === stamp) return;
-    const before = fieldsOf(load(JSON.parse(seen.current)));
-    seen.current = stamp;
-    if (JSON.stringify(before) === JSON.stringify(mine.current)) setDraft(load(JSON.parse(stamp)));
-  }, [stamp]);
+  useFollow(saved, draft, fieldsOf, setDraft, load);
 
   const patch = (p: Partial<VerifyDraft>) => {
     setError(null);

@@ -4,6 +4,8 @@ import type { StepKind } from "./draft";
 /** The canvas's drawings, on the menu icons' 20-point grid and line weight (NavIcon). */
 const PATHS = {
   join: "M11 3h5.5v14H11M3 10h9.5M9 6.5l3.5 3.5L9 13.5",
+  leave: "M9 3H3.5v14H9M8 10h9M13.5 6.5L17 10l-3.5 3.5",
+  image: "M3 4h14v12H3zM3.5 14l4-4 3 3 2.5-2.5 3.5 3.5M13 7.5h.01",
   shield: "M10 2.5l6 2.3v4.7c0 4-2.6 6.6-6 8-3.4-1.4-6-4-6-8V4.8zM7.5 10l1.8 1.8 3.2-3.6",
   give: "M3 3h6l7 7-3 3M6.2 6.2h.01M9.5 15.5L3 9V3M14 13v5M11.5 15.5h5",
   take: "M3 3h6l7 7-3 3M6.2 6.2h.01M9.5 15.5L3 9V3M11.5 15.5h5",

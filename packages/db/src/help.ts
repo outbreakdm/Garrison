@@ -151,8 +151,8 @@ export const HELP = {
     about:
       "A card when someone joins and when they leave, an optional DM, and roles given on join.",
     steps: [
-      "Welcome: switch on the join card and pick its channel; write its text in the card editor.",
-      "Add the roles new members get, and switch on the leave card or the DM if you want them.",
+      "Welcome → Someone joins: press + to add a welcome card, pick its channel and write its text.",
+      "Add roles, a picture or a DM the same way; the leave card is under Someone leaves. Then save.",
     ],
     modules: ["welcome"],
     keywords: "welcome greet join leave goodbye dm autorole join roles card",

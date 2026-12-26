@@ -9154,6 +9154,57 @@ button.flow-card__main {
   }
 }
 
+/* A canvas with nothing on the right of its bar, and a panel with a message editor (Welcome). */
+.flow-step {
+  display: contents;
+}
+@media (min-width: 1180px) {
+  .flow-panel--wide {
+    width: 430px;
+  }
+  .flow-stage:has(> .flow-panel--wide) > .flow-canvas {
+    right: 444px;
+  }
+  .flowpage:has(.flow-panel--wide) .flow-save {
+    left: calc(50% - 222px);
+  }
+}
+.flow-editor {
+  display: grid;
+  gap: var(--space-4);
+}
+.flow-panel :is(.field-row, .block-list > .block:not(.block--divider)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.flow-panel .block-list > .block:not(.block--divider) > .row-tools {
+  order: -1;
+  justify-self: end;
+}
+.flow-panel .dc {
+  min-width: 0;
+}
+.flow-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.flow-row > .g-input {
+  flex: 1;
+  min-width: 0;
+}
+.flow-row .flow-card__more {
+  flex: none;
+  margin: 0;
+}
+.flow-row__add {
+  justify-self: start;
+}
+@media (max-width: 720px) {
+  .flow-bar--plain > .flow-bar__titles {
+    display: none;
+  }
+}
+
 /* The same canvas inside a page's tab (Security, Verification). */
 .flowpage.flowpage--tab {
   height: clamp(560px, calc(100dvh - 250px), 900px);
@@ -9170,11 +9221,14 @@ button.flow-card__main {
   font-weight: 700;
   line-height: 20px;
 }
-.flowpage--tab .flow-bar__titles > p {
+.flow-bar__titles > p {
   margin: 0;
   color: var(--text-muted);
   font-size: 13px;
   line-height: 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .verify-questions {
   display: grid;

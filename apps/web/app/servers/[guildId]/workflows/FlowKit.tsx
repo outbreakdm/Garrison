@@ -136,6 +136,39 @@ export function useStay(dirty: boolean) {
   }, [dirty]);
 }
 
+/**
+ * What's saved changed (this save, an undo, someone else): follow it, unless something else is
+ * being written here. `body` is a draft as it would be saved.
+ */
+export function useFollow<S, D>(
+  saved: S,
+  draft: D,
+  body: (d: D) => unknown,
+  take: (s: D) => void,
+  load = (s: S) => s as unknown as D,
+) {
+  const stamp = JSON.stringify(saved);
+  const seen = useRef(stamp);
+  const sent = useRef<string | null>(null);
+  const mine = JSON.stringify(body(draft));
+  const now = useRef({ mine, body, take, load });
+  now.current = { mine, body, take, load };
+  useEffect(() => {
+    if (seen.current === stamp) return;
+    const at = now.current;
+    const before = JSON.stringify(at.body(at.load(JSON.parse(seen.current) as S)));
+    seen.current = stamp;
+    if (at.mine === before || at.mine === sent.current) at.take(at.load(JSON.parse(stamp) as S));
+    sent.current = null;
+  }, [stamp]);
+  /** Call when saving: what comes back may be tidied by the server, and is taken as it is. */
+  return {
+    sent: () => {
+      sent.current = mine;
+    },
+  };
+}
+
 type Action = (f: FormData) => Promise<AutoResult>;
 
 /** Sends a change through a server action, with a toast that can undo it. */
@@ -193,6 +226,8 @@ export interface PresetItem {
   about: string;
   /** The preset drawn as a map. */
   map: ReactNode;
+  /** Why this one can't be used. */
+  blocked?: string | null;
 }
 
 /** Presets by group, each drawn before it's used. */
@@ -212,6 +247,7 @@ export function Presets({
   const [key, setKey] = useState(items[0]?.key);
   useEffect(() => box.current?.showModal(), []);
   const one = items.find((p) => p.key === key);
+  const why = blocked ?? one?.blocked;
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: Esc closes it (onClose)
     <dialog
@@ -262,14 +298,14 @@ export function Presets({
           ) : null}
         </div>
         <div className="edit-sheet__foot">
-          {blocked ? <span className="edit-sheet__ask">{blocked}</span> : null}
+          {why ? <span className="edit-sheet__ask">{why}</span> : null}
           <button type="button" className="g-btn g-btn--ghost" onClick={onClose}>
             Cancel
           </button>
           <button
             type="button"
             className="g-btn g-btn--primary"
-            disabled={Boolean(blocked) || !one}
+            disabled={Boolean(why) || !one}
             onClick={() => one && onUse(one.key)}
           >
             Use preset
