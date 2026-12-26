@@ -14,8 +14,21 @@ interface RowParts {
  * With `href` the whole row is a link. For a record that opens in place, put a RecordSheet in a
  * `<li className="rec-row">` with RowInside as its row. Settings use SettingRow instead.
  */
-export function ListRows({ children }: { children: ReactNode }) {
-  return <ul className="rec-rows">{children}</ul>;
+export function ListRows({
+  tags,
+  children,
+}: {
+  /** Every row leads with a tag: draw them one width ("wide" for longer words). */
+  tags?: "short" | "wide";
+  children: ReactNode;
+}) {
+  return (
+    <ul
+      className={`rec-rows${tags ? " rec-rows--tags" : ""}${tags === "wide" ? " rec-rows--wide" : ""}`}
+    >
+      {children}
+    </ul>
+  );
 }
 
 export function ListRow({ href, ...parts }: RowParts & { href?: string }) {

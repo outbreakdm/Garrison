@@ -1,6 +1,14 @@
 import { and, count, desc, eq, gt, gte, inArray, or, sql } from "drizzle-orm";
 import type { Db } from "../client";
-import { economyLedger, giveawayEntries, giveaways, starboardPosts, suggestions } from "../schema";
+import {
+  economyLedger,
+  giveawayEntries,
+  giveaways,
+  ledgerEvents,
+  modCases,
+  starboardPosts,
+  suggestions,
+} from "../schema";
 
 /**
  * What the module pages chart: a count for each of the last `days` UTC days, oldest first,
@@ -118,4 +126,68 @@ export async function topSuggestions(db: Db, guildId: string, limit = 5) {
     )
     .orderBy(desc(suggestions.up), suggestions.down, desc(suggestions.number))
     .limit(limit);
+}
+
+export type CasesDay = Partial<Record<(typeof modCases.$inferSelect)["action"], number>>;
+
+/** Moderation cases by day, counted by what was done: { warn: 3, ban: 1 }. */
+export async function casesByDay(
+  db: Db,
+  guildId: string,
+  days: number,
+  now = new Date(),
+): Promise<CasesDay[]> {
+  const first = firstDay(days, now);
+  const rows = await db
+    .select({
+      day: sql<number>`floor(extract(epoch from ${modCases.createdAt}) / 86400)::int`,
+      action: modCases.action,
+      n: count(),
+    })
+    .from(modCases)
+    .where(and(eq(modCases.guildId, guildId), gte(modCases.createdAt, new Date(first * DAY))))
+    .groupBy(sql`1`, modCases.action);
+  const out: CasesDay[] = Array.from({ length: days }, () => ({}));
+  for (const r of rows) {
+    const day = out[Number(r.day) - first];
+    if (day) day[r.action] = r.n;
+  }
+  return out;
+}
+
+/** Every case on record, by what was done. */
+export async function caseTotals(db: Db, guildId: string): Promise<CasesDay> {
+  const rows = await db
+    .select({ action: modCases.action, n: count() })
+    .from(modCases)
+    .where(eq(modCases.guildId, guildId))
+    .groupBy(modCases.action);
+  return Object.fromEntries(rows.map((r) => [r.action, r.n]));
+}
+
+/** Logged events by day, counted by type: { member_join: 4, message_delete: 2 }. */
+export async function ledgerByDay(
+  db: Db,
+  guildId: string,
+  days: number,
+  now = new Date(),
+): Promise<Record<string, number>[]> {
+  const first = firstDay(days, now);
+  const rows = await db
+    .select({
+      day: sql<number>`floor(extract(epoch from ${ledgerEvents.createdAt}) / 86400)::int`,
+      type: ledgerEvents.type,
+      n: count(),
+    })
+    .from(ledgerEvents)
+    .where(
+      and(eq(ledgerEvents.guildId, guildId), gte(ledgerEvents.createdAt, new Date(first * DAY))),
+    )
+    .groupBy(sql`1`, ledgerEvents.type);
+  const out: Record<string, number>[] = Array.from({ length: days }, () => ({}));
+  for (const r of rows) {
+    const day = out[Number(r.day) - first];
+    if (day) day[r.type] = r.n;
+  }
+  return out;
 }

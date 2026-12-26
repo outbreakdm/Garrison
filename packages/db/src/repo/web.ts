@@ -1,6 +1,7 @@
 import { and, count, desc, eq, gt, gte, inArray, isNull, sql } from "drizzle-orm";
 import type { Db } from "../client";
 import {
+  type CaseAction,
   gatehouseSettings,
   guilds,
   lfgPosts,
@@ -154,11 +155,12 @@ export async function casesPerDay(db: Db, guildId: string, days: number, now = n
   return Array.from({ length: days }, (_, i) => byDay.get(first + i) ?? 0);
 }
 
-export async function listRecentCases(db: Db, guildId: string, limit = 25) {
+/** The newest cases, of one action when `action` is given. */
+export async function listRecentCases(db: Db, guildId: string, limit = 25, action?: CaseAction) {
   return db
     .select()
     .from(modCases)
-    .where(eq(modCases.guildId, guildId))
+    .where(and(eq(modCases.guildId, guildId), action ? eq(modCases.action, action) : undefined))
     .orderBy(desc(modCases.caseNumber))
     .limit(limit);
 }

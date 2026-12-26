@@ -8,6 +8,7 @@ import {
   parseRanks,
   pick,
   ranksForm,
+  readOwn,
   templatesChangeText,
   watchForm,
 } from "./settings-schema";
@@ -17,6 +18,26 @@ const form = (entries: Record<string, string>) => {
   for (const [k, v] of Object.entries(entries)) f.set(k, v);
   return f;
 };
+
+describe("readOwn", () => {
+  it("reads only the fields a popup or switch owns", () => {
+    const f = form({ dmMembers: "on" });
+    expect(readOwn(watchForm, f, new Set(["dmMembers", "appealsEnabled"])).data).toEqual({
+      dmMembers: true,
+      appealsEnabled: false,
+    });
+    // A plain full form owns everything, so what it leaves out is off or empty.
+    expect(readOwn(ledgerForm, form({ channelId: "", retentionDays: "30" }), null).data).toEqual({
+      channelId: null,
+      retentionDays: 30,
+      keepMessageText: false,
+    });
+  });
+  it("still refuses a value out of range", () => {
+    const f = form({ retentionDays: "2" });
+    expect(readOwn(ledgerForm, f, new Set(["retentionDays"])).success).toBe(false);
+  });
+});
 
 describe("watchForm", () => {
   it("reads checkboxes, empty channels and blank text", () => {

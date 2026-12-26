@@ -2552,49 +2552,32 @@ a.pro-sheet__go:hover {
   max-width: 220px;
 }
 /* The Verify button's own small form, under the verification settings. */
-.verify-post {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-3);
-  margin-top: var(--space-4);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--line);
-}
-.verify-post .g-field {
-  flex: 1 1 220px;
-}
+
 /* A backup in the side feed: when and what on the left, Restore on the right. */
-.feed__item--backup {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-.feed__item--backup .feed__what {
-  white-space: normal;
-}
+
 /* A name and its number on one line (top inviters). */
 .feed__item--pair {
   grid-template-columns: minmax(0, 1fr) auto;
 }
-/* The log's filters, in the events table's header bar. */
+/* The log's filters, above its events: a labelled field each, wrapping as they need. */
 .log-filter {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
+  align-items: end;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+.log-filter > .g-field {
+  flex: 1 1 140px;
+  min-width: 0;
 }
 .log-filter .g-input {
-  width: auto;
+  width: 100%;
   min-width: 0;
-  max-width: 220px;
 }
-@media (max-width: 720px) {
-  .table-card__head > search {
-    width: 100%;
-  }
-  .log-filter .g-input {
-    flex: 1 1 130px;
-    max-width: none;
-  }
+.log-filter__go {
+  display: flex;
+  gap: var(--space-2);
 }
 .save-mark--held {
   color: var(--caution);
@@ -5585,17 +5568,12 @@ a.item-tile:not([open]) > .panel__summary {
       input[name="regexAllow"]:not(:placeholder-shown)
     )
   )
-  :is(.editor-group:has(input[name="regexAllow"]), .pattern-test) {
+  .editor-group:has(input[name="regexAllow"]) {
   display: none;
 }
 /* The welcome picture's link: only once "Your image" is picked, as the rank card does. */
 .autosave:has(.swatch--image):not(:has(.swatch--image input:checked))
   .g-field:has(> input[name="imageUrl"]) {
-  display: none;
-}
-/* Verification's age limit and website step: only once it gives a role (it's off without one). */
-#verification:has(#verifyRoleId option[value=""]:checked)
-  :is(.g-field:has(> #verifyMinAccountAgeDays), .switch:has(input[name="verifyWeb"])) {
   display: none;
 }
 
@@ -5793,10 +5771,7 @@ input[form^="bulk-"] {
   accent-color: var(--accent);
   cursor: pointer;
 }
-.case-table .case-pick {
-  width: 36px;
-  padding-right: 0;
-}
+
 .ticket-pick {
   display: flex;
   align-items: center;
@@ -7810,5 +7785,218 @@ html:has(.palette[open]) {
   }
   .clip-line {
     max-width: 24ch;
+  }
+}
+
+/* === Phase 4: safety ======================================================================= */
+/* A case in a list you can tick: its box stays outside the button that opens it. */
+.rec-row--pick {
+  display: flex;
+  align-items: center;
+  padding-left: var(--space-4);
+}
+.rec-row--pick > input,
+.rec-row__nopick {
+  flex: none;
+  width: 18px;
+}
+.rec-row--pick > .rec-row__in {
+  flex: 1;
+  min-width: 0;
+}
+@media (pointer: coarse) {
+  .rec-row__nopick {
+    width: 24px;
+  }
+}
+/* Undone: it no longer counts, and the row's own words say so. */
+.rec-row--undone .rec-row__name {
+  color: var(--text-muted);
+  font-weight: 500;
+  text-decoration: line-through;
+}
+/* Someone's numbers (a member), or a log's by kind: a name over a figure, a rule between. */
+.profile-nums {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4) 0;
+  margin: 0;
+}
+.profile-nums > div {
+  min-width: 0;
+  padding: 0 var(--space-4);
+  border-left: 1px solid var(--line);
+}
+.profile-nums > div:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+.profile-nums dt {
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+.profile-nums dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.profile-nums dt + dd {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  line-height: 28px;
+}
+.profile-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+.profile-acts > .g-help {
+  flex: 1 1 320px;
+  margin: 0 0 0 var(--space-2);
+}
+.note-add {
+  display: flex;
+  align-items: end;
+  gap: var(--space-3);
+}
+.note-add > .g-field {
+  flex: 1;
+  min-width: 0;
+}
+.note-add .g-input {
+  field-sizing: content;
+  min-height: 40px;
+  max-height: 200px;
+}
+/* What a rule catches: messages it removes and messages it leaves. */
+.rule-try {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.rule-try__list {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  list-style: none;
+}
+.rule-try__list > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 10px 12px;
+}
+.rule-try__list > li + li {
+  border-top: 1px solid var(--line);
+}
+.rule-try__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 20px;
+}
+.rule-try__list .g-badge {
+  flex: none;
+}
+/* Questions with what they answered. */
+.qa {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+}
+.qa dt {
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+.qa dd {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  line-height: 1.5;
+  white-space: pre-line;
+}
+@media (max-width: 720px) {
+  .profile-nums {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .profile-nums > div:nth-child(odd) {
+    padding-left: 0;
+    border-left: 0;
+  }
+  .profile-acts > .g-help {
+    margin-left: 0;
+  }
+  .log-filter__go,
+  .log-filter__go > .g-btn {
+    flex: 1;
+  }
+}
+/* A paragraph in a panel keeps to the panel's own gaps. */
+.card-col > p.g-help,
+.sheet-fields > p.g-help,
+.sheet-form > p.g-help {
+  margin-block: 0;
+}
+/* Tags that lead a list are one width, so the names after them line up. */
+.rec-rows--tags .rec-row__in > .g-badge {
+  flex: none;
+  justify-content: center;
+  min-width: 70px;
+}
+.rec-rows--wide .rec-row__in > .g-badge {
+  min-width: 128px;
+}
+/* A list right at the top or under a form, with no header bar to sit against. */
+.g-card:not(.card-col) > .rec-rows:first-child {
+  margin-top: calc(-1 * var(--space-4));
+}
+.note-add + .rec-rows,
+.profile-nums + .chart {
+  margin-top: var(--space-2);
+}
+.sheet-split > .pattern-test {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+/* A ladder step on one line; its length only for a timeout. */
+.edit-sheet .ladder-row {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.ladder-row:not(:has(option[value="timeout"]:checked)) > .g-field:last-child {
+  visibility: hidden;
+}
+@media (max-width: 560px) {
+  .edit-sheet .ladder-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rec-rows--wide .rec-row__in > .g-badge {
+    min-width: 70px;
+  }
+}
+.backup-now {
+  padding-block: var(--space-2);
+}
+.edit-sheet .ledger-text + .facts {
+  margin-top: var(--space-4);
+}
+/* A member's page is named after them: phones keep the name the menu bar can't show. */
+@media (max-width: 720px) {
+  .main .page-head .member-head h1 {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    clip-path: none;
+    overflow: visible;
+    white-space: normal;
   }
 }

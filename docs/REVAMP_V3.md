@@ -1,6 +1,6 @@
 # Revamp v3: the whole dashboard, at the level of PeakBot's December update
 
-Written 2026-12-26, approved the same day. Phases 0 to 3 are done; phase 4 is next. Builds on `PEAK_REVIEW_2026-12.md` (what we
+Written 2026-12-26, approved the same day. Phases 0 to 4 are done; phase 5 is next. Builds on `PEAK_REVIEW_2026-12.md` (what we
 saw) and replaces its build order. The rule stands: match how well it's made, never PeakBot's
 brand, words, art or exact pages.
 
@@ -62,7 +62,7 @@ The popup (`EditSheet`), the setting row (`SettingRow`), and Settings, rewards a
 | Suggestions, Starboard | Votes and stars charts; settings as rows; an item opens in place |
 | Game accounts, Fun, Utilities | Setting rows and popups; each utility is one row |
 
-### 4. Safety
+### 4. Safety (done)
 | Page | Change |
 |---|---|
 | Moderation | Cases chart by action; a case opens in place with its undo; automod rules as rows with their action as a chip, each editing in the popup with example messages showing what's caught |

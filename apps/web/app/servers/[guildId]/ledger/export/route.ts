@@ -1,6 +1,7 @@
 import { ledgerTypeLabels } from "@garrison/brand";
 import { entitlements, exportLedger, getGuildPlan } from "@garrison/db";
 import { getDb } from "@/lib/db";
+import { logQuery, readLogFilter } from "@/lib/log-kinds";
 import { isSnowflake } from "@/lib/security";
 import { checkGuildAccess } from "@/lib/session";
 
@@ -29,11 +30,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ guildId:
     });
   const url = new URL(req.url);
   const user = url.searchParams.get("user")?.trim();
-  const type = url.searchParams.get("type") ?? undefined;
+  const filter = readLogFilter(Object.fromEntries(url.searchParams));
   const events = await exportLedger(db, {
+    ...logQuery(filter, user && isSnowflake(user) ? user : undefined),
     guildId: access.guild.id,
-    userId: user && isSnowflake(user) ? user : undefined,
-    type: type && Object.hasOwn(ledgerTypeLabels, type) ? type : undefined,
   });
   const rows = [
     ["id", "time_utc", "event", "summary", "actor_id", "target_id", "channel_id", "reason", "text"],

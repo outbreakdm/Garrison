@@ -9,6 +9,7 @@ import {
   getGuildPlan,
   getMemberPages,
   publicSlugTaken,
+  readSettings,
   SETTINGS_AREAS,
   SETTINGS_MODULES,
   type SettingsModule,
@@ -32,6 +33,7 @@ import {
   parseRewards,
   parseStaffRoles,
   pick,
+  readOwn,
   verificationForm,
   watchForm,
 } from "@/lib/settings-schema";
@@ -139,16 +141,15 @@ async function save(
 
 export async function saveWatch(form: FormData): Promise<AutoResult> {
   const { guild } = await authorize(form, "watch");
-  const parsed = watchForm.safeParse(
-    pick(form, ["logChannelId", "dmMembers", "appealText", "appealsEnabled"]),
-  );
+  const parsed = readOwn(watchForm, form, ownedFields(form));
   if (!parsed.success) return failed(form, guild.id, PLACES.watch, "range");
-  else if (!(await channelBelongs(guild.id, parsed.data.logChannelId)))
+  else if (!(await channelBelongs(guild.id, parsed.data.logChannelId ?? null)))
     return failed(form, guild.id, PLACES.watch, "bad_channel");
   else {
     // With appeals on and no appeal text of their own, the DMs point at the appeal page.
     const data = { ...parsed.data };
-    if (data.appealsEnabled && !data.appealText)
+    const now = { ...(await readSettings(await getDb(), guild.id, "watch")), ...data };
+    if (now.appealsEnabled && !now.appealText)
       data.appealText = `Appeal here: ${env().APP_URL}/appeal/${guild.id}`;
     return save("watch", form, data, PLACES.watch);
   }
@@ -157,21 +158,14 @@ export async function saveWatch(form: FormData): Promise<AutoResult> {
 /** Anti-raid thresholds, the alert channel and the staff roles that keep talking in a lockdown. */
 export async function saveAntiRaid(form: FormData): Promise<AutoResult> {
   const { guild } = await authorize(form, "gatehouse");
-  const parsed = antiRaidForm.safeParse(
-    pick(form, [
-      "alertChannelId",
-      "antiRaidEnabled",
-      "raidJoinCount",
-      "raidWindowSeconds",
-      "raidResponse",
-      "autoUnlockMinutes",
-      "flagAccountAgeDays",
-    ]),
-  );
-  const staffRoleIds = parseStaffRoles(form);
+  const own = ownedFields(form);
+  const parsed = readOwn(antiRaidForm, form, own);
+  const staff = !own || own.has("staffRoleIds");
+  const staffRoleIds = staff ? parseStaffRoles(form) : [];
   if (!parsed.success || !staffRoleIds) return failed(form, guild.id, PLACES.antiRaid, "range");
-  else if (!(await channelBelongs(guild.id, parsed.data.alertChannelId)))
+  else if (!(await channelBelongs(guild.id, parsed.data.alertChannelId ?? null)))
     return failed(form, guild.id, PLACES.antiRaid, "bad_channel");
+  else if (!staff) return save("gatehouse", form, parsed.data, PLACES.antiRaid, "antiraid");
   else {
     const roles = await listGuildRoles(guild.id).catch(() => null);
     const known = new Set((roles ?? []).map((r) => r.id));
@@ -193,17 +187,17 @@ export async function saveBackupWeekly(form: FormData): Promise<AutoResult> {
 
 export async function saveVerification(form: FormData): Promise<AutoResult> {
   const { guild } = await authorize(form, "gatehouse");
-  const parsed = verificationForm.safeParse(
-    pick(form, ["verifyRoleId", "verifyMinAccountAgeDays", "verifyWeb"]),
-  );
+  const parsed = readOwn(verificationForm, form, ownedFields(form));
   if (!parsed.success) return failed(form, guild.id, PLACES.verification, "range");
+  else if (!parsed.data.verifyRoleId)
+    return save("gatehouse", form, parsed.data, PLACES.verification, "verification");
   else {
     const roles = await listGuildRoles(guild.id).catch(() => null);
     const byId = new Map((roles ?? []).map((r) => [r.id, r]));
-    const verify = parsed.data.verifyRoleId ? byId.get(parsed.data.verifyRoleId) : null;
+    const verify = byId.get(parsed.data.verifyRoleId);
     if (!roles || verify === undefined) return failed(form, guild.id, PLACES.verification, "role");
     // Anyone can press Verify, so the role it gives must carry no admin or moderation powers.
-    else if (verify && (verify.managed || isDangerousRole(verify.permissions)))
+    else if (verify.managed || isDangerousRole(verify.permissions))
       return failed(form, guild.id, PLACES.verification, "dangerous_role");
     else return save("gatehouse", form, parsed.data, PLACES.verification, "verification");
   }
@@ -272,11 +266,9 @@ export async function saveRanks(form: FormData): Promise<AutoResult> {
 
 export async function saveLedger(form: FormData): Promise<AutoResult> {
   const { guild } = await authorize(form, "ledger");
-  const parsed = ledgerForm.safeParse(
-    pick(form, ["channelId", "retentionDays", "keepMessageText"]),
-  );
+  const parsed = readOwn(ledgerForm, form, ownedFields(form));
   if (!parsed.success) return failed(form, guild.id, PLACES.ledger, "range");
-  else if (!(await channelBelongs(guild.id, parsed.data.channelId)))
+  else if (!(await channelBelongs(guild.id, parsed.data.channelId ?? null)))
     return failed(form, guild.id, PLACES.ledger, "bad_channel");
   else return save("ledger", form, parsed.data, PLACES.ledger);
 }

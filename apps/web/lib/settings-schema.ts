@@ -228,6 +228,21 @@ export function pick(form: FormData, keys: readonly string[]) {
   return Object.fromEntries(keys.map((k) => [k, form.get(k) ?? undefined]));
 }
 
+/**
+ * Read only the fields a form owns (`_fields`), so a popup or a switch saves its own part and
+ * everything else keeps its stored value. A plain full form owns every field.
+ */
+export function readOwn<S extends z.ZodRawShape>(
+  schema: z.ZodObject<S>,
+  form: FormData,
+  own: ReadonlySet<string> | null,
+) {
+  const keys = Object.keys(schema.shape).filter((k) => !own || own.has(k));
+  return schema
+    .pick(Object.fromEntries(keys.map((k) => [k, true])) as never)
+    .safeParse(pick(form, keys)) as z.ZodSafeParseResult<Partial<z.output<z.ZodObject<S>>>>;
+}
+
 /** Human labels for history entries. */
 export const FIELD_LABELS: Record<string, string> = {
   "access.grants": "Dashboard access",

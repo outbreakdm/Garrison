@@ -1,8 +1,9 @@
 import {
-  AI_CATEGORIES,
-  type AiCategory,
-  AUTOMOD_LIMITS,
   appealsOpen,
+  type CaseAction,
+  type CasesDay,
+  casesByDay,
+  caseTotals,
   cleanQuery,
   entitlements,
   getAutomod,
@@ -12,74 +13,59 @@ import {
   listAppeals,
   listEscalationRules,
   listRecentCases,
-  PATTERN_LIMITS,
   searchCases,
-  WORDS_HARD_MAX,
 } from "@garrison/db";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AddRow } from "@/components/AddRow";
-import { AutoSaveCard } from "@/components/AutoSave";
+import { CaseRow } from "@/components/CaseRow";
 import { CopyButton } from "@/components/CopyButton";
-import { ProTag } from "@/components/cards/CardEditor";
-import { LevelCards, Segmented } from "@/components/choices";
 import { EmptyState } from "@/components/EmptyState";
-import {
-  ActionBadge,
-  formatDuration,
-  formatShort,
-  formatTime,
-  plainMentions,
-} from "@/components/format";
-import { HowItWorks } from "@/components/HowItWorks";
-import { ListField } from "@/components/ListField";
+import { ActionBadge, plainMentions } from "@/components/format";
+import { Chart } from "@/components/insights/Chart";
+import { ListHead } from "@/components/ListHead";
+import { ListRows, RowInside } from "@/components/ListRow";
 import { MemberAvatar } from "@/components/MemberAvatar";
 import { HeadNote, HeadSwitch } from "@/components/ModuleHead";
-import { ActivityLayout, SetupLayout } from "@/components/PageLayouts";
+import { ActivityLayout } from "@/components/PageLayouts";
 import { PageTabs, TabPanel } from "@/components/PageTabs";
-import { PresetFill } from "@/components/PresetFill";
-import { RecValue } from "@/components/RecValue";
+import { RecordSheet } from "@/components/RecordSheet";
 import { RequestsPanel } from "@/components/RequestsPanel";
-import {
-  ChannelSelect,
-  CheckList,
-  FormPanel,
-  HeaderSwitch,
-  isEditing,
-  SettingsNotice,
-  Switch,
-} from "@/components/settings";
-import { formAction } from "@/lib/autosave";
+import { SettingsNotice } from "@/components/settings";
+import { dayPoints } from "@/lib/chart-days";
 import { getDb } from "@/lib/db";
 import { listGuildRoles, listTextChannels, searchMembers } from "@/lib/discord";
 import { env } from "@/lib/env";
 import { contentKey, readFlash } from "@/lib/flash";
 import { pageStatus } from "@/lib/module-states";
 import { requireGuildAccess } from "@/lib/session";
-import {
-  durationText,
-  LADDER_DURATIONS,
-  LADDER_MAX_STEPS,
-  LADDER_WINDOWS,
-  windowText,
-} from "@/lib/settings-schema";
 import { ago } from "../parley/when";
 import { requestAction } from "../requests";
-import { saveLadder, saveWatch, undoChange } from "../settings/actions";
-import { decide, saveAutomod } from "./actions";
-import { PatternTester } from "./PatternTester";
+import { AutomodTab } from "./AutomodTab";
+import { decide } from "./actions";
+import { EscalationTab } from "./EscalationTab";
 
 export const metadata: Metadata = { title: "Moderation" };
 
-/** Cases Discord can reverse: a warning is withdrawn, a timeout lifted, a ban removed. */
-const UNDOABLE = new Set(["warn", "timeout", "ban"]);
-const UNDO_LABEL: Record<string, string> = {
-  warn: "Withdraw the warning",
-  timeout: "Lift the timeout",
-  ban: "Unban",
-};
+/** Cases are charted over this many days, and the list shows this many. */
+const DAYS = 30;
+const LATEST = 50;
 
-const ACTION_LABEL = { timeout: "Timeout", kick: "Kick", ban: "Ban" } as const;
+/** One and several, as the filter pills and the chart's readout say them. */
+const ACTIONS = [
+  { key: "warn", one: "warning", many: "Warnings" },
+  { key: "timeout", one: "timeout", many: "Timeouts" },
+  { key: "kick", one: "kick", many: "Kicks" },
+  { key: "ban", one: "ban", many: "Bans" },
+  { key: "purge", one: "purge", many: "Purges" },
+] as const satisfies readonly { key: CaseAction; one: string; many: string }[];
+
+const total = (d: CasesDay) => Object.values(d).reduce((n, x) => n + x, 0);
+/** "3 warnings, 1 ban": what a day's cases were. */
+const kinds = (d: CasesDay) =>
+  ACTIONS.flatMap(({ key, one, many }) => {
+    const n = d[key];
+    return n ? [`${n} ${n === 1 ? one : many.toLowerCase()}`] : [];
+  }).join(", ") || undefined;
 
 /** Moderation's tabs: the cases first (the daily job), then automod, then escalation. */
 const WATCH_TABS = ["cases", "automod", "escalation"] as const;
@@ -98,9 +84,13 @@ export default async function WatchPage({
   const query = await searchParams;
   const q = cleanQuery(query.q);
   const memberQuery = typeof query.member === "string" ? query.member.trim().slice(0, 32) : "";
+  const show = ACTIONS.find((a) => a.key === query.show)?.key;
   const db = await getDb();
   const [
     cases,
+    recent,
+    perDay,
+    totals,
     rules,
     { watch: w },
     channels,
@@ -113,7 +103,11 @@ export default async function WatchPage({
     roles,
     patternRule,
   ] = await Promise.all([
-    q ? searchCases(db, guild.id, q, 50) : listRecentCases(db, guild.id, 50),
+    q ? searchCases(db, guild.id, q, LATEST) : listRecentCases(db, guild.id, LATEST, show),
+    // What automod did lately, beside the list, whatever the list is filtered to.
+    listRecentCases(db, guild.id, LATEST),
+    casesByDay(db, guild.id, DAYS),
+    caseTotals(db, guild.id),
     listEscalationRules(db, guild.id),
     getOverview(db, guild.id),
     listTextChannels(guild.id).catch(() => []),
@@ -127,7 +121,6 @@ export default async function WatchPage({
     listGuildRoles(guild.id).catch(() => []),
     getAutomodRule(db, guild.id),
   ]);
-  const ent = entitlements(plan);
   // What Discord said about the patterns, from the bot's record of the rule it keeps.
   const patternState = !am.regexPatterns.length
     ? null
@@ -142,15 +135,11 @@ export default async function WatchPage({
             }
           : { tone: "off", text: "Garrison gives these to Discord within a minute of saving." };
   const appealUrl = `${env().APP_URL}/appeal/${guild.id}`;
-  const first = rules[0]?.warnCount ?? 0;
-  const logChannel = channels.find((c) => c.id === w?.logChannelId);
-  // Every automod panel resets after an Undo of any of them: they share one stored row.
-  const amStamp = contentKey(am);
-  // What automod did lately, beside its settings (from the latest cases, or fetched when the
-  // table is showing a search).
-  const caught = (q ? await listRecentCases(db, guild.id, 50) : cases)
-    .filter((c) => c.source === "automod")
-    .slice(0, 6);
+  const now = Date.now();
+  const when = (at: Date) => ago(at, now);
+  const base = `/servers/${guild.id}/watch`;
+  const caught = recent.filter((c) => c.source === "automod").slice(0, 6);
+  const all = total(totals);
   return (
     <>
       <div className="page-head">
@@ -159,7 +148,7 @@ export default async function WatchPage({
           <p>Automod, the members you act on, every case and the escalation ladder.</p>
         </div>
         <HeadSwitch
-          key={amStamp}
+          key={contentKey(am)}
           label="Automod"
           name="enabled"
           form="automod-form"
@@ -230,60 +219,87 @@ export default async function WatchPage({
                     </span>
                   </div>
                   {appeals.open.length ? (
-                    <ul className="queue__list">
+                    <ListRows>
                       {appeals.open.map((a) => (
-                        <li key={a.id} className="appeal-row">
-                          <div className="card-col">
-                            <span className="ticket-row__topic">
-                              <Link href={`/servers/${guild.id}/watch/member/${a.userId}`}>
-                                {a.username}
-                              </Link>
-                              {a.caseNumber ? ` · case #${a.caseNumber}` : ""}
-                            </span>
-                            <p className="appeal-row__body">{a.body}</p>
-                            <span className="g-help">{ago(a.createdAt)}</span>
-                          </div>
-                          <form action={decide} className="card-col" data-need="manager">
-                            <input type="hidden" name="guildId" value={guild.id} />
-                            <input type="hidden" name="appealId" value={a.id} />
-                            <label className="g-field" htmlFor={`resp-${a.id}`}>
-                              <span>Reply (they see it)</span>
-                              <textarea
-                                className="g-input"
-                                id={`resp-${a.id}`}
-                                name="response"
-                                rows={2}
-                                maxLength={1000}
+                        <li key={a.id} className="rec-row">
+                          <RecordSheet
+                            id={`appeal-${a.id}`}
+                            title={`${a.username}'s appeal`}
+                            about={
+                              a.caseNumber
+                                ? `About case #${a.caseNumber}, sent ${when(a.createdAt)}.`
+                                : `Sent ${when(a.createdAt)}.`
+                            }
+                            triggerLabel={`Answer ${a.username}'s appeal`}
+                            row={
+                              <RowInside
+                                name={a.username}
+                                detail={a.body}
+                                meta={`${a.caseNumber ? `case #${a.caseNumber} · ` : ""}${when(a.createdAt)}`}
                               />
-                            </label>
-                            {a.caseNumber ? (
-                              <label className="check">
-                                <input type="checkbox" name="undo" defaultChecked />
-                                <span>If accepted, undo case #{a.caseNumber}</span>
+                            }
+                            foot={
+                              <>
+                                <Link
+                                  className="g-btn g-btn--ghost"
+                                  href={`${base}/member/${a.userId}`}
+                                  prefetch={false}
+                                  transitionTypes={["nav"]}
+                                >
+                                  Their record
+                                </Link>
+                                <button
+                                  type="submit"
+                                  form={`answer-${a.id}`}
+                                  name="decision"
+                                  value="deny"
+                                  className="g-btn g-btn--secondary"
+                                >
+                                  Deny
+                                </button>
+                                <button
+                                  type="submit"
+                                  form={`answer-${a.id}`}
+                                  name="decision"
+                                  value="accept"
+                                  className="g-btn g-btn--primary"
+                                >
+                                  Accept
+                                </button>
+                              </>
+                            }
+                          >
+                            <p className="rec-words">{a.body}</p>
+                            <form
+                              id={`answer-${a.id}`}
+                              action={decide}
+                              className="sheet-form"
+                              data-need="manager"
+                            >
+                              <input type="hidden" name="guildId" value={guild.id} />
+                              <input type="hidden" name="appealId" value={a.id} />
+                              <label className="g-field" htmlFor={`resp-${a.id}`}>
+                                <span className="field-label">Your reply</span>
+                                <textarea
+                                  className="g-input"
+                                  id={`resp-${a.id}`}
+                                  name="response"
+                                  rows={3}
+                                  maxLength={1000}
+                                />
+                                <span className="g-help">They see it with the decision.</span>
                               </label>
-                            ) : null}
-                            <div className="row-between">
-                              <button
-                                type="submit"
-                                name="decision"
-                                value="accept"
-                                className="g-btn g-btn--secondary"
-                              >
-                                Accept
-                              </button>
-                              <button
-                                type="submit"
-                                name="decision"
-                                value="deny"
-                                className="g-btn g-btn--ghost"
-                              >
-                                Deny
-                              </button>
-                            </div>
-                          </form>
+                              {a.caseNumber ? (
+                                <label className="check">
+                                  <input type="checkbox" name="undo" defaultChecked />
+                                  <span>If accepted, undo case #{a.caseNumber}</span>
+                                </label>
+                              ) : null}
+                            </form>
+                          </RecordSheet>
                         </li>
                       ))}
-                    </ul>
+                    </ListRows>
                   ) : (
                     <p className="queue__empty muted">No appeals waiting.</p>
                   )}
@@ -300,132 +316,88 @@ export default async function WatchPage({
                   ) : null}
                 </section>
               ) : null}
-              <div className="g-card table-card">
-                <div className="table-card__head row-between">
-                  <h2 className="card-title">{q ? `Cases matching “${q}”` : "Latest 50 cases"}</h2>
-                  <search>
-                    <form className="row-between" method="get">
-                      <label className="sr-only" htmlFor="case-search">
-                        Search member or case number
-                      </label>
-                      <input
-                        id="case-search"
-                        className="g-input g-input--sm"
-                        name="q"
-                        type="search"
-                        maxLength={64}
-                        placeholder="Member or case #"
-                        defaultValue={q ?? ""}
+              {all ? (
+                <section className="g-card card-col" aria-labelledby="cases-chart">
+                  <div className="card-head">
+                    <h2 className="card-title" id="cases-chart">
+                      Cases a day
+                    </h2>
+                    <span className="g-help">Last {DAYS} days.</span>
+                  </div>
+                  <Chart
+                    label={`Cases a day, last ${DAYS} days`}
+                    points={dayPoints(perDay, (d) => ({ value: total(d), note: kinds(d) }))}
+                    names={{ value: "cases" }}
+                    empty={`No cases in the last ${DAYS} days.`}
+                  />
+                </section>
+              ) : null}
+              {all || q ? (
+                <ListHead
+                  title={q ? `Cases matching “${q}”` : undefined}
+                  filters={
+                    q || !all
+                      ? []
+                      : [
+                          { key: "", label: "All", n: all, href: base },
+                          ...ACTIONS.filter((a) => totals[a.key] || a.key === show).map((a) => ({
+                            key: a.key,
+                            label: a.many,
+                            n: totals[a.key] ?? 0,
+                            href: `${base}?show=${a.key}`,
+                          })),
+                        ]
+                  }
+                  current={show ?? ""}
+                  action={
+                    <search>
+                      <form className="row-between" method="get">
+                        <label className="sr-only" htmlFor="case-search">
+                          Search member or case number
+                        </label>
+                        <input
+                          id="case-search"
+                          className="g-input g-input--sm"
+                          name="q"
+                          type="search"
+                          maxLength={64}
+                          placeholder="Member or case #"
+                          defaultValue={q ?? ""}
+                        />
+                        {q ? (
+                          <Link className="g-btn g-btn--ghost" href={base}>
+                            Clear
+                          </Link>
+                        ) : null}
+                      </form>
+                    </search>
+                  }
+                />
+              ) : null}
+              <section className="g-card" aria-label="Cases">
+                {cases.length ? (
+                  <ListRows tags="short">
+                    {cases.map((c) => (
+                      <CaseRow
+                        key={c.id}
+                        c={c}
+                        guildId={guild.id}
+                        ago={when}
+                        undoFrom="watch"
+                        pick="bulk-cases"
                       />
-                      {q ? (
-                        <Link className="g-btn g-btn--ghost" href={`/servers/${guild.id}/watch`}>
-                          Clear
-                        </Link>
-                      ) : null}
-                    </form>
-                  </search>
-                </div>
-                <div className="table-wrap">
-                  <table className="g-table case-table">
-                    <thead>
-                      <tr>
-                        <th scope="col" className="case-pick">
-                          <span className="sr-only">Select</span>
-                        </th>
-                        {["Case", "Action", "Member", "Reason", "By", "When", ""].map((h) => (
-                          <th key={h || "actions"} scope="col">
-                            <span className="g-label">{h}</span>
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {cases.map((c) => (
-                        <tr key={c.id} className={c.revokedAt ? "revoked" : undefined}>
-                          <td className="case-pick">
-                            {!c.revokedAt && UNDOABLE.has(c.action) ? (
-                              <input
-                                type="checkbox"
-                                form="bulk-cases"
-                                name="caseNumber"
-                                value={c.caseNumber}
-                                aria-label={`Select case #${c.caseNumber}`}
-                              />
-                            ) : null}
-                          </td>
-                          <td className="mono" data-label="Case">
-                            #{c.caseNumber}
-                          </td>
-                          <td data-label="Action">
-                            <ActionBadge action={c.action} />{" "}
-                            <span className="mono">{formatDuration(c.durationSeconds)}</span>
-                          </td>
-                          {/* React escapes all of this: user-typed reasons can't inject markup. */}
-                          <td data-label="Member">
-                            {c.targetId ? (
-                              <Link
-                                href={`/servers/${guild.id}/watch/member/${c.targetId}`}
-                                transitionTypes={["nav"]}
-                              >
-                                {c.targetTag ?? c.targetId}
-                              </Link>
-                            ) : (
-                              (c.targetTag ?? "—")
-                            )}
-                          </td>
-                          <td data-label="Reason">
-                            {c.reason ? (
-                              plainMentions(c.reason)
-                            ) : (
-                              <span className="muted">No reason given</span>
-                            )}
-                            {c.revokedAt ? <span className="muted"> · undone</span> : null}
-                          </td>
-                          <td className="muted" data-label="By">
-                            {c.source === "manual"
-                              ? c.moderatorTag
-                              : c.source === "escalation"
-                                ? "Escalation rule"
-                                : "Automod"}
-                          </td>
-                          <td className="mono" data-label="When">
-                            <time
-                              dateTime={c.createdAt.toISOString()}
-                              title={formatTime(c.createdAt)}
-                            >
-                              {formatShort(c.createdAt)}
-                            </time>
-                          </td>
-                          <td>
-                            {!c.revokedAt && UNDOABLE.has(c.action) ? (
-                              // Undoing reaches back into Discord (an unban is public), so it asks once.
-                              <details className="confirm case-undo">
-                                <summary className="confirm__toggle g-btn g-btn--ghost">
-                                  Undo…
-                                </summary>
-                                <form action={requestAction}>
-                                  <input type="hidden" name="guildId" value={guild.id} />
-                                  <input type="hidden" name="page" value="watch" />
-                                  <input type="hidden" name="kind" value="undo_case" />
-                                  <input type="hidden" name="caseNumber" value={c.caseNumber} />
-                                  <button type="submit" className="g-btn g-btn--danger">
-                                    {UNDO_LABEL[c.action]} (case #{c.caseNumber})
-                                  </button>
-                                </form>
-                              </details>
-                            ) : null}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                  {cases.length === 0 ? (
-                    <EmptyState compact mark="cases" title="No cases yet">
-                      Every warn, timeout, kick and ban gets a numbered case here, with who did it
-                      and an Undo. Search for a member above to act from the dashboard.
-                    </EmptyState>
-                  ) : null}
-                </div>
+                    ))}
+                  </ListRows>
+                ) : q || show ? (
+                  <p className="g-help">
+                    {q ? `No case matches “${q}”.` : "No cases of this kind yet."}
+                  </p>
+                ) : (
+                  <EmptyState compact mark="cases" title="No cases yet">
+                    Every warn, timeout, kick and ban gets a numbered case here, with who did it and
+                    an Undo. Search for a member to act from the dashboard.
+                  </EmptyState>
+                )}
                 {/* Several at once: shows once a case is ticked, counts them, asks once. */}
                 <form id="bulk-cases" action={requestAction} className="bulk-bar">
                   <input type="hidden" name="guildId" value={guild.id} />
@@ -443,7 +415,12 @@ export default async function WatchPage({
                     </button>
                   </details>
                 </form>
-              </div>
+              </section>
+              {cases.length === LATEST ? (
+                <p className="g-help">
+                  The latest {LATEST}. Search a member or a case number for older ones.
+                </p>
+              ) : null}
             </>
           }
           side={
@@ -508,14 +485,24 @@ export default async function WatchPage({
                     </p>
                   )
                 ) : null}
-                <details className="card-edit" open={query.clear === "1"}>
-                  <summary className="g-btn g-btn--secondary">Clear messages…</summary>
-                  <form action={requestAction} className="settings-form">
+                <RecordSheet
+                  id="clear"
+                  openFor="clear"
+                  title="Clear messages"
+                  about="Deletes a channel's most recent messages. This can't be undone."
+                  button={{ label: "Clear messages…" }}
+                  foot={
+                    <button type="submit" form="clear-form" className="g-btn g-btn--danger">
+                      Delete messages
+                    </button>
+                  }
+                >
+                  <form id="clear-form" action={requestAction} className="sheet-form">
                     <input type="hidden" name="guildId" value={guild.id} />
                     <input type="hidden" name="page" value="watch" />
                     <input type="hidden" name="kind" value="purge" />
                     <label className="g-field" htmlFor="purge-channel">
-                      <span>Channel</span>
+                      <span className="field-label">Channel</span>
                       <select
                         className="g-input"
                         id="purge-channel"
@@ -560,20 +547,14 @@ export default async function WatchPage({
                       </label>
                     </div>
                     <label className="g-field" htmlFor="purge-reason">
-                      <span>Reason</span>
+                      <span className="field-label">Reason</span>
                       <input className="g-input" id="purge-reason" name="reason" maxLength={512} />
                     </label>
                     <p className="g-help">
-                      Deletes the channel's most recent messages, 100 at most. Pinned messages and
-                      ones older than 14 days are kept. This can't be undone.
+                      100 at most. Pinned messages and ones older than 14 days are kept.
                     </p>
-                    <div className="form-foot">
-                      <button type="submit" className="g-btn g-btn--danger">
-                        Delete messages
-                      </button>
-                    </div>
                   </form>
-                </details>
+                </RecordSheet>
               </section>
 
               <section className="g-card card-col" aria-labelledby="caught-title">
@@ -597,7 +578,7 @@ export default async function WatchPage({
                             <span className="muted"> · {plainMentions(c.reason)}</span>
                           ) : null}
                         </span>
-                        <span className="feed__when">{ago(c.createdAt)}</span>
+                        <span className="feed__when">{when(c.createdAt)}</span>
                       </li>
                     ))}
                   </ul>
@@ -613,520 +594,25 @@ export default async function WatchPage({
       </TabPanel>
 
       <TabPanel id="automod" tabs={WATCH_TABS}>
-        <SetupLayout>
-          <AutoSaveCard
-            id="automod"
-            title="Automod"
-            action={saveAutomod}
-            undo={undoChange}
-            guildId={guild.id}
-            stamp={amStamp}
-            saveLabel="Save automod"
-            fields={[
-              "enabled",
-              "spamCount",
-              "spamSeconds",
-              "mentionLimit",
-              "action",
-              "timeoutMinutes",
-            ]}
-          >
-            <p className="g-help">
-              Removes spam, mass mentions and blocked words as they're posted. Staff with Manage
-              Messages are never checked.
-            </p>
-            <PresetFill
-              name="_spam"
-              label="Spam"
-              current={{ spamCount: am.spamCount, spamSeconds: am.spamSeconds }}
-              options={[
-                {
-                  value: "relaxed",
-                  label: "Relaxed",
-                  line: "10 messages in 10 s",
-                  fills: { spamCount: 10, spamSeconds: 10 },
-                },
-                {
-                  value: "balanced",
-                  label: "Balanced",
-                  line: "6 messages in 8 s",
-                  fills: { spamCount: 6, spamSeconds: 8 },
-                  recommended: true,
-                },
-                {
-                  value: "strict",
-                  label: "Strict",
-                  line: "4 in 8 s",
-                  fills: { spamCount: 4, spamSeconds: 8 },
-                },
-              ]}
-            />
-            {/* Each rule reads as a sentence, its numbers in place (docs/LAYOUT_PROPOSAL.md §7). */}
-            <p className="rule-line">
-              Remove messages when someone sends more than{" "}
-              <label className="rule-line__num">
-                <span className="sr-only">Messages, more than</span>
-                <input
-                  className="g-input"
-                  id="spamCount"
-                  name="spamCount"
-                  type="number"
-                  min={0}
-                  max={AUTOMOD_LIMITS.spamCount}
-                  defaultValue={am.spamCount}
-                />
-              </label>{" "}
-              messages within{" "}
-              <label className="rule-line__num">
-                <span className="sr-only">Within seconds</span>
-                <input
-                  className="g-input"
-                  id="spamSeconds"
-                  name="spamSeconds"
-                  type="number"
-                  min={2}
-                  max={AUTOMOD_LIMITS.spamSeconds}
-                  defaultValue={am.spamSeconds}
-                />
-              </label>{" "}
-              seconds.
-            </p>
-            <p className="rule-line">
-              Remove a message that mentions more than{" "}
-              <label className="rule-line__num">
-                <span className="sr-only">Mentions, more than</span>
-                <input
-                  className="g-input"
-                  id="mentionLimit"
-                  name="mentionLimit"
-                  type="number"
-                  min={0}
-                  max={AUTOMOD_LIMITS.mentionLimit}
-                  defaultValue={am.mentionLimit}
-                />
-              </label>{" "}
-              people or roles. <RecValue field="mentionLimit" value={5} initial={am.mentionLimit} />
-            </p>
-            <span className="g-help">0 turns a rule off.</span>
-            <Segmented
-              name="action"
-              label="After removing the message"
-              value={am.action}
-              options={[
-                { value: "delete", label: "Nothing more", recommended: true },
-                { value: "warn", label: "Warn" },
-                { value: "timeout", label: "Time out" },
-              ]}
-              help="A warning counts toward the escalation ladder."
-            />
-            <label className="g-field field-narrow" htmlFor="timeoutMinutes">
-              <span>Time out for (minutes)</span>
-              <input
-                className="g-input"
-                id="timeoutMinutes"
-                name="timeoutMinutes"
-                type="number"
-                min={1}
-                max={AUTOMOD_LIMITS.timeoutMinutes}
-                defaultValue={am.timeoutMinutes}
-              />
-              <RecValue field="timeoutMinutes" value={10} initial={am.timeoutMinutes} />
-            </label>
-          </AutoSaveCard>
-
-          <AutoSaveCard
-            id="links"
-            title="Links"
-            action={saveAutomod}
-            undo={undoChange}
-            guildId={guild.id}
-            stamp={amStamp}
-            saveLabel="Save links"
-            fields={["scamLinks", "invites"]}
-          >
-            <Switch
-              name="scamLinks"
-              defaultChecked={am.scamLinks}
-              label="Block scam and phishing links"
-              recommended
-              help="Fake Nitro, Steam gifts and look-alike login pages. Removes the message and times the sender out for an hour, since it's usually a hacked account. Works even with Automod off."
-            />
-            <Switch
-              name="invites"
-              defaultChecked={am.invites}
-              label="Remove invites to other servers"
-              help="Needs Automod on."
-            />
-          </AutoSaveCard>
-
-          <AutoSaveCard
-            id="words"
-            title="Blocked words"
-            action={saveAutomod}
-            undo={undoChange}
-            guildId={guild.id}
-            stamp={amStamp}
-            saveLabel="Save blocked words"
-            fields={["words"]}
-          >
-            <ListField
-              name="words"
-              noun="word"
-              defaultItems={am.words}
-              max={ent["automod.words"]}
-              maxLength={AUTOMOD_LIMITS.word}
-              placeholder="A word or phrase"
-              columns
-            />
-            <span className="g-help">
-              Whole words, any case. Each one saves when you press Enter or move on.
-              {ent["automod.words"] < WORDS_HARD_MAX ? ` Pro holds ${WORDS_HARD_MAX}.` : ""}
-            </span>
-          </AutoSaveCard>
-
-          <AutoSaveCard
-            id="patterns"
-            title="Patterns"
-            action={saveAutomod}
-            undo={undoChange}
-            guildId={guild.id}
-            stamp={amStamp}
-            saveLabel="Save patterns"
-            fields={["regexPatterns", "regexAllow"]}
-            footer={<PatternTester formId="patterns-form" />}
-          >
-            <p className="g-help">
-              Regular expressions Discord's own AutoMod checks: a match is blocked before anyone
-              sees it.
-            </p>
-            <HowItWorks>
-              Garrison records a case and does what Automod does after removing a message. Any case
-              matches. People with Manage Server, and the roles and channels Automod skips, are
-              never checked.
-            </HowItWorks>
-            <div className="mono-list">
-              <ListField
-                name="regexPatterns"
-                noun="pattern"
-                defaultItems={am.regexPatterns}
-                max={Math.min(ent["automod.patterns"], PATTERN_LIMITS.patterns)}
-                maxLength={PATTERN_LIMITS.length}
-                placeholder="fr[e3]{2}\s*n[i1]tro"
-              />
-            </div>
-            <span className="g-help">
-              Discord reads Rust's pattern syntax: no look-ahead or back-references.
-              {ent["automod.patterns"] < PATTERN_LIMITS.patterns
-                ? ` Free blocks ${ent["automod.patterns"]}; Pro up to ${PATTERN_LIMITS.patterns}.`
-                : ""}
-            </span>
-            {patternState ? (
-              <p className="pattern-state" data-tone={patternState.tone} role="status">
-                {patternState.text}
-              </p>
-            ) : null}
-            <fieldset className="editor-group">
-              <legend className="g-label">Always allowed</legend>
-              <ListField
-                name="regexAllow"
-                noun="word"
-                defaultItems={am.regexAllow}
-                max={PATTERN_LIMITS.allow}
-                maxLength={PATTERN_LIMITS.allowLength}
-                placeholder="A word the patterns never block"
-                columns
-              />
-            </fieldset>
-          </AutoSaveCard>
-
-          <AutoSaveCard
-            id="ai"
-            title="AI moderation"
-            action={saveAutomod}
-            undo={undoChange}
-            guildId={guild.id}
-            stamp={amStamp}
-            saveLabel="Save AI moderation"
-            // Without Pro the card saves only the switch: what it looks for keeps its value.
-            fields={
-              ent["automod.aiTuning"]
-                ? ["aiEnabled", "aiCategories", "aiStrictness"]
-                : ["aiEnabled"]
-            }
-            aside={
-              <HeaderSwitch
-                name="aiEnabled"
-                form="ai-form"
-                defaultChecked={am.aiEnabled}
-                label="AI moderation on"
-                disabled={!ent["automod.ai"] && !am.aiEnabled}
-              />
-            }
-          >
-            <p className="g-help">
-              Reads messages for what word lists can't catch. Their text is scored by OpenAI's
-              moderation model and isn't kept by Garrison.
-            </p>
-            <HowItWorks>
-              It runs once Garrison's host has an OpenAI key. On every plan it looks for harassment,
-              hate, sexual content and self-harm at Balanced; choosing what it looks for and how
-              strict it is comes with Pro.
-            </HowItWorks>
-            <fieldset className="choice" disabled={!ent["automod.aiTuning"]}>
-              <legend className="choice__legend">
-                Look for <ProTag on={ent["automod.aiTuning"]} />
-              </legend>
-              <div className="chip-row">
-                {(Object.keys(AI_CATEGORIES) as AiCategory[]).map((c) => (
-                  <label className="check" key={c}>
-                    <input
-                      type="checkbox"
-                      name="aiCategories"
-                      value={c}
-                      defaultChecked={am.aiCategories.includes(c)}
-                    />
-                    <span>{AI_CATEGORIES[c].label}</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <fieldset className="choice" disabled={!ent["automod.aiTuning"]}>
-              <LevelCards
-                name="aiStrictness"
-                label="How strict"
-                value={am.aiStrictness}
-                options={[
-                  { value: "low", label: "Relaxed", line: "Only clear cases" },
-                  {
-                    value: "medium",
-                    label: "Balanced",
-                    line: "Clear and likely cases",
-                    recommended: true,
-                  },
-                  { value: "high", label: "Strict", line: "Catches more, more false alarms" },
-                ]}
-              />
-            </fieldset>
-          </AutoSaveCard>
-
-          <AutoSaveCard
-            id="exempt"
-            title="Who automod skips"
-            action={saveAutomod}
-            undo={undoChange}
-            guildId={guild.id}
-            stamp={amStamp}
-            saveLabel="Save who automod skips"
-            fields={["exemptRoleIds", "exemptChannelIds"]}
-          >
-            <div className="settings-grid">
-              <CheckList
-                name="exemptRoleIds"
-                label="These roles"
-                value={am.exemptRoleIds}
-                options={roles
-                  .filter((r) => !r.managed)
-                  .map((r) => ({ id: r.id, label: `@${r.name}` }))}
-              />
-              <CheckList
-                name="exemptChannelIds"
-                label="These channels"
-                value={am.exemptChannelIds}
-                options={channels.map((c) => ({ id: c.id, label: `#${c.name}` }))}
-              />
-            </div>
-          </AutoSaveCard>
-        </SetupLayout>
+        <AutomodTab
+          guildId={guild.id}
+          am={am}
+          ent={entitlements(plan)}
+          roles={roles}
+          channels={channels}
+          patternState={patternState}
+        />
       </TabPanel>
 
       <TabPanel id="escalation" tabs={WATCH_TABS}>
-        <SetupLayout>
-          <AutoSaveCard
-            id="settings"
-            title="Cases and appeals"
-            action={saveWatch}
-            undo={undoChange}
-            guildId={guild.id}
-            stamp={w?.updatedAt.getTime() ?? 0}
-            saveLabel="Save case settings"
-          >
-            <label className="g-field" htmlFor="logChannelId">
-              <span>Post every case in</span>
-              <ChannelSelect
-                name="logChannelId"
-                value={w?.logChannelId ?? null}
-                channels={channels}
-                none="Don't post cases"
-              />
-              {w?.logChannelId && !logChannel ? (
-                <span className="g-help g-help--error">That channel was deleted.</span>
-              ) : null}
-            </label>
-            <Switch
-              name="dmMembers"
-              defaultChecked={w?.dmMembers ?? true}
-              label="DM members when they're moderated"
-              recommended
-              help="They get the action, the reason and how to appeal."
-            />
-            <Switch
-              name="appealsEnabled"
-              defaultChecked={appealsOn}
-              label="Take appeals on a page of their own"
-              help="Its link is in Appeals, above. With the text below blank, the DMs link to it."
-            />
-            <label className="g-field" htmlFor="appealText">
-              <span>How to appeal</span>
-              <textarea
-                className="g-input"
-                id="appealText"
-                name="appealText"
-                maxLength={300}
-                rows={3}
-                defaultValue={w?.appealText ?? ""}
-              />
-              <span className="g-help">In moderation DMs, 300 characters. Blank: the default.</span>
-            </label>
-          </AutoSaveCard>
-
-          <div className="g-card card-col">
-            <div className="row-between">
-              <div>
-                <h2 className="card-title">Escalation ladder</h2>
-                <div className="g-help">
-                  Applied automatically when a member's active warnings reach a step. Undone
-                  warnings don't count.
-                </div>
-              </div>
-            </div>
-            {rules.length ? (
-              <div className="ladder">
-                {first > 1 ? (
-                  <div className="ladder__step">
-                    <span className="mono">
-                      {first === 2 ? "1 warning" : `1–${first - 1} warnings`}
-                    </span>
-                    <span className="big">Recorded</span>
-                  </div>
-                ) : null}
-                {rules.map((r, i) => (
-                  <div
-                    key={r.id}
-                    className={`ladder__step ${r.action === "ban" ? "ladder__step--alert" : ""}`}
-                  >
-                    <span
-                      className={`mono ${i === rules.length - 1 ? "tone-alert" : "tone-caution"}`}
-                    >
-                      {r.warnCount} warnings in {windowText(r.windowMinutes)}
-                    </span>
-                    <span className="big">
-                      {ACTION_LABEL[r.action]}
-                      {r.action === "timeout" && r.durationSeconds
-                        ? ` ${durationText(r.durationSeconds)}`
-                        : ""}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="muted">
-                No rules: warnings are recorded, but nothing happens automatically.
-              </p>
-            )}
-          </div>
-
-          <FormPanel
-            id="edit-ladder"
-            title="Edit ladder"
-            hint="Change the steps, how many warnings each needs, and what happens."
-            open={isEditing(query, "edit-ladder")}
-          >
-            <form
-              action={formAction(saveLadder)}
-              className="card-col"
-              key={rules
-                .map((r) => `${r.warnCount}:${r.windowMinutes}:${r.action}:${r.durationSeconds}`)
-                .join("|")}
-            >
-              <input type="hidden" name="guildId" value={guild.id} />
-              <p className="g-help">
-                Up to {LADDER_MAX_STEPS} steps. Leave a row's warnings blank to remove it. Every
-                change is in Settings history and can be undone there.
-              </p>
-              {/* The steps set plus one spare; "Add a step" shows the next. */}
-              <div className="card-col" id="ladder-rows">
-                {Array.from({ length: LADDER_MAX_STEPS }, (_, i) => {
-                  const r = rules[i];
-                  return (
-                    <fieldset
-                      key={r?.id ?? `new-${i}`}
-                      className="ladder-row"
-                      hidden={i > rules.length}
-                    >
-                      <legend className="sr-only">Step {i + 1}</legend>
-                      <label className="g-field">
-                        <span>Warnings</span>
-                        <input
-                          className="g-input"
-                          name={`step${i}_warns`}
-                          type="number"
-                          min={1}
-                          max={50}
-                          defaultValue={r?.warnCount ?? ""}
-                        />
-                      </label>
-                      <label className="g-field">
-                        <span>Within</span>
-                        <select
-                          className="g-input"
-                          name={`step${i}_window`}
-                          defaultValue={String(r?.windowMinutes ?? 1440)}
-                        >
-                          {LADDER_WINDOWS.map((m) => (
-                            <option key={m} value={m}>
-                              {windowText(m)}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label className="g-field">
-                        <span>Then</span>
-                        <select
-                          className="g-input"
-                          name={`step${i}_action`}
-                          defaultValue={r?.action ?? ""}
-                        >
-                          <option value="">No step</option>
-                          <option value="timeout">Timeout</option>
-                          <option value="kick">Kick</option>
-                          <option value="ban">Ban</option>
-                        </select>
-                      </label>
-                      <label className="g-field">
-                        <span>Timeout for</span>
-                        <select
-                          className="g-input"
-                          name={`step${i}_duration`}
-                          defaultValue={String(r?.durationSeconds ?? 3600)}
-                        >
-                          {LADDER_DURATIONS.map((d) => (
-                            <option key={d} value={d}>
-                              {durationText(d)}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    </fieldset>
-                  );
-                })}
-              </div>
-              <AddRow list="ladder-rows" label="Add a step" />
-              <button type="submit" className="g-btn g-btn--primary">
-                Save ladder
-              </button>
-            </form>
-          </FormPanel>
-        </SetupLayout>
+        <EscalationTab
+          guildId={guild.id}
+          watch={w}
+          rules={rules}
+          channels={channels}
+          appealsOn={appealsOn}
+          appealUrl={appealUrl}
+        />
       </TabPanel>
     </>
   );

@@ -8,21 +8,24 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ActionBadge, formatDuration, formatTime, plainMentions } from "@/components/format";
+import { type Case, CaseRow } from "@/components/CaseRow";
+import { formatTime } from "@/components/format";
+import { ListRow, ListRows, RowInside } from "@/components/ListRow";
 import { MemberAvatar } from "@/components/MemberAvatar";
+import { RecordFacts, RecordSheet } from "@/components/RecordSheet";
 import { RequestsPanel } from "@/components/RequestsPanel";
 import { getDb } from "@/lib/db";
 import { fetchMemberCard, listGuildRoles } from "@/lib/discord";
 import { readFlash } from "@/lib/flash";
 import { requireGuildAccess } from "@/lib/session";
 import { durationText } from "@/lib/settings-schema";
+import { ago } from "../../../parley/when";
 import { requestAction } from "../../../requests";
 import { addNote, removeNote } from "../../actions";
 
 export const metadata: Metadata = { title: "Member" };
 
 const TIMEOUTS = [60, 600, 3600, 21_600, 86_400, 604_800, 2_419_200];
-const UNDOABLE = new Set(["warn", "timeout", "ban"]);
 
 export default async function MemberPage({
   params,
@@ -65,7 +68,7 @@ export default async function MemberPage({
   );
   const reason = (id: string) => (
     <label className="g-field" htmlFor={id}>
-      <span>Reason</span>
+      <span className="field-label">Reason</span>
       <input
         className="g-input"
         id={id}
@@ -75,6 +78,20 @@ export default async function MemberPage({
       />
     </label>
   );
+  const now = Date.now();
+  const when = (at: Date) => ago(at, now);
+  const gone = here ? undefined : `${name} isn't in the server.`;
+
+  // Everything on record about them, newest first: cases, staff notes and when they joined.
+  type Entry =
+    | { at: Date; kind: "case"; c: Case }
+    | { at: Date; kind: "note"; n: (typeof notes)[number] }
+    | { at: Date; kind: "joined" };
+  const entries: Entry[] = [
+    ...cases.map((c): Entry => ({ at: c.createdAt, kind: "case", c })),
+    ...notes.map((n): Entry => ({ at: n.createdAt, kind: "note", n })),
+    ...(member?.joinedAt ? [{ at: member.joinedAt, kind: "joined" } satisfies Entry] : []),
+  ].sort((a, b) => b.at.getTime() - a.at.getTime());
 
   return (
     <>
@@ -90,48 +107,67 @@ export default async function MemberPage({
             </p>
           </div>
         </div>
-        <Link className="g-btn g-btn--ghost" href={`/servers/${guild.id}/watch`}>
-          Back to Watch
+        <Link
+          className="g-btn g-btn--ghost"
+          href={`/servers/${guild.id}/watch`}
+          transitionTypes={["nav"]}
+        >
+          Back to Moderation
         </Link>
       </div>
 
       <RequestsPanel guildId={guild.id} kinds={["mod_action", "undo_case"]} query={query} />
+      {flash?.ok ? (
+        <div className="notice notice--ok" role="status">
+          {flash.ok}
+        </div>
+      ) : null}
+      {flash?.error ? (
+        <div className="notice" role="alert">
+          {flash.error}
+        </div>
+      ) : null}
 
-      <section className="g-card readout readout--3" aria-label="Member">
-        <div className="readout__cell">
-          <span className="g-label">In this server</span>
-          <span className="readout__value readout__value--text">
-            {here && member?.joinedAt
-              ? `Since ${member.joinedAt.toISOString().slice(0, 10)}`
-              : "Not a member"}
-          </span>
-          {member?.timedOutUntil ? (
-            <span className="tone-caution mono">
-              Timed out until {formatTime(member.timedOutUntil)}
-            </span>
-          ) : null}
-        </div>
-        <div className="readout__cell">
-          <span className="g-label">Active warnings</span>
-          <span className={`readout__value ${warnings ? "tone-caution" : ""}`}>{warnings}</span>
-          <span className="g-help">{cases.length} cases in all</span>
-        </div>
-        <div className="readout__cell">
-          <span className="g-label">Rank</span>
-          <span className="readout__value readout__value--text">
-            {rank && level ? `Level ${level.level}` : "No XP yet"}
-          </span>
-          {rank ? (
-            <span className="g-help mono">
-              #{rank.position} · {rank.xp.toLocaleString("en-US")} XP
-            </span>
-          ) : null}
-        </div>
-      </section>
-
-      {memberRoles.length ? (
-        <div className="g-card card-col">
-          <h2 className="card-title">Roles</h2>
+      <section className="g-card card-col" aria-label="Profile">
+        <dl className="profile-nums">
+          <div>
+            <dt>In this server</dt>
+            <dd>
+              {here && member?.joinedAt
+                ? new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" }).format(
+                    member.joinedAt,
+                  )
+                : "Not a member"}
+            </dd>
+            <dd className="g-help">
+              {member?.timedOutUntil
+                ? `Timed out until ${formatTime(member.timedOutUntil)}`
+                : here
+                  ? "The day they joined"
+                  : "Only a ban is possible"}
+            </dd>
+          </div>
+          <div>
+            <dt>Active warnings</dt>
+            <dd>{warnings}</dd>
+            <dd className="g-help">
+              {cases.length === 25 ? "In their latest 25 cases" : "Undone ones don't count"}
+            </dd>
+          </div>
+          <div>
+            <dt>Cases</dt>
+            <dd>{cases.length === 25 ? "25+" : cases.length}</dd>
+            <dd className="g-help">{cases[0] ? `Latest ${when(cases[0].createdAt)}` : "None"}</dd>
+          </div>
+          <div>
+            <dt>Level</dt>
+            <dd>{level ? level.level : "—"}</dd>
+            <dd className="g-help">
+              {rank ? `#${rank.position} · ${rank.xp.toLocaleString("en-US")} XP` : "No XP yet"}
+            </dd>
+          </div>
+        </dl>
+        {memberRoles.length ? (
           <div className="chip-row">
             {memberRoles.map((r) => (
               <span className="g-badge" key={r.id}>
@@ -139,238 +175,212 @@ export default async function MemberPage({
               </span>
             ))}
           </div>
+        ) : null}
+        {isSelf ? (
+          <p className="g-help">This is you. Moderators can't act on themselves.</p>
+        ) : (
+          <div className="profile-acts">
+            <RecordSheet
+              id="warn"
+              title={`Warn ${name}`}
+              about="Counts toward the escalation ladder."
+              button={{ label: "Warn", disabled: gone }}
+              foot={
+                <button type="submit" form="warn-form" className="g-btn g-btn--primary">
+                  Warn {name}
+                </button>
+              }
+            >
+              <form id="warn-form" action={requestAction} className="sheet-form">
+                {hidden("warn")}
+                {reason("warn-reason")}
+              </form>
+            </RecordSheet>
+            <RecordSheet
+              id="timeout"
+              title={`Time out ${name}`}
+              about="They can read, but not talk or join voice."
+              button={{ label: "Time out", disabled: gone }}
+              foot={
+                <button type="submit" form="timeout-form" className="g-btn g-btn--primary">
+                  Time out {name}
+                </button>
+              }
+            >
+              <form id="timeout-form" action={requestAction} className="sheet-form">
+                {hidden("timeout")}
+                <label className="g-field" htmlFor="timeout-duration">
+                  <span className="field-label">For</span>
+                  <select
+                    className="g-input"
+                    id="timeout-duration"
+                    name="duration"
+                    defaultValue="3600"
+                  >
+                    {TIMEOUTS.map((s) => (
+                      <option key={s} value={s}>
+                        {durationText(s)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {reason("timeout-reason")}
+              </form>
+            </RecordSheet>
+            <RecordSheet
+              id="kick"
+              title={`Kick ${name}`}
+              about="Removes them. They can rejoin with an invite."
+              button={{ label: "Kick", disabled: gone }}
+              foot={
+                <button type="submit" form="kick-form" className="g-btn g-btn--danger">
+                  Kick {name}
+                </button>
+              }
+            >
+              <form id="kick-form" action={requestAction} className="sheet-form">
+                {hidden("kick")}
+                {reason("kick-reason")}
+              </form>
+            </RecordSheet>
+            <RecordSheet
+              id="ban"
+              title={`Ban ${name}`}
+              about="Works whether or not they're in the server. Any ban can be undone from its case."
+              button={{ label: "Ban" }}
+              foot={
+                <button type="submit" form="ban-form" className="g-btn g-btn--danger">
+                  Ban {name}
+                </button>
+              }
+            >
+              <form id="ban-form" action={requestAction} className="sheet-form">
+                {hidden("ban")}
+                <label className="g-field" htmlFor="ban-length">
+                  <span className="field-label">How long</span>
+                  <select className="g-input" id="ban-length" name="banLength" defaultValue="0">
+                    <option value="0">Permanent (until undone)</option>
+                    <option value="3600">1 hour</option>
+                    <option value="86400">1 day</option>
+                    <option value="259200">3 days</option>
+                    <option value="604800">1 week</option>
+                    <option value="2592000">30 days</option>
+                    <option value="7776000">90 days</option>
+                  </select>
+                </label>
+                <label className="g-field" htmlFor="ban-delete">
+                  <span className="field-label">Delete their recent messages</span>
+                  <select className="g-input" id="ban-delete" name="deleteMessages">
+                    <option value="0">Don't delete any</option>
+                    <option value="3600">Last hour</option>
+                    <option value="86400">Last 24 hours</option>
+                    <option value="604800">Last 7 days</option>
+                  </select>
+                </label>
+                {reason("ban-reason")}
+              </form>
+            </RecordSheet>
+            <p className="g-help">
+              Garrison acts in Discord as you and records a case. You need the matching Discord
+              permission, such as Kick Members to kick.
+            </p>
+          </div>
+        )}
+      </section>
+
+      <section className="g-card card-col" id="notes" aria-labelledby="timeline-title">
+        <div className="card-head">
+          <h2 className="card-title" id="timeline-title">
+            Timeline
+          </h2>
+          <Link href={`/servers/${guild.id}/ledger?user=${userId}`} transitionTypes={["nav"]}>
+            Their log events
+          </Link>
         </div>
-      ) : null}
-
-      {isSelf ? (
-        <div className="g-card muted">This is you. Moderators can't act on themselves.</div>
-      ) : (
-        <section className="g-card card-col" aria-label="Moderate">
-          <div>
-            <h2 className="card-title">Moderate</h2>
-            <p className="g-help">
-              Garrison acts in Discord as you, usually within seconds, and records a case. You need
-              the matching Discord permission, such as Kick Members to kick.
-            </p>
-          </div>
-          <div className="mod-grid">
-            <form action={requestAction} className="mod-action">
-              {hidden("warn")}
-              <h2>Warn</h2>
-              <p className="g-help">Counts toward the escalation ladder.</p>
-              {reason("warn-reason")}
-              <button type="submit" className="g-btn g-btn--secondary" disabled={!here}>
-                Warn {name}
-              </button>
-            </form>
-            <form action={requestAction} className="mod-action">
-              {hidden("timeout")}
-              <h2>Time out</h2>
-              <p className="g-help">They can read, but not talk or join voice.</p>
-              <label className="g-field" htmlFor="timeout-duration">
-                <span>For</span>
-                <select
-                  className="g-input"
-                  id="timeout-duration"
-                  name="duration"
-                  defaultValue="3600"
-                >
-                  {TIMEOUTS.map((s) => (
-                    <option key={s} value={s}>
-                      {durationText(s)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {reason("timeout-reason")}
-              <button type="submit" className="g-btn g-btn--secondary" disabled={!here}>
-                Time out {name}
-              </button>
-            </form>
-            <div className="mod-action">
-              <h2>Kick</h2>
-              <p className="g-help">Removes them. They can rejoin with an invite.</p>
-              <details className="confirm">
-                <summary className="confirm__toggle g-btn g-btn--ghost">Kick…</summary>
-                <form action={requestAction} className="card-col">
-                  {hidden("kick")}
-                  {reason("kick-reason")}
-                  <button type="submit" className="g-btn g-btn--danger" disabled={!here}>
-                    Yes, kick {name}
-                  </button>
-                </form>
-              </details>
-            </div>
-            <div className="mod-action">
-              <h2>Ban</h2>
-              <p className="g-help">
-                Works whether or not they're in the server. A temporary ban lifts itself; any ban
-                can be undone from their cases.
-              </p>
-              <details className="confirm">
-                <summary className="confirm__toggle g-btn g-btn--ghost">Ban…</summary>
-                <form action={requestAction} className="card-col">
-                  {hidden("ban")}
-                  <label className="g-field" htmlFor="ban-length">
-                    <span>How long</span>
-                    <select className="g-input" id="ban-length" name="banLength" defaultValue="0">
-                      <option value="0">Permanent (until undone)</option>
-                      <option value="3600">1 hour</option>
-                      <option value="86400">1 day</option>
-                      <option value="259200">3 days</option>
-                      <option value="604800">1 week</option>
-                      <option value="2592000">30 days</option>
-                      <option value="7776000">90 days</option>
-                    </select>
-                  </label>
-                  <label className="g-field" htmlFor="ban-delete">
-                    <span>Delete their recent messages</span>
-                    <select className="g-input" id="ban-delete" name="deleteMessages">
-                      <option value="0">Don't delete any</option>
-                      <option value="3600">Last hour</option>
-                      <option value="86400">Last 24 hours</option>
-                      <option value="604800">Last 7 days</option>
-                    </select>
-                  </label>
-                  {reason("ban-reason")}
-                  <button type="submit" className="g-btn g-btn--danger">
-                    Yes, ban {name}
-                  </button>
-                </form>
-              </details>
-            </div>
-          </div>
-          {!here ? (
-            <p className="g-help">
-              {name} isn't in the server, so only a ban is possible. It stops them joining.
-            </p>
-          ) : null}
-        </section>
-      )}
-
-      <section className="g-card card-col" id="notes" aria-labelledby="notes-title">
-        <h2 className="card-title" id="notes-title">
-          Staff notes <span className="count">{notes.length}</span>
-        </h2>
-        <p className="g-help">Only staff see these, here and with /note in Discord.</p>
-        {flash?.ok ? (
-          <div className="notice notice--ok" role="status">
-            {flash.ok}
-          </div>
-        ) : null}
-        {flash?.error ? (
-          <div className="notice" role="alert">
-            {flash.error}
-          </div>
-        ) : null}
-        {notes.length ? (
-          <ul className="notes">
-            {notes.map((n) => (
-              <li key={n.id}>
-                <p>{n.body}</p>
-                <span className="g-help">
-                  {n.authorName} · {formatTime(n.createdAt)}
-                </span>
-                <form action={removeNote}>
-                  <input type="hidden" name="guildId" value={guild.id} />
-                  <input type="hidden" name="userId" value={userId} />
-                  <input type="hidden" name="noteId" value={n.id} />
-                  <button type="submit" className="g-btn g-btn--ghost g-btn--sm">
-                    Remove
-                  </button>
-                </form>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        <form action={addNote} className="card-col">
+        <form action={addNote} className="note-add">
           <input type="hidden" name="guildId" value={guild.id} />
           <input type="hidden" name="userId" value={userId} />
           <label className="g-field" htmlFor="note-body">
-            <span>Add a note</span>
+            <span className="field-label">Add a staff note</span>
             <textarea
               className="g-input"
               id="note-body"
               name="body"
-              rows={2}
+              rows={1}
               maxLength={NOTE_MAX}
               required
+              placeholder="Only staff see it, here and with /note in Discord"
             />
           </label>
-          <div className="form-foot">
-            <button type="submit" className="g-btn g-btn--secondary">
-              Add note
-            </button>
-          </div>
+          <button type="submit" className="g-btn g-btn--secondary">
+            Add note
+          </button>
         </form>
-      </section>
-
-      <div className="g-card table-card">
-        <div className="table-card__head row-between">
-          <h2 className="card-title">Cases</h2>
-          <Link className="g-btn g-btn--ghost" href={`/servers/${guild.id}/ledger?user=${userId}`}>
-            Their log events
-          </Link>
-        </div>
-        {cases.length ? (
-          <div className="table-wrap">
-            <table className="g-table">
-              <thead>
-                <tr>
-                  {["Case", "Action", "Reason", "By", "When", ""].map((h) => (
-                    <th key={h || "actions"} scope="col">
-                      <span className="g-label">{h}</span>
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {cases.map((c) => (
-                  <tr key={c.id} className={c.revokedAt ? "revoked" : undefined}>
-                    <td className="mono">#{c.caseNumber}</td>
-                    <td>
-                      <ActionBadge action={c.action} />{" "}
-                      <span className="mono">{formatDuration(c.durationSeconds)}</span>
-                    </td>
-                    {/* React escapes this: a typed reason can't inject markup. */}
-                    <td>
-                      {c.reason ? (
-                        plainMentions(c.reason)
-                      ) : (
-                        <span className="muted">No reason given</span>
-                      )}
-                      {c.revokedAt ? <span className="muted"> · undone</span> : null}
-                    </td>
-                    <td className="muted">
-                      {c.source === "manual"
-                        ? c.moderatorTag
-                        : c.source === "escalation"
-                          ? "Escalation rule"
-                          : "Automod"}
-                    </td>
-                    <td className="mono">{formatTime(c.createdAt)}</td>
-                    <td>
-                      {!c.revokedAt && UNDOABLE.has(c.action) ? (
-                        <form action={requestAction}>
-                          <input type="hidden" name="guildId" value={guild.id} />
-                          <input type="hidden" name="page" value={page} />
-                          <input type="hidden" name="kind" value="undo_case" />
-                          <input type="hidden" name="caseNumber" value={c.caseNumber} />
-                          <button type="submit" className="g-btn g-btn--ghost">
-                            Undo
-                          </button>
-                        </form>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+        {entries.length ? (
+          <ListRows tags="short">
+            {entries.map((e) =>
+              e.kind === "case" ? (
+                <CaseRow
+                  key={e.c.id}
+                  c={e.c}
+                  guildId={guild.id}
+                  ago={when}
+                  undoFrom={page}
+                  onMember
+                />
+              ) : e.kind === "note" ? (
+                <li key={`note-${e.n.id}`} className="rec-row">
+                  <RecordSheet
+                    id={`note-${e.n.id}`}
+                    title="Staff note"
+                    triggerLabel={`Open the note by ${e.n.authorName}`}
+                    row={
+                      <RowInside
+                        lead={<span className="g-badge g-badge--tag">note</span>}
+                        name={e.n.body}
+                        detail={`by ${e.n.authorName}`}
+                        meta={when(e.at)}
+                      />
+                    }
+                    foot={
+                      <button
+                        type="submit"
+                        form={`remove-note-${e.n.id}`}
+                        className="g-btn g-btn--secondary"
+                      >
+                        Remove note
+                      </button>
+                    }
+                  >
+                    <p className="rec-words">{e.n.body}</p>
+                    <RecordFacts
+                      facts={[
+                        ["By", e.n.authorName],
+                        ["When", formatTime(e.at)],
+                      ]}
+                    />
+                    <form id={`remove-note-${e.n.id}`} action={removeNote}>
+                      <input type="hidden" name="guildId" value={guild.id} />
+                      <input type="hidden" name="userId" value={userId} />
+                      <input type="hidden" name="noteId" value={e.n.id} />
+                    </form>
+                  </RecordSheet>
+                </li>
+              ) : (
+                <ListRow
+                  key="joined"
+                  lead={<span className="g-badge g-badge--tag">joined</span>}
+                  name="Joined the server"
+                  detail={formatTime(e.at)}
+                  meta={when(e.at)}
+                />
+              ),
+            )}
+          </ListRows>
         ) : (
-          <div className="table-card__head muted">No cases. A clean record.</div>
+          <p className="g-help">No cases and no notes. A clean record.</p>
         )}
-      </div>
+      </section>
     </>
   );
 }

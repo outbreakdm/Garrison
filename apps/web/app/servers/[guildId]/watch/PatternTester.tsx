@@ -13,8 +13,7 @@ const values = (form: HTMLFormElement | null, name: string) =>
 /**
  * Try the patterns on a line before members do: which pattern catches it, what it caught,
  * and whether an allowed word lets it through. Reads the panel's boxes as they are typed,
- * so it tests what's on screen, saved or not. Outside the panel's form: typing here saves
- * nothing.
+ * so it tests what's on screen, saved or not. Its own box has no name, so it's never saved.
  */
 export function PatternTester({ formId }: { formId: string }) {
   const [text, setText] = useState("");
@@ -52,13 +51,17 @@ export function PatternTester({ formId }: { formId: string }) {
           placeholder="Type what a member might send"
           autoComplete="off"
           onChange={(e) => setText(e.target.value)}
+          // In a popup's form: Enter tries the message, it doesn't save the list.
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.preventDefault();
+          }}
         />
       </label>
       <p className="pattern-test__result" role="status" data-tone={tone(result)}>
         {!result
           ? lists.patterns.length
             ? "Type a message to see whether a pattern catches it."
-            : "Add a pattern above, then try it here."
+            : "Add a pattern, then try it here."
           : result.match
             ? result.allowed
               ? `Pattern ${result.match.index + 1} matches “${result.match.found}”, but “${result.allowed}” is allowed, so it goes through.`

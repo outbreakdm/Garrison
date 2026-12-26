@@ -1,8 +1,25 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Db } from "./client";
-import { coinsPerDay, giveawayEntriesPerDay, starredPerDay, topSuggestions } from "./repo/charts";
+import {
+  casesByDay,
+  caseTotals,
+  coinsPerDay,
+  giveawayEntriesPerDay,
+  ledgerByDay,
+  starredPerDay,
+  topSuggestions,
+} from "./repo/charts";
 import { upsertGuild } from "./repo/guilds";
-import { economyLedger, giveawayEntries, giveaways, starboardPosts, suggestions } from "./schema";
+import { searchLedger } from "./repo/ledger";
+import {
+  economyLedger,
+  giveawayEntries,
+  giveaways,
+  ledgerEvents,
+  modCases,
+  starboardPosts,
+  suggestions,
+} from "./schema";
 import { createTestDb } from "./testing";
 
 let db: Db;
@@ -113,5 +130,61 @@ describe("what the module pages chart", () => {
       ]);
     expect((await topSuggestions(db, "701")).map((s) => s.number)).toEqual([2, 5, 1]);
     expect(await topSuggestions(db, "702")).toEqual([]);
+  });
+
+  it("counts cases by day and action, this server's only", async () => {
+    const add = (guildId: string, caseNumber: number, day: string, action: "warn" | "ban") => ({
+      guildId,
+      caseNumber,
+      action,
+      moderatorId: "1",
+      moderatorTag: "ana",
+      createdAt: on(day),
+    });
+    await db
+      .insert(modCases)
+      .values([
+        add("701", 1, "06", "ban"),
+        add("701", 2, "09", "warn"),
+        add("701", 3, "09", "warn"),
+        add("701", 4, "09", "ban"),
+        add("702", 1, "09", "warn"),
+      ]);
+    expect(await casesByDay(db, "701", 3, now)).toEqual([{}, { warn: 2, ban: 1 }, {}]);
+    expect(await caseTotals(db, "701")).toEqual({ warn: 2, ban: 2 });
+  });
+
+  it("counts log events by day and type, and filters them", async () => {
+    const add = (
+      type: string,
+      day: string,
+      more: { actorId?: string; channelId?: string } = {},
+    ) => ({
+      guildId: "701",
+      type,
+      summary: type,
+      createdAt: on(day),
+      ...more,
+    });
+    await db
+      .insert(ledgerEvents)
+      .values([
+        add("member_join", "07"),
+        add("message_delete", "08", { actorId: "5", channelId: "9" }),
+        add("message_edit", "09", { actorId: "5" }),
+        add("message_edit", "09", { actorId: "6", channelId: "9" }),
+      ]);
+    expect(await ledgerByDay(db, "701", 3, now)).toEqual([
+      { message_delete: 1 },
+      { message_edit: 2 },
+      {},
+    ]);
+    const types = async (q: object) =>
+      (await searchLedger(db, { guildId: "701", ...q })).map((e) => e.type);
+    expect(await types({ channelId: "9" })).toEqual(["message_edit", "message_delete"]);
+    expect(await types({ actorId: "5", type: ["message_edit"] })).toEqual(["message_edit"]);
+    expect(
+      await types({ from: new Date("2026-03-08T00:00:00Z"), to: new Date("2026-03-09T00:00:00Z") }),
+    ).toEqual(["message_delete"]);
   });
 });

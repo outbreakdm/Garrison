@@ -10,6 +10,7 @@ export function SettingRows({ children }: { children: ReactNode }) {
 }
 
 export function SettingRow({
+  id,
   name,
   help,
   value,
@@ -18,6 +19,8 @@ export function SettingRow({
   control,
   htmlFor,
 }: {
+  /** For links that open the page at this setting (#words). */
+  id?: string;
   name: ReactNode;
   help?: ReactNode;
   /** What it's set to now: "Same channel", "×2". */
@@ -31,7 +34,7 @@ export function SettingRow({
   htmlFor?: string;
 }) {
   return (
-    <div className="set-row">
+    <div className="set-row" id={id}>
       <div className="set-row__text">
         {htmlFor ? (
           <label className="set-row__name" htmlFor={htmlFor}>
@@ -49,19 +52,22 @@ export function SettingRow({
   );
 }
 
-/** A row's switch. It saves with the AutoSaveCard it sits in. */
+/** A row's switch. It saves with the AutoSaveCard it sits in, or the one `form` names. */
 export function RowSwitch({
   id,
   name,
+  form,
   defaultChecked,
 }: {
   id: string;
   name: string;
+  /** "<panel id>-form", for a row in the panel's footer, outside its form. */
+  form?: string;
   defaultChecked: boolean;
 }) {
   return (
     <span className="switch set-switch">
-      <input type="checkbox" id={id} name={name} defaultChecked={defaultChecked} />
+      <input type="checkbox" id={id} name={name} form={form} defaultChecked={defaultChecked} />
     </span>
   );
 }

@@ -2182,3 +2182,16 @@ Decided (2026-11-12, owner):
   `apps/bot/src/eval/regrade.ts`); checked in a local preview (desktop, phone, both themes, viewer,
   empty server). Not tried: posting to a real Discord, Discord's live invite list, drawing a
   giveaway. Next: phase 4, Moderation, the member page, Security and Logs.
+- 2026-12-26: Revamp phase 4, safety (not deployed). Moderation: cases a day by action, filter pills with
+  counts, and a case opens in place with its undo (`CaseRow`, shared with the Overview and the member
+  page); bulk undo, search and appeals kept, appeals answered in a popup. Automod rules are rows with
+  what they do as a chip, edited beside messages they'd catch, worked out from what's typed
+  (`RuleExamples` runs the bot's own word check). Member page: numbers, Warn, Time out, Kick and Ban in
+  popups, then cases, staff notes and the join date on one timeline. Security: Protections at a glance,
+  and anti-raid, verification, questions, anti-nuke and backups as rows with popups; Lockdown stays on
+  the page. Logs: events a day by kind, filters for channel, dates and who did it (the CSV follows
+  them), an event opens in place. `saveWatch`, `saveAntiRaid`, `saveVerification` and `saveLedger` now
+  save only the fields a form owns (`readOwn`). Also fixed: a member's name was hidden on phones. The
+  old case, log and moderation-form styles are gone. Checked in a local preview (desktop, phone, both
+  themes, viewer, empty server; saving and Undo). Not tried: warning, banning, undoing, locking or
+  restoring in a real Discord. Next: phase 5, Groups and raids, lineup, templates, Voice rooms.

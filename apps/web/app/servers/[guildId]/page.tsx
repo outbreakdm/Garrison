@@ -21,12 +21,12 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { ViewTransition } from "react";
 import { WaitingForBot } from "@/components/BotOffline";
+import { CaseRow } from "@/components/CaseRow";
 import { DurationBar, untilText } from "@/components/DurationBar";
-import { ActionBadge, formatDuration, formatTime, plainMentions } from "@/components/format";
+import { ActionBadge, formatTime, plainMentions } from "@/components/format";
 import { Chart } from "@/components/insights/Chart";
 import { Sparkline } from "@/components/insights/Sparkline";
-import { ListRow, ListRows, RowInside } from "@/components/ListRow";
-import { RecordFacts, RecordSheet } from "@/components/RecordSheet";
+import { ListRow, ListRows } from "@/components/ListRow";
 import { REQUEST_ERRORS } from "@/components/RequestsPanel";
 import { SetupCard } from "@/components/SetupCard";
 import { getDb } from "@/lib/db";
@@ -888,71 +888,47 @@ export default async function OverviewPage({
             </Link>
           </div>
           {cases.length ? (
-            <ListRows>
-              {cases.map((c) => {
-                const row = {
-                  lead: <ActionBadge action={c.action} />,
-                  name: c.targetTag ?? "A channel",
-                  detail: c.reason ? plainMentions(c.reason) : "No reason given",
-                  meta: ago(c.createdAt),
-                };
-                if (!canOpenCases) return <ListRow key={c.id} {...row} />;
-                return (
-                  <li key={c.id} className="rec-row">
-                    <RecordSheet
-                      id={`case-${c.caseNumber}`}
-                      title={`Case #${c.caseNumber}`}
-                      triggerLabel={`Open case ${c.caseNumber}: ${c.action}, ${row.name}`}
-                      row={<RowInside {...row} />}
-                      foot={
-                        <>
-                          {c.targetId ? (
-                            <Link
-                              className="g-btn g-btn--ghost"
-                              href={`${base}/watch/member/${c.targetId}`}
-                              prefetch={false}
-                              transitionTypes={["nav"]}
-                            >
-                              Everything on {row.name}
-                            </Link>
-                          ) : null}
+            <ListRows tags="short">
+              {cases.map((c) =>
+                canOpenCases ? (
+                  <CaseRow
+                    key={c.id}
+                    c={c}
+                    guildId={guild.id}
+                    ago={ago}
+                    foot={
+                      <>
+                        {c.targetId ? (
                           <Link
-                            className="g-btn g-btn--secondary"
-                            href={`${base}/watch?q=%23${c.caseNumber}`}
+                            className="g-btn g-btn--ghost"
+                            href={`${base}/watch/member/${c.targetId}`}
                             prefetch={false}
                             transitionTypes={["nav"]}
                           >
-                            Open in Moderation
+                            Everything on {c.targetTag ?? "them"}
                           </Link>
-                        </>
-                      }
-                    >
-                      <RecordFacts
-                        facts={[
-                          ["Action", <ActionBadge key="action" action={c.action} />],
-                          [c.targetId ? "Member" : "Where", row.name],
-                          ["Reason", row.detail],
-                          [
-                            "By",
-                            c.source === "manual"
-                              ? c.moderatorTag
-                              : c.source === "escalation"
-                                ? "Escalation rule"
-                                : "Automod",
-                          ],
-                          ["When", formatTime(c.createdAt)],
-                          ...(c.durationSeconds
-                            ? [["Lasts", formatDuration(c.durationSeconds)] as [string, string]]
-                            : []),
-                          ...(c.revokedAt
-                            ? [["Undone", formatTime(c.revokedAt)] as [string, string]]
-                            : []),
-                        ]}
-                      />
-                    </RecordSheet>
-                  </li>
-                );
-              })}
+                        ) : null}
+                        <Link
+                          className="g-btn g-btn--secondary"
+                          href={`${base}/watch?q=%23${c.caseNumber}`}
+                          prefetch={false}
+                          transitionTypes={["nav"]}
+                        >
+                          Open in Moderation
+                        </Link>
+                      </>
+                    }
+                  />
+                ) : (
+                  <ListRow
+                    key={c.id}
+                    lead={<ActionBadge action={c.action} />}
+                    name={c.targetTag ?? "A channel"}
+                    detail={c.reason ? plainMentions(c.reason) : "No reason given"}
+                    meta={ago(c.createdAt)}
+                  />
+                ),
+              )}
             </ListRows>
           ) : (
             <p className="ov-empty">No cases yet. Warnings, timeouts and bans show up here.</p>

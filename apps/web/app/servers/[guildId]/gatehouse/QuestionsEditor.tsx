@@ -7,8 +7,8 @@ import {
   type VerifyQuestion,
 } from "@garrison/db/cards";
 import { useState } from "react";
-import { AutoSaveCard, useSaveSignal } from "@/components/AutoSave";
 import { DiscordMarkdown } from "@/components/cards/markdown";
+import { EditSheet } from "@/components/EditSheet";
 import { Switch } from "@/components/settings";
 import type { AutoResult } from "@/lib/autosave";
 
@@ -30,12 +30,16 @@ interface Props {
 
 const NO_NAMES = { roles: new Map<string, string>(), channels: new Map<string, string>() };
 
-/** The questions as a panel that saves itself, beside Discord's form as members see it. */
+/** The questions in a popup, beside Discord's form as members see it. */
 export function QuestionsEditor(props: Props) {
   return (
-    <AutoSaveCard
-      id="questions"
+    <EditSheet
+      id="questions-edit"
+      openFor="questions"
       title="Questions"
+      about="New members answer these before they get the verified role: in Discord's form when they press Verify, or on the website."
+      trigger={props.questions.length ? "Edit" : "Add questions"}
+      triggerLabel={props.questions.length ? "Edit the questions" : undefined}
       action={props.action}
       undo={props.undo}
       guildId={props.guildId}
@@ -43,7 +47,7 @@ export function QuestionsEditor(props: Props) {
       saveLabel="Save questions"
     >
       <QuestionFields {...props} />
-    </AutoSaveCard>
+    </EditSheet>
   );
 }
 
@@ -60,7 +64,6 @@ function QuestionFields({
   const [channel, setChannel] = useState(channelId ?? "");
   // A question just added takes the cursor, ready to type.
   const [added, setAdded] = useState<string | null>(null);
-  const signal = useSaveSignal<HTMLDivElement>(JSON.stringify(rows));
   const room = questionRoom(intro);
   const set = (i: number, patch: Partial<VerifyQuestion>) =>
     setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
@@ -73,14 +76,14 @@ function QuestionFields({
         : null;
 
   return (
-    <div ref={signal} className="editor-layout editor-layout--fit" data-hold={blocked ?? undefined}>
+    <div className="sheet-split" data-hold={blocked ?? undefined}>
       <input type="hidden" name="verifyQuestions" value={JSON.stringify(rows)} />
-      <div className="editor-fields">
-        <p className="g-help">
-          New members answer these before they get the verified role: in Discord's form when they
-          press Verify, or on the website.
-          {off ? " Verification is off: pick its role above first." : ""}
-        </p>
+      <div className="sheet-fields">
+        {off ? (
+          <p className="g-help">
+            Verification is off, so nobody is asked yet: pick its role first.
+          </p>
+        ) : null}
         <label className="g-field" htmlFor="verifyIntro">
           <span className="field-label">Intro</span>
           <textarea
@@ -207,7 +210,7 @@ function QuestionFields({
         />
         {blocked ? (
           <p className="g-help g-help--warn" role="status">
-            {blocked} Nothing saves until then.
+            {blocked}
           </p>
         ) : null}
       </div>

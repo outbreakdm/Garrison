@@ -1130,9 +1130,6 @@
   text-decoration: line-through;
   text-decoration-color: color-mix(in srgb, var(--text-muted) 60%, transparent);
 }
-.ledger-what {
-  min-width: 260px;
-}
 
 /* --- Rank card ------------------------------------------------------------------
    The preview mirrors the 1000 × 300 image the bot draws (modules/ranks/render.ts):
@@ -1362,12 +1359,7 @@
 }
 
 /* --- Appeals ---------------------------------------------------------------------- */
-.appeal-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-  gap: var(--space-4);
-  padding: var(--space-3) var(--space-2);
-}
+
 .appeal-row__body {
   margin: 0;
   white-space: pre-wrap;
@@ -1375,11 +1367,6 @@
 }
 .appeal {
   max-width: 760px;
-}
-@media (max-width: 720px) {
-  .appeal-row {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 /* Ops calendar: five weeks of raids. A grid on wide screens, a day list on phones. */

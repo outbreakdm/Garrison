@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lt, or, type SQL, sql } from "drizzle-orm";
 import type { Db } from "../client";
 import { type LedgerSettings, ledgerEvents, ledgerSettings, type NewLedgerEvent } from "../schema";
 
@@ -38,25 +38,43 @@ export async function recordLedgerEvent(db: Db, event: NewLedgerEvent) {
   return row;
 }
 
-export interface LedgerQuery {
+export interface LedgerFilter {
   guildId: string;
   /** Matches the actor or the target. */
   userId?: string;
-  type?: string;
+  /** Matches who did it only. */
+  actorId?: string;
+  channelId?: string;
+  /** One type, or any of several. */
+  type?: string | readonly string[];
+  /** Events at or after `from`, and before `to`. */
+  from?: Date;
+  to?: Date;
+}
+
+export interface LedgerQuery extends LedgerFilter {
   /** Return events with an id below this (for "older" pages). */
   before?: number;
   limit?: number;
 }
 
-/** Newest first, filtered by user and type, paged by id. */
+function matching(q: LedgerFilter): SQL[] {
+  const out: (SQL | undefined)[] = [eq(ledgerEvents.guildId, q.guildId)];
+  if (q.userId)
+    out.push(or(eq(ledgerEvents.actorId, q.userId), eq(ledgerEvents.targetId, q.userId)));
+  if (q.actorId) out.push(eq(ledgerEvents.actorId, q.actorId));
+  if (q.channelId) out.push(eq(ledgerEvents.channelId, q.channelId));
+  if (typeof q.type === "string") out.push(eq(ledgerEvents.type, q.type));
+  else if (q.type) out.push(inArray(ledgerEvents.type, [...q.type]));
+  if (q.from) out.push(gte(ledgerEvents.createdAt, q.from));
+  if (q.to) out.push(lt(ledgerEvents.createdAt, q.to));
+  return out.filter((c): c is SQL => c !== undefined);
+}
+
+/** Newest first, filtered, paged by id. */
 export async function searchLedger(db: Db, q: LedgerQuery) {
   const limit = Math.min(Math.max(q.limit ?? 50, 1), 100);
-  const conditions = [eq(ledgerEvents.guildId, q.guildId)];
-  if (q.userId)
-    conditions.push(
-      or(eq(ledgerEvents.actorId, q.userId), eq(ledgerEvents.targetId, q.userId)) ?? sql`true`,
-    );
-  if (q.type) conditions.push(eq(ledgerEvents.type, q.type));
+  const conditions = matching(q);
   if (q.before) conditions.push(lt(ledgerEvents.id, q.before));
   return db
     .select()
@@ -104,21 +122,11 @@ export async function topInviters(db: Db, guildId: string, days = 30, limit = 10
 }
 
 /** Every event matching the filters, oldest first, for a CSV download (capped). */
-export async function exportLedger(
-  db: Db,
-  q: { guildId: string; userId?: string; type?: string },
-  limit = 20_000,
-) {
-  const conditions = [eq(ledgerEvents.guildId, q.guildId)];
-  if (q.userId)
-    conditions.push(
-      or(eq(ledgerEvents.actorId, q.userId), eq(ledgerEvents.targetId, q.userId)) ?? sql`true`,
-    );
-  if (q.type) conditions.push(eq(ledgerEvents.type, q.type));
+export async function exportLedger(db: Db, q: LedgerFilter, limit = 20_000) {
   return db
     .select()
     .from(ledgerEvents)
-    .where(and(...conditions))
+    .where(and(...matching(q)))
     .orderBy(asc(ledgerEvents.id))
     .limit(limit);
 }
