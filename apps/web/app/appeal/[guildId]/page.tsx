@@ -9,6 +9,9 @@ import {
 } from "@garrison/db";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { EmptyState } from "@/components/EmptyState";
+import { ListRows, RowInside } from "@/components/ListRow";
+import { RecordSheet } from "@/components/RecordSheet";
 import { Topbar } from "@/components/Topbar";
 import { getDb } from "@/lib/db";
 import { readFlash } from "@/lib/flash";
@@ -54,7 +57,7 @@ export default async function AppealPage({ params }: { params: Promise<{ guildId
         theme={await currentTheme()}
         back={`/appeal/${guild.id}`}
       />
-      <main id="content" className="shell">
+      <main id="content" className="shell shell--narrow">
         <div className="main appeal">
           <div className="page-head">
             <div>
@@ -77,54 +80,79 @@ export default async function AppealPage({ params }: { params: Promise<{ guildId
           ) : null}
 
           {past.length ? (
-            <section className="g-card card-col" aria-labelledby="past-title">
-              <h2 className="card-title" id="past-title">
-                Your appeals
-              </h2>
-              <ul className="notes">
-                {past.map((a) => (
-                  <li key={a.id}>
-                    <p>
-                      <span
-                        className={`g-badge ${a.status === "accepted" ? "g-badge--go" : a.status === "denied" ? "g-badge--alert" : "g-badge--caution"}`}
+            <section className="g-card" aria-labelledby="past-title">
+              <div className="card-head">
+                <h2 className="card-title" id="past-title">
+                  Your appeals <span className="count">{past.length}</span>
+                </h2>
+              </div>
+              <ListRows>
+                {past.map((a) => {
+                  const state =
+                    a.status === "open"
+                      ? "Waiting"
+                      : a.status === "accepted"
+                        ? "Accepted"
+                        : "Denied";
+                  const badge = (
+                    <span
+                      className={`g-badge ${a.status === "accepted" ? "g-badge--go" : a.status === "denied" ? "g-badge--alert" : "g-badge--caution"}`}
+                    >
+                      {state}
+                    </span>
+                  );
+                  const title = a.caseNumber ? `Case #${a.caseNumber}` : "General";
+                  return (
+                    <li className="rec-row" key={a.id}>
+                      <RecordSheet
+                        id={`appeal-${a.id}`}
+                        title={title}
+                        about={state}
+                        row={
+                          <RowInside
+                            name={title}
+                            detail={a.response ? `Staff: ${a.response}` : a.body}
+                            meta={badge}
+                          />
+                        }
                       >
-                        {a.status === "open"
-                          ? "Waiting"
-                          : a.status === "accepted"
-                            ? "Accepted"
-                            : "Denied"}
-                      </span>{" "}
-                      {a.caseNumber ? `Case #${a.caseNumber}` : "General"}
-                    </p>
-                    <p>{a.body}</p>
-                    {a.response ? (
-                      <p>
-                        <strong>Staff:</strong> {a.response}
-                      </p>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
+                        <div className="card-col">
+                          <div>
+                            <span className="field-label">You wrote</span>
+                            <p className="rec-words">{a.body}</p>
+                          </div>
+                          {a.response ? (
+                            <div>
+                              <span className="field-label">The staff answered</span>
+                              <p className="rec-words">{a.response}</p>
+                            </div>
+                          ) : null}
+                        </div>
+                      </RecordSheet>
+                    </li>
+                  );
+                })}
+              </ListRows>
             </section>
           ) : null}
 
           {!open.length ? (
-            <p className="notice" role="status">
-              You have no active cases in {guild.name}, so there's nothing to appeal.
-            </p>
+            <EmptyState mark="cases" title="Nothing to appeal">
+              You have no active cases in {guild.name}.
+            </EmptyState>
           ) : block === "open" ? (
-            <p className="notice" role="status">
-              Your appeal is with the staff. You'll see their answer here.
-            </p>
+            <EmptyState mark="inbox" title="Your appeal is with the staff">
+              Their answer shows here.
+            </EmptyState>
           ) : block === "cooldown" ? (
-            <p className="notice" role="status">
-              Your last appeal was denied. You can appeal again a week after that.
-            </p>
+            <EmptyState mark="cases" title="Your last appeal was denied">
+              You can appeal again a week after that.
+            </EmptyState>
           ) : (
             <form action={submitAppeal} className="g-card card-col">
               <input type="hidden" name="guildId" value={guild.id} />
               <label className="g-field" htmlFor="caseNumber">
-                <span>Which action</span>
+                <span className="field-label">Which action</span>
                 <select
                   className="g-input"
                   id="caseNumber"
@@ -140,7 +168,7 @@ export default async function AppealPage({ params }: { params: Promise<{ guildId
                 </select>
               </label>
               <label className="g-field" htmlFor="body">
-                <span>Your appeal</span>
+                <span className="field-label">What happened</span>
                 <textarea
                   className="g-input"
                   id="body"

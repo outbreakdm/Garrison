@@ -1,7 +1,10 @@
 import { appealsOpen, listCasesForTarget } from "@garrison/db";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { EmptyState } from "@/components/EmptyState";
 import { ActionBadge, formatTime } from "@/components/format";
+import { ListRows, RowInside } from "@/components/ListRow";
+import { RecordFacts, RecordSheet } from "@/components/RecordSheet";
 import { getDb } from "@/lib/db";
 import { memberSpace } from "@/lib/member";
 
@@ -39,50 +42,80 @@ export default async function RecordPage({ params }: { params: Promise<{ guildId
           <p>
             {cases.length
               ? `${standing.length} of ${cases.length} ${cases.length === 1 ? "case stands" : "cases stand"}. Undone cases stay listed, marked as undone.`
-              : "Nothing here: no warnings, timeouts or bans in this server."}
+              : "Your warnings, timeouts, kicks and bans in this server."}
           </p>
         </div>
       </div>
 
       {cases.length ? (
-        <section className="g-card table-card" aria-labelledby="record-title">
-          <div className="table-card__head">
+        <section className="g-card" aria-labelledby="record-title">
+          <div className="card-head">
             <h2 className="card-title" id="record-title">
               Cases <span className="count">{cases.length}</span>
             </h2>
+            {appeals && standing.length ? (
+              <a className="g-btn g-btn--secondary g-btn--sm" href={`/appeal/${guild.id}`}>
+                Appeal a case
+              </a>
+            ) : null}
           </div>
-          <ul className="member-record">
+          <ListRows tags="short">
             {cases.map((c) => (
-              <li
-                key={c.id}
-                className={c.revokedAt ? "member-record__row is-undone" : "member-record__row"}
-              >
-                <span className="member-record__n mono">#{c.caseNumber}</span>
-                <ActionBadge action={c.action} />
-                <span className="member-record__why">
-                  {c.reason ?? "No reason given"}
-                  {c.durationSeconds ? (
-                    <span className="muted"> · {span(c.durationSeconds)}</span>
-                  ) : null}
-                  {c.revokedAt ? <span className="g-badge g-badge--off">Undone</span> : null}
-                </span>
-                <span className="member-record__when muted">{formatTime(c.createdAt)}</span>
+              <li className="rec-row" key={c.id}>
+                <RecordSheet
+                  id={`case-${c.caseNumber}`}
+                  title={`Case #${c.caseNumber}`}
+                  about={formatTime(c.createdAt)}
+                  triggerLabel={`Open case ${c.caseNumber}`}
+                  row={
+                    <RowInside
+                      lead={<ActionBadge action={c.action} />}
+                      name={c.reason ?? "No reason given"}
+                      detail={`#${c.caseNumber}${c.durationSeconds ? ` · ${span(c.durationSeconds)}` : ""}`}
+                      meta={
+                        <>
+                          {c.revokedAt ? <span className="g-badge">Undone</span> : null}{" "}
+                          {formatTime(c.createdAt)}
+                        </>
+                      }
+                    />
+                  }
+                  foot={
+                    appeals && !c.revokedAt ? (
+                      <a className="g-btn g-btn--secondary" href={`/appeal/${guild.id}`}>
+                        Appeal it
+                      </a>
+                    ) : undefined
+                  }
+                >
+                  <RecordFacts
+                    facts={[
+                      ["What", <ActionBadge key="a" action={c.action} />],
+                      ...(c.durationSeconds
+                        ? ([["For", span(c.durationSeconds)]] as [string, string][])
+                        : []),
+                      ["Reason", c.reason ?? "No reason given"],
+                      ["Now", c.revokedAt ? "Undone, it no longer counts" : "Stands"],
+                    ]}
+                  />
+                </RecordSheet>
               </li>
             ))}
-          </ul>
+          </ListRows>
         </section>
       ) : null}
 
-      {cases.length && appeals ? (
+      {cases.length ? (
         <p className="g-help">
-          Think one was a mistake? <a href={`/appeal/${guild.id}`}>Appeal it</a>: the server's staff
-          read every appeal.
+          {appeals
+            ? "The server's staff read every appeal."
+            : "This server doesn't take appeals here. Ask its staff in Discord if something looks wrong."}
         </p>
-      ) : cases.length ? (
-        <p className="g-help">
-          This server doesn't take appeals here. Ask its staff in Discord if something looks wrong.
-        </p>
-      ) : null}
+      ) : (
+        <EmptyState mark="cases" title="A clean record">
+          Warnings, timeouts and bans you get here would show in this list.
+        </EmptyState>
+      )}
     </div>
   );
 }

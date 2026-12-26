@@ -16,8 +16,9 @@ import { Art } from "@/components/Art";
 import { BuildBox } from "@/components/BuildBox";
 import { DemoClip } from "@/components/DemoClip";
 import { DurationBar } from "@/components/DurationBar";
-import { Sparkline } from "@/components/insights/Sparkline";
+import { Chart } from "@/components/insights/Chart";
 import { Logo } from "@/components/Logo";
+import { SettingRow, SettingRows } from "@/components/SettingRow";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { BUILD_IDEAS } from "@/lib/build-prompt";
 import { getDb } from "@/lib/db";
@@ -26,6 +27,7 @@ import { LEGAL } from "@/lib/legal";
 import { publicMetrics } from "@/lib/public-metrics";
 import { SESSION_COOKIE } from "@/lib/session";
 import { currentTheme } from "@/lib/theme";
+import { SeatLine } from "./servers/[guildId]/rally/Seats";
 import "./landing.css";
 
 // The landing page's own faces, self-hosted at build time like the dashboard's (CSP font-src 'self').
@@ -184,42 +186,20 @@ const FAQ: { q: string; a: string }[] = [
 
 const COST_ANSWER = `Every module works on Free, for any number of servers, and everything a server needs to stay safe stays free. Pro adds your own look, higher limits and history for one server; Agency covers up to five you run. A new subscription can be refunded within ${LEGAL.refundDays} days, as the Refund Policy explains.`;
 
-/** The Insights shot: an example server's month, as the page's own stat tiles draw it. */
-const DEMO_STATS: {
-  label: string;
-  value: string;
-  delta?: number;
-  tone?: "go";
-  sub: string;
-  trend?: number[];
-}[] = [
-  {
-    label: "Messages",
-    value: "48,210",
-    delta: 18,
-    sub: "1,607 a day",
-    trend: [1210, 1340, 1290, 1480, 1420, 1610, 1580, 1720, 1690, 1850, 1810, 1960],
-  },
-  {
-    label: "Active members",
-    value: "1,284",
-    delta: 9,
-    sub: "Posted at least once · 312 a day",
-    trend: [980, 1010, 1040, 1020, 1090, 1110, 1150, 1140, 1190, 1220, 1250, 1284],
-  },
-  {
-    label: "Joined, net",
-    value: "+212",
-    tone: "go",
-    sub: "486 joined · 274 left",
-    trend: [22, 19, 25, 17, 21, 18, 16, 20, 15, 17, 14, 16],
-  },
-  {
-    label: "Stayed a week",
-    value: "64%",
-    sub: "311 of 486 who joined over a week ago",
-  },
+/** The Insights shot: a month on an example server, with the month before behind it. */
+const DEMO_STATS = [
+  { label: "Messages", value: "48,210", delta: 18, sub: "1,607 a day" },
+  { label: "Active members", value: "1,284", delta: 9, sub: "312 a day" },
+  { label: "Joined, net", value: "+212", sub: "486 joined · 274 left" },
 ];
+const DEMO_DAYS = [
+  1210, 1340, 1290, 1480, 1420, 1890, 1960, 1380, 1310, 1450, 1520, 1490, 2010, 2080, 1430, 1360,
+  1510, 1580, 1620, 2050, 2140, 1470, 1440, 1590, 1660, 1610, 2120, 2230, 1540, 1630,
+].map((value, i) => ({
+  label: `Day ${i + 1}`,
+  value,
+  before: Math.round(value * (0.8 + ((i * 7) % 5) * 0.03)),
+}));
 
 /** The Discord shot: real commands, as Discord's picker lists them after a "/". */
 const DEMO_COMMANDS: [name: string, what: string][] = [
@@ -776,27 +756,29 @@ export default async function Home({
                     {DEMO_STATS.map((t) => (
                       <div className="g-card stat-tile" key={t.label}>
                         <span className="stat-tile__label">{t.label}</span>
-                        <span className={`stat-tile__value${t.tone ? ` tone-${t.tone}` : ""}`}>
-                          {t.value}
-                        </span>
+                        <span className="stat-tile__value">{t.value}</span>
                         <span className="stat-tile__foot">
                           {t.delta ? (
-                            <span
-                              className={`stat-tile__delta ${t.delta > 0 ? "tone-go" : "tone-caution"}`}
-                            >
-                              {t.delta > 0 ? "▲" : "▼"} {Math.abs(t.delta)}%
-                            </span>
+                            <span className="stat-tile__delta tone-go">▲ {t.delta}%</span>
                           ) : null}
                           <span className="g-help">{t.sub}</span>
                         </span>
-                        {t.trend ? (
-                          <Sparkline
-                            values={t.trend}
-                            label={`${t.label} over the month, from ${t.trend[0]} to ${t.trend.at(-1)}`}
-                          />
-                        ) : null}
                       </div>
                     ))}
+                  </div>
+                  <div className="g-card">
+                    <div className="card-head">
+                      <h3 className="card-title">Messages</h3>
+                      <span className="g-help">Against the month before</span>
+                    </div>
+                    <Chart
+                      label="Example: messages by day over a month"
+                      points={DEMO_DAYS}
+                      names={{ value: "Messages", before: "Month before" }}
+                      kind="line"
+                      height={130}
+                      empty=""
+                    />
                   </div>
                 </div>
               </AppWindow>
@@ -856,28 +838,16 @@ export default async function Home({
               <div className="lp-pair">
                 <AppWindow path="Moderation" tint="cobalt">
                   <div className="lp-app lp-app--stack">
-                    <div className="g-card card-col">
-                      <div>
+                    <div className="g-card">
+                      <div className="card-head">
                         <h3 className="card-title">Escalation ladder</h3>
-                        <div className="g-help">
-                          Applied automatically when a member's active warnings reach a step. Undone
-                          warnings don't count.
-                        </div>
+                        <span className="g-btn g-btn--secondary g-btn--sm">Edit</span>
                       </div>
-                      <div className="ladder">
-                        <div className="ladder__step">
-                          <span className="mono">1–2 warnings</span>
-                          <span className="big">Recorded</span>
-                        </div>
-                        <div className="ladder__step">
-                          <span className="mono tone-caution">3 warnings in 24 h</span>
-                          <span className="big">Timeout 1 h</span>
-                        </div>
-                        <div className="ladder__step ladder__step--alert">
-                          <span className="mono tone-alert">5 warnings in 7 d</span>
-                          <span className="big">Ban</span>
-                        </div>
-                      </div>
+                      <SettingRows>
+                        <SettingRow name="1 or 2 warnings" value="Recorded" off />
+                        <SettingRow name="3 warnings in 24 hours" value="Timeout, 1 hour" />
+                        <SettingRow name="5 warnings in 7 days" value="Ban" />
+                      </SettingRows>
                     </div>
                   </div>
                 </AppWindow>
@@ -908,52 +878,44 @@ export default async function Home({
             visual={
               <AppWindow path="Groups and raids" tint="volt">
                 <div className="lp-app lp-app--stack">
-                  <article className="g-card lfg" aria-label="Example group">
-                    <div className="lfg__head">
-                      <div>
-                        <h3 className="card-title">Mythic+ 12 · Ara-Kara</h3>
-                        <div className="lfg__meta">io 2500+ · Thu, 9:30 PM</div>
+                  <article className="g-card raid" aria-label="Example group">
+                    <div className="raid__head">
+                      <div className="raid__what">
+                        <h3 className="raid__title">Mythic+ 12, Ara-Kara</h3>
+                        <p className="raid__facts">
+                          Starts in 38 min · #looking-for-group · host Taz
+                        </p>
+                        <p className="raid__note">io 2500+</p>
                       </div>
                       <span className="g-badge g-badge--accent">1 left</span>
                     </div>
-                    <ul className="seats">
-                      <li className="seat-row">
-                        <span className="g-label">Tank</span>
-                        <span className="seat-chips">
-                          <span className="seat">
-                            <span className="seat__mark">T</span>
-                            <span className="seat__name">Taz</span>
-                          </span>
-                        </span>
-                      </li>
-                      <li className="seat-row">
-                        <span className="g-label">Healer</span>
-                        <span className="seat-chips">
-                          <span className="seat">
-                            <span className="seat__mark">O</span>
-                            <span className="seat__name">ostara</span>
-                          </span>
-                        </span>
-                      </li>
-                      <li className="seat-row">
-                        <span className="g-label">DPS</span>
-                        <span className="seat-chips">
-                          <span className="seat">
-                            <span className="seat__mark">K</span>
-                            <span className="seat__name">kestrel</span>
-                          </span>
-                          <span className="seat">
-                            <span className="seat__mark">R</span>
-                            <span className="seat__name">ravn</span>
-                          </span>
-                          <span className="seat seat--open">1 open</span>
-                        </span>
-                      </li>
+                    <ul className="seat-lines">
+                      <SeatLine
+                        name="Tank"
+                        count={1}
+                        taken={1}
+                        people={[{ id: "1", name: "Taz", you: false }]}
+                      />
+                      <SeatLine
+                        name="Healer"
+                        count={1}
+                        taken={1}
+                        people={[{ id: "2", name: "ostara", you: false }]}
+                      />
+                      <SeatLine
+                        name="DPS"
+                        count={3}
+                        taken={2}
+                        people={[
+                          { id: "3", name: "kestrel", you: false },
+                          { id: "4", name: "ravn", you: false },
+                        ]}
+                      />
                     </ul>
-                    <div className="lfg__actions">
+                    <div className="raid__foot">
                       <span className="act-row">
                         <span className="g-input g-input--sm lp-fake-select">DPS</span>
-                        <span className="g-btn g-btn--secondary">Join</span>
+                        <span className="g-btn g-btn--secondary g-btn--sm">Join</span>
                       </span>
                     </div>
                   </article>

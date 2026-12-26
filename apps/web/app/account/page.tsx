@@ -9,9 +9,11 @@ import {
 } from "@garrison/db";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { EmptyState } from "@/components/EmptyState";
 import { GameMark, linkDetail, providerLabel } from "@/components/GameMark";
 import { MemberAvatar } from "@/components/MemberAvatar";
 import { PageTabs, TabPanel } from "@/components/PageTabs";
+import { RecordSheet } from "@/components/RecordSheet";
 import { Topbar } from "@/components/Topbar";
 import { WOW_FLAVORS, WOW_REGIONS } from "@/lib/barracks";
 import { battlenetConfigured } from "@/lib/battlenet";
@@ -180,12 +182,10 @@ export default async function AccountPage({
                   ))}
                 </ul>
               ) : (
-                <div className="empty-block">
-                  <p>
-                    Nothing linked yet. Discord Connections brings in everything you've already
-                    connected there, in one go.
-                  </p>
-                </div>
+                <EmptyState mark="accounts" title="No games linked yet" headingLevel={3} compact>
+                  Discord Connections brings in everything you've already connected there, in one
+                  go.
+                </EmptyState>
               )}
               <p className="account-foot g-help">
                 A server sees these only after you run /link there. See which ones on{" "}
@@ -222,7 +222,7 @@ export default async function AccountPage({
                   </p>
                   <div className="field-row">
                     <label className="g-field" htmlFor="flavor">
-                      <span>Version</span>
+                      <span className="field-label">Version</span>
                       <select className="g-input" id="flavor" name="flavor" defaultValue="retail">
                         {Object.entries(WOW_FLAVORS).map(([k, f]) => (
                           <option key={k} value={k}>
@@ -232,7 +232,7 @@ export default async function AccountPage({
                       </select>
                     </label>
                     <label className="g-field" htmlFor="region">
-                      <span>Region</span>
+                      <span className="field-label">Region</span>
                       <select className="g-input" id="region" name="region" defaultValue="us">
                         {WOW_REGIONS.map((r) => (
                           <option key={r} value={r}>
@@ -315,55 +315,76 @@ export default async function AccountPage({
                   })}
                 </ul>
               ) : (
-                <div className="empty-block">
-                  <p>
-                    None of your servers has Garrison yet, or you joined one after signing in. Sign
-                    out and in again to refresh the list.
-                  </p>
-                </div>
+                <EmptyState mark="server" title="No servers with Garrison" headingLevel={3} compact>
+                  Joined one after signing in? Sign out and in again to refresh the list.
+                </EmptyState>
               )}
             </section>
 
             {rankForms.length ? (
-              <section className="g-card card-col" id="rank-cards" aria-labelledby="rank-title">
-                <h2 className="card-title" id="rank-title">
-                  Rank card details <span className="count">{rankForms.length}</span>
-                </h2>
-                <p className="g-help">
-                  What these servers' rank cards show about you, the same as /rankcard in Discord.
-                  Your space in each server shows the card as you type.
-                </p>
-                {rankForms.map((r) => (
-                  <form
-                    className="card-col rank-details"
-                    action={saveMyRankDetails}
-                    key={r.guildId}
-                    id={`card-${r.guildId}`}
-                  >
-                    <input type="hidden" name="guildId" value={r.guildId} />
-                    <strong>{r.guildName}</strong>
-                    <div className="field-row">
-                      {r.fields.map((f) => (
-                        <label className="g-field" key={f.id} htmlFor={`${r.guildId}-${f.id}`}>
-                          <span>{f.label}</span>
-                          <input
-                            className="g-input"
-                            id={`${r.guildId}-${f.id}`}
-                            name={`f_${f.id}`}
-                            defaultValue={r.answers[f.id] ?? ""}
-                            placeholder={f.hint ?? undefined}
-                            maxLength={RANK_CARD_LIMITS.value}
-                          />
-                        </label>
-                      ))}
-                    </div>
-                    <div className="form-foot">
-                      <button type="submit" className="g-btn g-btn--secondary">
-                        Save for {r.guildName}
-                      </button>
-                    </div>
-                  </form>
-                ))}
+              <section className="g-card" id="rank-cards" aria-labelledby="rank-title">
+                <div className="card-head">
+                  <h2 className="card-title" id="rank-title">
+                    Rank card details <span className="count">{rankForms.length}</span>
+                  </h2>
+                  <span className="g-help">The same as /rankcard in Discord.</span>
+                </div>
+                <ul className="play-rows">
+                  {rankForms.map((r) => {
+                    const filled = r.fields.flatMap((f) => r.answers[f.id] ?? []);
+                    return (
+                      <li className="play-row" key={r.guildId} id={`card-${r.guildId}`}>
+                        <span className="rec-row__text">
+                          <span className="rec-row__name">{r.guildName}</span>
+                          <span className="rec-row__detail">
+                            {filled.length ? filled.join(" · ") : "Nothing filled in yet"}
+                          </span>
+                        </span>
+                        <RecordSheet
+                          id={`rank-${r.guildId}`}
+                          title={`Your card in ${r.guildName}`}
+                          about="What this server's rank card shows about you."
+                          button={{ label: filled.length ? "Edit" : "Fill in", small: true }}
+                          triggerLabel={`Edit your card in ${r.guildName}`}
+                          foot={
+                            <button
+                              type="submit"
+                              form={`rank-${r.guildId}-form`}
+                              className="g-btn g-btn--primary"
+                            >
+                              Save details
+                            </button>
+                          }
+                        >
+                          <form
+                            className="sheet-form"
+                            action={saveMyRankDetails}
+                            id={`rank-${r.guildId}-form`}
+                          >
+                            <input type="hidden" name="guildId" value={r.guildId} />
+                            {r.fields.map((f) => (
+                              <label
+                                className="g-field"
+                                key={f.id}
+                                htmlFor={`${r.guildId}-${f.id}`}
+                              >
+                                <span className="field-label">{f.label}</span>
+                                <input
+                                  className="g-input"
+                                  id={`${r.guildId}-${f.id}`}
+                                  name={`f_${f.id}`}
+                                  defaultValue={r.answers[f.id] ?? ""}
+                                  placeholder={f.hint ?? undefined}
+                                  maxLength={RANK_CARD_LIMITS.value}
+                                />
+                              </label>
+                            ))}
+                          </form>
+                        </RecordSheet>
+                      </li>
+                    );
+                  })}
+                </ul>
               </section>
             ) : null}
           </TabPanel>
@@ -603,16 +624,27 @@ export default async function AccountPage({
                 <a href={`mailto:${LEGAL.contact}`}>{LEGAL.contact}</a> from the Discord account
                 it's about. We answer within 30 days.
               </p>
-              <details className="confirm">
-                <summary className="confirm__toggle g-btn g-btn--danger">Erase my data…</summary>
-                <form action={eraseMine} className="acct-erase__confirm">
-                  <input type="hidden" name="confirm" value="erase" />
-                  <p>This can't be undone. You'll need to link your games again.</p>
-                  <button type="submit" className="g-btn g-btn--danger">
-                    Yes, erase it and sign me out
-                  </button>
-                </form>
-              </details>
+              <div>
+                <RecordSheet
+                  id="erase-ask"
+                  title="Erase your data?"
+                  about="This can't be undone."
+                  button={{ label: "Erase my data" }}
+                  foot={
+                    <button type="submit" form="erase-form" className="g-btn g-btn--danger">
+                      Erase it and sign me out
+                    </button>
+                  }
+                >
+                  <form action={eraseMine} id="erase-form">
+                    <input type="hidden" name="confirm" value="erase" />
+                    <p>
+                      Your linked games, what servers saw of them, your rank card details and your
+                      saved birthdays go for good. You'd need to link your games again.
+                    </p>
+                  </form>
+                </RecordSheet>
+              </div>
             </section>
           </TabPanel>
         </div>

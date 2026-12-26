@@ -3333,14 +3333,12 @@ form[data-locked] .seg__opt:has(input:disabled) {
   gap: var(--space-2);
   min-width: 0;
 }
-.member-board,
-.member-record {
+.member-board {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.member-board__row,
-.member-record__row {
+.member-board__row {
   display: grid;
   align-items: center;
   gap: var(--space-3);
@@ -3373,22 +3371,6 @@ form[data-locked] .seg__opt:has(input:disabled) {
 .member-board__you {
   padding: 10px var(--space-4) var(--space-4);
 }
-.member-record__row {
-  grid-template-columns: 56px auto minmax(0, 1fr) auto;
-}
-.member-record__why {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  min-width: 0;
-}
-.member-record__row.is-undone .member-record__why {
-  color: var(--text-muted);
-}
-.member-record__when {
-  font-size: 13px;
-}
 @media (max-width: 720px) {
   .member-card {
     grid-template-columns: minmax(0, 1fr);
@@ -3403,15 +3385,6 @@ form[data-locked] .seg__opt:has(input:disabled) {
   }
   .member-board__lv {
     display: none;
-  }
-  .member-record__row {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-  .member-record__n {
-    display: none;
-  }
-  .member-record__when {
-    grid-column: 1 / -1;
   }
 }
 
@@ -7396,6 +7369,13 @@ html:has(.palette[open]) {
     overflow: visible;
     white-space: normal;
   }
+  .console .main .page-head:has(.head-state):has(h1.own-name) {
+    flex-wrap: wrap;
+  }
+  .console .main .page-head:has(.head-state):has(h1.own-name) > div:first-child {
+    position: static;
+    flex-basis: 100%;
+  }
 }
 
 /* === Phase 5: gaming ====================================================================== */
@@ -8042,4 +8022,158 @@ html:has(.palette[open]) {
 .qm-chat__choices--start {
   justify-content: center;
   padding-left: 0;
+}
+
+/* --- Revamp phase 8: what members and visitors see ------------------------------------------ */
+/* A row with its own buttons: a group to join, a raid to answer, a card to fill in. */
+.play-rows {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.play-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  min-height: 60px;
+  padding: 10px 0;
+}
+.play-row + .play-row {
+  border-top: 1px solid var(--line);
+}
+.play-row > .rec-row__text {
+  flex: 1 1 240px;
+}
+.play-seats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.play-seat {
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+.play-seat__n {
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.play-seat.is-full .play-seat__n {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.role-pick {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.role-pick > legend {
+  margin-bottom: 8px;
+}
+.role-pick__item {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+.role-pick__item:has(:checked) {
+  border-color: var(--id, var(--accent-strong));
+  background: color-mix(in srgb, var(--id, var(--accent)) 10%, var(--surface));
+}
+.role-pick__item:has(:disabled) {
+  color: var(--text-muted);
+  cursor: default;
+}
+.role-pick__n {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The shop: a tile for each thing, its price and Buy at the foot. */
+.shop-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.shop-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.shop-tile__emoji {
+  margin-bottom: 4px;
+  font-size: 28px;
+  line-height: 34px;
+}
+.shop-tile__name {
+  overflow-wrap: anywhere;
+}
+.shop-tile__what {
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+.shop-tile__foot {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  margin-top: auto;
+  padding-top: var(--space-3);
+}
+.shop-tile__price {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Pages with one job (appeal, verify): a column in the middle, not a strip on the left. */
+.shell--narrow {
+  display: block;
+}
+.shell--narrow > .main {
+  max-width: 680px;
+  margin-inline: auto;
+}
+
+/* The public page's face: the server's name, words and Join in one card. */
+.public-server__head > .public-server__about {
+  flex-basis: 100%;
+}
+.public-board__row {
+  align-items: center;
+}
+
+/* Status: three blocks close together, not spread like the landing's sections. */
+.status-page {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+  padding-top: var(--space-8);
+}
+.status-page > .section-head {
+  margin-bottom: var(--space-2);
+}
+
+/* A form that is only its button needs no line above it. */
+.form-foot--alone {
+  padding-top: 0;
+  border-top: 0;
 }

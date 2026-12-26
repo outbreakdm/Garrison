@@ -7,6 +7,7 @@ import {
   getRanksSettings,
   getSharedLinks,
   levelForXp,
+  memberMessagesPerDay,
   rankCardForPlan,
   rankDetailLines,
   readRankCard,
@@ -14,6 +15,9 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { GameMark, linkDetail, providerLabel } from "@/components/GameMark";
+import { Chart } from "@/components/insights/Chart";
+import { MemberAvatar } from "@/components/MemberAvatar";
+import { dayPoints } from "@/lib/chart-days";
 import { getDb } from "@/lib/db";
 import { readFlash } from "@/lib/flash";
 import { memberSpace } from "@/lib/member";
@@ -45,13 +49,14 @@ export default async function YouPage({ params }: { params: Promise<{ guildId: s
     );
 
   const db = await getDb();
-  const [settings, plan, rank, answers, links, board, flash] = await Promise.all([
+  const [settings, plan, rank, answers, links, board, perDay, flash] = await Promise.all([
     getRanksSettings(db, guild.id),
     getGuildPlan(db, guild.id),
     getMemberRank(db, guild.id, session.userId),
     getRankDetails(db, guild.id, session.userId),
     getSharedLinks(db, guild.id, session.userId).catch(() => []),
     getLeaderboard(db, guild.id, 10),
+    memberMessagesPerDay(db, guild.id, session.userId, 30),
     readFlash(),
   ]);
   const style = rankCardForPlan(readRankCard(settings.card), entitlements(plan));
@@ -83,7 +88,7 @@ export default async function YouPage({ params }: { params: Promise<{ guildId: s
           <h1>You</h1>
           <p>
             {rank
-              ? `Level ${lv.level}, ${xp.toLocaleString("en-US")} XP, number ${rank.position} in this server.`
+              ? `Number ${rank.position} in this server, ${(lv.needed - lv.intoLevel).toLocaleString("en-US")} XP from level ${lv.level + 1}.`
               : "No XP here yet. Talking in the server earns it, once a minute at most."}
           </p>
         </div>
@@ -118,6 +123,23 @@ export default async function YouPage({ params }: { params: Promise<{ guildId: s
             <Link href="/account">Change them on Account</Link>.
           </p>
         ) : null}
+      </section>
+
+      <section className="g-card" aria-labelledby="active-title">
+        <div className="card-head">
+          <h2 className="card-title" id="active-title">
+            Your messages
+          </h2>
+          <span className="g-help">
+            {perDay.reduce((a, b) => a + b, 0).toLocaleString("en-US")} in the last 30 days
+          </span>
+        </div>
+        <Chart
+          label="Your messages by day, last 30 days"
+          points={dayPoints(perDay, (value) => ({ value }))}
+          names={{ value: "Messages" }}
+          empty="Each day you talk here shows as a bar."
+        />
       </section>
 
       <section className="g-card table-card" id="accounts-here" aria-labelledby="here-title">
@@ -170,7 +192,8 @@ export default async function YouPage({ params }: { params: Promise<{ guildId: s
               return (
                 <li key={r.userId} className={me ? "member-board__row is-me" : "member-board__row"}>
                   <span className="member-board__n">{i + 1}</span>
-                  <span className="member-board__name">
+                  <span className="member-board__name who">
+                    <MemberAvatar name={r.username || "Member"} src={null} />
                     {me ? "You" : r.username || `Member ${r.userId.slice(-4)}`}
                   </span>
                   <span className="member-board__lv">Level {l.level}</span>

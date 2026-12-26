@@ -1,6 +1,6 @@
 # Revamp v3: the whole dashboard, at the level of PeakBot's December update
 
-Written 2026-12-26, approved the same day. Phases 0 to 7 are done; phase 8 is next. Builds on `PEAK_REVIEW_2026-12.md` (what we
+Written 2026-12-26, approved the same day. Phases 0 to 8 are done (not deployed). Builds on `PEAK_REVIEW_2026-12.md` (what we
 saw) and replaces its build order. The rule stands: match how well it's made, never PeakBot's
 brand, words, art or exact pages.
 
@@ -92,7 +92,7 @@ The popup (`EditSheet`), the setting row (`SettingRow`), and Settings, rewards a
 | Plan, Pro panels | Free servers can open Pro popups and look, with a banner saying nothing runs until upgrade |
 | Help, search, server list, first setup | New shell, cards and ghost states |
 
-### 8. Pages members and visitors see
+### 8. Pages members and visitors see (done)
 | Page | Change |
 |---|---|
 | Member pages (home, You, record, wallet), Account | New shell, chart of their XP, rank card first |

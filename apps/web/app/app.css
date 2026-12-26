@@ -368,9 +368,6 @@ a.topbar__help:hover {
 .health-row .g-badge {
   flex: none;
 }
-.status {
-  padding-top: var(--space-8);
-}
 .uptime-bars {
   display: flex;
   gap: 3px;
@@ -403,23 +400,6 @@ a.topbar__help:hover {
 }
 
 /* Watch: escalation ladder */
-.ladder {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: var(--space-3);
-}
-.ladder__step {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-3);
-  border: 1px solid transparent;
-  border-radius: var(--radius-md);
-  background: var(--surface-raised);
-}
-.ladder__step--alert {
-  border-color: var(--alert);
-}
 .tone-caution {
   color: var(--caution);
 }
@@ -2121,101 +2101,6 @@ a.server-tile .server-tile__foot {
 
 /* --- Rally: groups and raids, read like the cards players know from Discord ------ */
 
-.lfg {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-.lfg__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-.lfg__meta {
-  margin-top: 2px;
-  color: var(--text-muted);
-  font: 400 13px / 18px var(--font-mono);
-}
-.seats {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.seat-row {
-  display: grid;
-  grid-template-columns: minmax(64px, auto) minmax(0, 1fr);
-  gap: var(--space-3);
-  align-items: start;
-}
-.seat-row > .g-label {
-  padding-top: 6px;
-}
-.seat-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.seat {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 100%;
-  min-height: 28px;
-  padding: 3px 10px 3px 4px;
-  border: 1px solid color-mix(in srgb, var(--accent-strong) 60%, var(--line));
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
-  color: var(--text);
-  font-size: 13px;
-  line-height: 20px;
-}
-.seat__mark {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 20px;
-  height: 20px;
-  border-radius: var(--radius-mark);
-  background: var(--accent);
-  color: var(--accent-ink);
-  font: 700 11px / 1 var(--font-display);
-}
-.seat__name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.seat--open {
-  padding-left: 10px;
-  border: 1px dashed var(--line);
-  background: none;
-  color: var(--text-muted);
-}
-.seat--you {
-  border-color: var(--accent-strong);
-  font-weight: 600;
-}
-.lfg__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  align-items: center;
-  justify-content: space-between;
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--line);
-}
-.lfg__actions > .act-row {
-  flex: 1 1 240px;
-  flex-wrap: nowrap;
-}
-.lfg__actions .act-row .g-input {
-  flex: 0 1 180px;
-  width: auto;
-  min-width: 0;
-}
 .you-line {
   display: flex;
   align-items: center;
@@ -2692,7 +2577,6 @@ form[data-pending] [aria-busy="true"]::after {
 
 /* Arrivals: a player who joins, a raid signup, a new request row. On a live
    refresh only what changed is new, so only that animates. */
-.seat,
 .g-table tbody tr {
   animation: fade-in 0.3s var(--ease-out) both;
 }

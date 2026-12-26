@@ -6,6 +6,7 @@ import {
   giveawayEntries,
   giveaways,
   ledgerEvents,
+  memberActivityDaily,
   modCases,
   opsEvents,
   opsSignups,
@@ -50,12 +51,16 @@ export async function giveawayEntriesPerDay(
 /** Ways members earn. Staff giving coins and members paying each other aren't earning. */
 const EARNED = ["chat", "voice", "daily", "level", "vote"];
 
-/** Coins earned by taking part and spent in the shop (less what was refunded that day). */
+/**
+ * Coins earned by taking part and spent in the shop (less what was refunded that day), by the
+ * whole server or by one member.
+ */
 export async function coinsPerDay(
   db: Db,
   guildId: string,
   days: number,
   now = new Date(),
+  userId?: string,
 ): Promise<{ earned: number; spent: number }[]> {
   const first = firstDay(days, now);
   const amount = economyLedger.amount;
@@ -66,7 +71,13 @@ export async function coinsPerDay(
       spent: sql<string>`coalesce(-sum(${amount}) filter (where ${economyLedger.source} in ('buy', 'refund')), 0)`,
     })
     .from(economyLedger)
-    .where(and(eq(economyLedger.guildId, guildId), gte(economyLedger.at, new Date(first * DAY))))
+    .where(
+      and(
+        eq(economyLedger.guildId, guildId),
+        gte(economyLedger.at, new Date(first * DAY)),
+        userId ? eq(economyLedger.userId, userId) : undefined,
+      ),
+    )
     .groupBy(sql`1`);
   return fill(
     days,
@@ -269,4 +280,29 @@ export async function applicationCounts(db: Db, guildId: string) {
     .groupBy(applications.status);
   const of = (s: string) => rows.find((r) => r.status === s)?.n ?? 0;
   return { waiting: of("waiting"), accepted: of("accepted"), declined: of("declined") };
+}
+
+/** One member's own messages by day, for their page. Kept 35 days, so ask for 30. */
+export async function memberMessagesPerDay(
+  db: Db,
+  guildId: string,
+  userId: string,
+  days: number,
+  now = new Date(),
+): Promise<number[]> {
+  const first = firstDay(days, now);
+  const rows = await db
+    .select({
+      day: sql<number>`(${memberActivityDaily.day} - date '1970-01-01')::int`,
+      n: memberActivityDaily.messages,
+    })
+    .from(memberActivityDaily)
+    .where(
+      and(
+        eq(memberActivityDaily.guildId, guildId),
+        eq(memberActivityDaily.userId, userId),
+        gte(memberActivityDaily.day, new Date(first * DAY).toISOString().slice(0, 10)),
+      ),
+    );
+  return fill(days, first, rows, { n: 0 }).map((r) => r.n);
 }

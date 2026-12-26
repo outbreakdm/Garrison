@@ -807,7 +807,7 @@ button.lp-btn {
 
 /* Insights shot: the dashboard's own stat tiles, three across. */
 .lp-stats {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 /* "Run it from Discord": Discord's command picker over the message box. */

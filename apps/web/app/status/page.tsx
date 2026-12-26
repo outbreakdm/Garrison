@@ -25,7 +25,7 @@ export default async function StatusPage() {
           Home
         </Link>
       </header>
-      <main className="landing__main status">
+      <main className="landing__main status-page">
         <div className="section-head">
           <h1>
             {m
@@ -84,7 +84,9 @@ export default async function StatusPage() {
               </div>
             </section>
             <div className="g-card card-col">
-              <h2 className="card-title">Last 30 days</h2>
+              <div className="card-head">
+                <h2 className="card-title">Last 30 days</h2>
+              </div>
               {m.days.length === 0 ? (
                 <p className="muted">
                   No history yet. Each day fills in once Garrison has checked in on it.

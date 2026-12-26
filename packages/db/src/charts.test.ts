@@ -8,6 +8,7 @@ import {
   coinsPerDay,
   giveawayEntriesPerDay,
   ledgerByDay,
+  memberMessagesPerDay,
   raidFill,
   starredPerDay,
   topSuggestions,
@@ -20,6 +21,7 @@ import {
   giveawayEntries,
   giveaways,
   ledgerEvents,
+  memberActivityDaily,
   modCases,
   opsEvents,
   opsSignups,
@@ -95,7 +97,29 @@ describe("what the module pages chart", () => {
       { earned: 0, spent: 0 },
       { earned: 0, spent: 0 },
     ]);
+    // A member's own page: only theirs.
+    expect(await coinsPerDay(db, "701", 1, now, "nobody")).toEqual([{ earned: 0, spent: 0 }]);
     expect(await coinsPerDay(db, "702", 1, now)).toEqual([{ earned: 0, spent: 0 }]);
+  });
+
+  it("counts one member's own messages by day, nobody else's", async () => {
+    const day = (guildId: string, userId: string, d: string, messages: number) => ({
+      guildId,
+      userId,
+      day: on(d).toISOString().slice(0, 10),
+      messages,
+    });
+    await db
+      .insert(memberActivityDaily)
+      .values([
+        day("701", "5", "09", 4),
+        day("701", "5", "10", 7),
+        day("701", "6", "10", 90),
+        day("702", "5", "10", 30),
+      ]);
+    const now = on("10");
+    expect(await memberMessagesPerDay(db, "701", "5", 3, now)).toEqual([0, 4, 7]);
+    expect(await memberMessagesPerDay(db, "701", "7", 2, now)).toEqual([0, 0]);
   });
 
   it("counts starred messages by day with their stars", async () => {

@@ -2227,3 +2227,11 @@ Decided (2026-11-12, owner):
   desktop and phone, both themes and as a viewer; not tried: finding a person by name (the test
   Discord has no search), changing Garrison's profile, undoing a build or applying a template for
   real. Next: phase 8, member pages, account, sign-in and the landing pictures.
+- 2026-12-26: Dashboard revamp phase 8, the last (not deployed): pages members and visitors see. A
+  member's page has their rank card first, then their own messages by day (XP isn't kept by day, so
+  it isn't charted). Wallet: a chart of coins earned and spent, the shop as tiles, Buy asks in a
+  popup. Groups and raids: a row each with the room left per role, joining and answering in a popup.
+  Record: each case opens. Account: rank card details and erasing data in popups. Appeal and verify
+  are one centred column, and "nothing to appeal" no longer looks like an error. Public page and
+  status tidied. The landing's Insights, ladder and group pictures are drawn from the new dashboard.
+  Still to do: the four "Watch it work" videos show the old dashboard and need re-recording.

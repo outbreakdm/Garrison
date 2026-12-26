@@ -52,7 +52,7 @@ export function MemberCardForm({
           <input type="hidden" name="guildId" value={guildId} />
           {asked.map((f) => (
             <label className="g-field" htmlFor={`card-${f.id}`} key={f.id}>
-              <span>{f.label}</span>
+              <span className="field-label">{f.label}</span>
               <input
                 className="g-input"
                 id={`card-${f.id}`}

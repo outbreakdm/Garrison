@@ -1,5 +1,6 @@
 import {
   coinNumber,
+  coinsPerDay,
   ECONOMY_LIMITS,
   entitlements,
   getEconomy,
@@ -12,7 +13,12 @@ import {
 } from "@garrison/db";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { EmptyState } from "@/components/EmptyState";
 import { formatTime } from "@/components/format";
+import { Chart } from "@/components/insights/Chart";
+import { ListRow, ListRows } from "@/components/ListRow";
+import { RecordSheet } from "@/components/RecordSheet";
+import { dayPoints } from "@/lib/chart-days";
 import { getDb } from "@/lib/db";
 import { listGuildRoles } from "@/lib/discord";
 import { readFlash } from "@/lib/flash";
@@ -50,13 +56,14 @@ export default async function WalletPage({ params }: { params: Promise<{ guildId
   const { session, guild, show } = await memberSpace(guildId);
   if (!show.wallet) notFound();
   const db = await getDb();
-  const [config, plan, wallet, history, bought, roles, flash] = await Promise.all([
+  const [config, plan, wallet, history, bought, roles, perDay, flash] = await Promise.all([
     getEconomy(db, guild.id),
     getGuildPlan(db, guild.id),
     getWallet(db, guild.id, session.userId),
     listLedger(db, guild.id, { userId: session.userId, limit: 20 }),
     listPurchases(db, guild.id, { userId: session.userId, limit: 20 }),
     listGuildRoles(guild.id).catch(() => []),
+    coinsPerDay(db, guild.id, 30, new Date(), session.userId),
     readFlash(),
   ]);
   const rank = await walletRank(db, guild.id, wallet.balance);
@@ -112,120 +119,143 @@ export default async function WalletPage({ params }: { params: Promise<{ guildId
         ) : null}
       </section>
 
-      <section className="g-card card-col" aria-labelledby="shop-title">
-        <h2 className="card-title" id="shop-title">
-          Shop
-        </h2>
-        {items.length ? (
-          <ul className="shop-list">
+      <section className="g-card" aria-labelledby="coins-title">
+        <div className="card-head">
+          <h2 className="card-title" id="coins-title">
+            Earned and spent
+          </h2>
+          <span className="g-help">Last 30 days</span>
+        </div>
+        <Chart
+          label="Your coins earned and spent by day, last 30 days"
+          points={dayPoints(perDay, (d) => ({ value: d.earned, down: d.spent }))}
+          names={{ value: "Earned", down: "Spent" }}
+          empty="Coins you earn show here, a bar a day."
+        />
+      </section>
+
+      {items.length ? (
+        <section className="card-col" aria-labelledby="shop-title">
+          <h2 className="card-title" id="shop-title">
+            Shop
+          </h2>
+          <ul className="shop-tiles">
             {items.map((item) => {
-              const short = item.price > wallet.balance;
+              const short = item.price - wallet.balance;
+              const what =
+                item.kind === "role"
+                  ? `The @${roleName.get(item.roleId ?? "") ?? "role"} role${item.hours ? ` for ${item.hours} hours` : ""}`
+                  : "Handed over by staff";
               return (
-                <li key={item.id} className="shop-list__item">
-                  <span className="shop-list__emoji" aria-hidden="true">
+                <li key={item.id} className="g-card shop-tile">
+                  <span className="shop-tile__emoji" aria-hidden="true">
                     {item.emoji && !item.emoji.startsWith("<") ? item.emoji : "◆"}
                   </span>
-                  <span className="shop-list__what">
-                    <strong>{item.name}</strong>
-                    <span className="muted">
-                      {item.kind === "role"
-                        ? `The @${roleName.get(item.roleId ?? "") ?? "role"} role${item.hours ? ` for ${item.hours} hours` : ""}`
-                        : "Handed over by staff"}
-                      {item.description ? ` · ${item.description}` : ""}
-                    </span>
+                  <strong className="shop-tile__name">{item.name}</strong>
+                  <span className="shop-tile__what">
+                    {what}
+                    {item.description ? `. ${item.description}` : ""}
                   </span>
-                  <span className="shop-list__price">{money(config.currency, item.price)}</span>
-                  <form action={buyFromShop} className="shop-list__buy">
-                    <input type="hidden" name="guildId" value={guild.id} />
-                    <input type="hidden" name="itemId" value={item.id} />
-                    {item.question ? (
-                      <label className="g-field">
-                        <span className="sr-only">{item.question}</span>
-                        <input
-                          className="g-input"
-                          name="answer"
-                          required
-                          maxLength={ECONOMY_LIMITS.answer}
-                          placeholder={item.question}
-                          disabled={short}
-                        />
-                      </label>
-                    ) : null}
-                    <button
-                      type="submit"
-                      className="g-btn g-btn--secondary g-btn--sm"
-                      disabled={short}
-                      title={short ? "Not enough yet" : undefined}
+                  <span className="shop-tile__foot">
+                    <span className="shop-tile__price">{money(config.currency, item.price)}</span>
+                    <RecordSheet
+                      id={`buy-${item.id}`}
+                      title={`Buy ${item.name}?`}
+                      about={what}
+                      triggerLabel={`Buy ${item.name}`}
+                      button={{
+                        label: "Buy",
+                        small: true,
+                        disabled:
+                          short > 0 ? `${money(config.currency, short)} more needed` : undefined,
+                      }}
+                      foot={
+                        <button
+                          type="submit"
+                          form={`buy-${item.id}-form`}
+                          className="g-btn g-btn--primary"
+                        >
+                          Buy for {money(config.currency, item.price)}
+                        </button>
+                      }
                     >
-                      Buy
-                    </button>
-                  </form>
+                      <form action={buyFromShop} id={`buy-${item.id}-form`} className="sheet-form">
+                        <input type="hidden" name="guildId" value={guild.id} />
+                        <input type="hidden" name="itemId" value={item.id} />
+                        {item.question ? (
+                          <label className="g-field" htmlFor={`answer-${item.id}`}>
+                            <span className="field-label">{item.question}</span>
+                            <input
+                              className="g-input"
+                              id={`answer-${item.id}`}
+                              name="answer"
+                              required
+                              maxLength={ECONOMY_LIMITS.answer}
+                            />
+                          </label>
+                        ) : null}
+                        <p>
+                          You have {money(config.currency, wallet.balance)}, and{" "}
+                          {money(config.currency, Math.max(0, -short))} left after this.
+                        </p>
+                      </form>
+                    </RecordSheet>
+                  </span>
                 </li>
               );
             })}
           </ul>
-        ) : (
-          <p className="g-help">The shop is empty for now.</p>
-        )}
-      </section>
-
-      {bought.length ? (
-        <section className="g-card card-col" aria-labelledby="bought-title">
-          <h2 className="card-title" id="bought-title">
-            What you bought
-          </h2>
-          <ul className="shop-list">
-            {bought.map((p) => (
-              <li key={p.id} className="shop-list__item">
-                <span className="shop-list__what">
-                  <strong>{p.itemName}</strong>
-                  <span className="muted">
-                    {STATUS[p.status] ?? p.status}
-                    {p.expiresAt && p.status === "done"
-                      ? ` · until ${formatTime(p.expiresAt)}`
-                      : ""}
-                  </span>
-                </span>
-                <span className="shop-list__price">{money(config.currency, p.price)}</span>
-              </li>
-            ))}
-          </ul>
         </section>
       ) : null}
 
-      <section className="g-card table-card" aria-labelledby="history-title">
-        <div className="table-card__head">
-          <h2 className="card-title" id="history-title">
-            History
-          </h2>
-        </div>
-        {history.length ? (
-          <ul className="rich-list">
-            {history.map((l) => (
-              <li key={l.id}>
-                <span className={`rich-list__place ${l.amount > 0 ? "tone-go" : "tone-caution"}`}>
-                  {l.amount > 0 ? "+" : "−"}
-                </span>
-                <span className="rich-list__name">
-                  {SOURCE[l.source] ?? l.source}
-                  {l.actorName && (l.source === "pay_in" || l.source === "pay_out")
-                    ? ` ${l.actorName}`
-                    : ""}
-                  {l.reason ? ` · ${l.reason}` : ""}
-                  <span className="muted"> · {formatTime(l.at)}</span>
-                </span>
-                <span className="rich-list__amount">
-                  {money(config.currency, Math.abs(l.amount))}
-                </span>
-              </li>
+      {bought.length ? (
+        <section className="g-card" aria-labelledby="bought-title">
+          <div className="card-head">
+            <h2 className="card-title" id="bought-title">
+              What you bought
+            </h2>
+          </div>
+          <ListRows>
+            {bought.map((p) => (
+              <ListRow
+                key={p.id}
+                name={p.itemName}
+                detail={`${STATUS[p.status] ?? p.status}${p.expiresAt && p.status === "done" ? ` · until ${formatTime(p.expiresAt)}` : ""}`}
+                meta={money(config.currency, p.price)}
+              />
             ))}
-          </ul>
-        ) : (
-          <p className="g-help table-card__foot">
-            Nothing yet. Coins you earn and spend show here.
-          </p>
-        )}
-      </section>
+          </ListRows>
+        </section>
+      ) : null}
+
+      {history.length ? (
+        <section className="g-card" aria-labelledby="history-title">
+          <div className="card-head">
+            <h2 className="card-title" id="history-title">
+              History
+            </h2>
+          </div>
+          <ListRows>
+            {history.map((l) => (
+              <ListRow
+                key={l.id}
+                name={`${SOURCE[l.source] ?? l.source}${l.actorName && (l.source === "pay_in" || l.source === "pay_out") ? ` ${l.actorName}` : ""}`}
+                detail={`${l.reason ? `${l.reason} · ` : ""}${formatTime(l.at)}`}
+                meta={
+                  <span className={l.amount > 0 ? "tone-go" : undefined}>
+                    {l.amount > 0 ? "+" : "−"}
+                    {money(config.currency, Math.abs(l.amount))}
+                  </span>
+                }
+              />
+            ))}
+          </ListRows>
+        </section>
+      ) : (
+        <EmptyState mark="log" title="Nothing in your history yet">
+          Coins you earn and spend show here.
+        </EmptyState>
+      )}
     </div>
   );
 }

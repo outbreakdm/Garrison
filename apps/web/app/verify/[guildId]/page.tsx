@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { DiscordMarkdown } from "@/components/cards/markdown";
+import { EmptyState } from "@/components/EmptyState";
 import { Topbar } from "@/components/Topbar";
 import { getDb } from "@/lib/db";
 import { isGuildMember } from "@/lib/discord";
@@ -44,7 +45,7 @@ export default async function VerifyPage({ params }: { params: Promise<{ guildId
         theme={await currentTheme()}
         back={`/verify/${guild.id}`}
       />
-      <main className="shell">
+      <main className="shell shell--narrow">
         <div className="main appeal">
           <div className="page-head">
             <div>
@@ -110,7 +111,13 @@ export default async function VerifyPage({ params }: { params: Promise<{ guildId
                   <div className="cf-turnstile" data-sitekey={siteKey} />
                 </>
               ) : null}
-              <div className="form-foot">
+              <div
+                className={
+                  settings.intro || settings.questions.length || siteKey
+                    ? "form-foot"
+                    : "form-foot form-foot--alone"
+                }
+              >
                 <button type="submit" className="g-btn g-btn--primary">
                   {settings.questions.length ? "Send my answers" : "Verify me"}
                 </button>
@@ -122,9 +129,9 @@ export default async function VerifyPage({ params }: { params: Promise<{ guildId
               </div>
             </form>
           ) : (
-            <p className="notice" role="status">
-              Join {guild.name} in Discord first, then come back here.
-            </p>
+            <EmptyState mark="server" title={`Join ${guild.name} first`}>
+              Open the server's invite in Discord, then come back here.
+            </EmptyState>
           )}
         </div>
       </main>

@@ -11,6 +11,7 @@ import {
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
+import { MemberAvatar } from "@/components/MemberAvatar";
 import { getDb } from "@/lib/db";
 import { publicGuildLook } from "@/lib/discord";
 import { env } from "@/lib/env";
@@ -56,7 +57,7 @@ export default async function PublicServerPage({ params }: { params: Promise<{ k
   return (
     <main className="shell" lang={lang}>
       <div className="main public-server">
-        <header className="public-server__head">
+        <header className="g-card public-server__head">
           {look?.iconUrl ? (
             // biome-ignore lint/performance/noImgElement: Discord's CDN, sized by Discord
             <img className="public-server__icon" src={look.iconUrl} alt="" width={72} height={72} />
@@ -82,21 +83,25 @@ export default async function PublicServerPage({ params }: { params: Promise<{ k
               {say(lang, "join")}
             </a>
           ) : null}
+          {page.publicAbout ? <p className="public-server__about">{page.publicAbout}</p> : null}
         </header>
-
-        {page.publicAbout ? <p className="public-server__about">{page.publicAbout}</p> : null}
 
         {page.publicLeaderboard ? (
           <section className="g-card public-server__board" aria-labelledby="board-title">
-            <h2 className="card-title" id="board-title">
-              {say(lang, "leaderboard")}
-            </h2>
+            <div className="card-head">
+              <h2 className="card-title" id="board-title">
+                {say(lang, "leaderboard")}
+              </h2>
+            </div>
             {board.length ? (
               <ol className="public-board">
                 {board.map((m, i) => (
                   <li key={m.userId} className="public-board__row">
                     <span className="public-board__place">{i + 1}</span>
-                    <span className="public-board__name">{m.username || say(lang, "aMember")}</span>
+                    <span className="public-board__name who">
+                      <MemberAvatar name={m.username || say(lang, "aMember")} src={null} />
+                      {m.username || say(lang, "aMember")}
+                    </span>
                     <span className="public-board__level">
                       {say(lang, "level", { level: m.level })}
                     </span>
