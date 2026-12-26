@@ -3,6 +3,7 @@ import type { Db } from "./client";
 import { createCase } from "./repo/cases";
 import { upsertGuild } from "./repo/guilds";
 import {
+  casesPerDay,
   createWebSession,
   getActiveGuild,
   getOverview,
@@ -41,6 +42,16 @@ beforeAll(async () => {
     moderatorTag: "taner",
   });
   await denied(db.select().from(webSessions));
+  await db.insert(modCases).values(
+    ["2026-03-01T23:59:59Z", "2026-03-03T00:00:00Z", "2026-03-03T09:00:00Z"].map((at, i) => ({
+      guildId: "901",
+      caseNumber: i + 1,
+      action: "warn" as const,
+      moderatorId: "1",
+      moderatorTag: "taner",
+      createdAt: new Date(at),
+    })),
+  );
   await exec("RESET ROLE");
   await exec("SET ROLE garrison_web");
 });
@@ -69,6 +80,12 @@ describe("garrison_web", () => {
       expiresAt: new Date(Date.now() - 1),
     });
     expect(await getWebSession(db, "h2")).toBeNull();
+  });
+
+  it("counts cases on each UTC day, with quiet days as 0 and older ones left out", async () => {
+    const now = new Date("2026-03-04T12:00:00Z");
+    expect(await casesPerDay(db, "901", 3, now)).toEqual([0, 2, 0]);
+    expect(await casesPerDay(db, "901", 4, now)).toEqual([1, 0, 2, 0]);
   });
 
   it("records whether the sign-in had two-factor on, off unless Discord said so", async () => {

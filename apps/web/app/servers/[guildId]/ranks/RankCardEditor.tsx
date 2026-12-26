@@ -7,20 +7,19 @@ import {
   lockedRankCard,
   newId,
   previewableImage,
-  progressShare,
   RANK_BACKGROUNDS,
   RANK_CARD_LIMITS,
   RANK_DETAIL_SOURCES,
   type RankCardField,
   type RankCardStyle,
   type RankDetailSource,
-  rankAccent,
   STANDARD_ACCENT,
 } from "@garrison/db/cards";
-import { useLayoutEffect, useRef, useState } from "react";
-import { AutoSaveCard, useSaveSignal } from "@/components/AutoSave";
+import { useState } from "react";
 import { HexInput, move, ProNotice, ProTag, RowTools } from "@/components/cards/CardEditor";
+import { EditSheet } from "@/components/EditSheet";
 import { HowItWorks } from "@/components/HowItWorks";
+import { RankCardView } from "@/components/RankCardView";
 import type { AutoResult } from "@/lib/autosave";
 
 type Action = (form: FormData) => Promise<AutoResult>;
@@ -37,33 +36,62 @@ interface Props {
   stamp: string;
 }
 
-/** The rank card as a panel that saves itself, its fields beside a preview of /rank. */
-export function RankCardEditor(props: Props) {
+/** The rank card's button and its popup: the fields beside a preview of /rank. */
+export function RankCardEditor({ guildId, action, undo, stamp, ...fields }: Props) {
   return (
-    <AutoSaveCard
-      id="card"
+    <EditSheet
+      id="card-edit"
       title="Rank card"
-      action={props.action}
-      undo={props.undo}
-      guildId={props.guildId}
-      stamp={props.stamp}
+      about="The picture /rank posts for each member."
+      trigger="Edit"
+      triggerLabel="Edit the rank card"
+      action={action}
+      undo={undo}
+      guildId={guildId}
+      stamp={stamp}
       saveLabel="Save rank card"
-      aside={<ProTag on={props.ent["ranks.cards"]} />}
     >
-      <RankCardFields {...props} />
-    </AutoSaveCard>
+      <RankCardFields {...fields} />
+    </EditSheet>
   );
 }
 
 /** A sample member for the preview: the signed-in moderator at a made-up level. */
 const SAMPLE = { level: 12, position: 3, into: 640, needed: 1420, total: 9140 };
+const SAMPLE_ACCOUNT = ["OSRS · Zezima · total 2277 · combat 126"];
+
+/** What the card's details read like for the sample member. */
+const sampleDetails = (style: RankCardStyle) =>
+  style.fields.map((f, i) => ({
+    label: f.label || `Detail ${i + 1}`,
+    value: f.from
+      ? RANK_DETAIL_SOURCES[f.from].sample
+      : f.hint || (["Holy Paladin", "Silvermoon", "Raid leader", "EU evenings"][i] ?? "…"),
+  }));
+
+/** /rank for a made-up member, in this style. */
+export function RankCardSample({ style, name }: { style: RankCardStyle; name: string }) {
+  return (
+    <RankCardView
+      style={style}
+      name={name}
+      numbers={SAMPLE}
+      details={sampleDetails(style)}
+      linked={SAMPLE_ACCOUNT}
+    />
+  );
+}
 
 /**
  * The rank card's look and the details members fill in, beside a preview drawn
- * like the image /rank posts. Colors reach the preview through CSS variables set
- * from script (the dashboard's CSP has no inline styles).
+ * like the image /rank posts.
  */
-function RankCardFields({ saved, ent, sampleName, planHref }: Props) {
+function RankCardFields({
+  saved,
+  ent,
+  sampleName,
+  planHref,
+}: Pick<Props, "saved" | "ent" | "sampleName" | "planHref">) {
   const [style, setStyle] = useState<RankCardStyle>(saved);
   const set = (patch: Partial<RankCardStyle>) => setStyle((s) => ({ ...s, ...patch }));
   const usingImage = !isPresetBackground(style.background);
@@ -91,34 +119,12 @@ function RankCardFields({ saved, ent, sampleName, planHref }: Props) {
       showLinked: s.showLinked && !saved.showLinked ? false : s.showLinked,
     }));
 
-  // Every change tells the panel to save; adding or moving a detail has no input event.
-  const signal = useSaveSignal<HTMLDivElement>(JSON.stringify(style));
-  const card = useRef<HTMLDivElement>(null);
-  const preset = isPresetBackground(style.background)
-    ? RANK_BACKGROUNDS[style.background]
-    : RANK_BACKGROUNDS.garrison;
-  const shownImage = usingImage && previewableImage(style.background) ? style.background : null;
-  useLayoutEffect(() => {
-    const el = card.current;
-    if (!el) return;
-    el.style.setProperty("--rc-from", preset?.from ?? "#0b0d10");
-    el.style.setProperty("--rc-to", preset?.to ?? "#1a2028");
-    el.style.setProperty("--rc-accent", rankAccent(style));
-    el.style.setProperty("--rc-share", String(progressShare(SAMPLE.into, SAMPLE.needed)));
-    el.style.setProperty("--rc-image", shownImage ? `url("${encodeURI(shownImage)}")` : "none");
-  }, [preset, style, shownImage]);
-
-  const sampleDetails = style.fields.map((f, i) => ({
-    label: f.label || `Detail ${i + 1}`,
-    value: f.from
-      ? RANK_DETAIL_SOURCES[f.from].sample
-      : f.hint || (["Holy Paladin", "Silvermoon", "Raid leader", "EU evenings"][i] ?? "…"),
-  }));
+  const shownImage = usingImage && previewableImage(style.background);
   const setField = (i: number, patch: Partial<RankCardField>) =>
     set({ fields: style.fields.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
 
   return (
-    <div ref={signal} className="editor-layout" data-hold={blocked ?? undefined}>
+    <div className="sheet-split" data-hold={blocked ?? undefined}>
       <input type="hidden" name="card" value={JSON.stringify(style)} />
       <div className="editor-fields">
         <fieldset className="editor-group">
@@ -325,11 +331,6 @@ function RankCardFields({ saved, ent, sampleName, planHref }: Props) {
         </fieldset>
 
         <ProNotice labels={locked} onReset={undoPro} planHref={planHref} />
-        {blocked && !locked.length ? (
-          <p className="g-help g-help--warn" role="status">
-            {blocked} Nothing saves until then.
-          </p>
-        ) : null}
       </div>
 
       <div className="preview-pane">
@@ -337,42 +338,7 @@ function RankCardFields({ saved, ent, sampleName, planHref }: Props) {
           <span className="g-label">Preview of /rank</span>
           <span className="g-help">Updates as you type</span>
         </div>
-        <div
-          className={`rank-card${shownImage ? " rank-card--image" : ""}`}
-          ref={card}
-          role="img"
-          aria-label={`Rank card for ${sampleName}: level ${SAMPLE.level}, rank ${SAMPLE.position}`}
-        >
-          <span className="rank-card__avatar" aria-hidden="true">
-            {sampleName.slice(0, 1).toUpperCase()}
-          </span>
-          <span className="rank-card__name">{sampleName}</span>
-          <span className="rank-card__stats">
-            <span className="rank-card__label">Rank</span>
-            <span className="rank-card__rank">#{SAMPLE.position}</span>
-            <span className="rank-card__label">Level</span>
-            <span className="rank-card__level">{SAMPLE.level}</span>
-          </span>
-          <span className="rank-card__details">
-            {sampleDetails.map((d) => (
-              <span key={d.label}>
-                <span className="rank-card__label">{d.label}</span> {d.value}
-              </span>
-            ))}
-            {style.showLinked && sampleDetails.length < 3 ? (
-              <span className="rank-card__wide">OSRS · Zezima · total 2277 · combat 126</span>
-            ) : null}
-          </span>
-          <span className="rank-card__xp">
-            <span>{SAMPLE.total.toLocaleString("en-US")} XP total</span>
-            <span>
-              {SAMPLE.into.toLocaleString("en-US")} / {SAMPLE.needed.toLocaleString("en-US")} XP
-            </span>
-          </span>
-          <span className="rank-card__bar" aria-hidden="true">
-            <span />
-          </span>
-        </div>
+        <RankCardSample style={style} name={sampleName} />
         {usingImage && imageOk && !shownImage ? (
           <p className="g-help">
             This preview only loads images from cdn.discordapp.com. Discord will show yours.

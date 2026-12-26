@@ -1,14 +1,17 @@
 import {
   BOOSTS_MAX,
+  countByLevel,
   entitlements,
   getGuildLanguage,
   getGuildPlan,
   getLeaderboard,
   getRanksSettings,
+  isPresetBackground,
   levelForXp,
   listRankRewards,
   listSeasons,
   MESSAGE_XP,
+  RANK_BACKGROUNDS,
   readBoosts,
   readRankCard,
   SEASON_NAME_MAX,
@@ -32,6 +35,7 @@ import { SettingsNotice } from "@/components/settings";
 import { getDb } from "@/lib/db";
 import { botTopPosition, getServerLayout, listGuildRoles, listTextChannels } from "@/lib/discord";
 import { contentKey, readFlash } from "@/lib/flash";
+import { bandName, levelBands } from "@/lib/level-bands";
 import { isDangerousRole } from "@/lib/permissions";
 import { requireGuildAccess } from "@/lib/session";
 import { REWARD_ROWS } from "@/lib/settings-schema";
@@ -40,7 +44,7 @@ import { saveRanks, saveRewards, undoChange } from "../settings/actions";
 import { saveBoosts, saveRankCard } from "./actions";
 import { BoostFields, LevelUpFields, RewardFields } from "./LevelingFields";
 import { boostLabel, messagesLine } from "./labels";
-import { RankCardEditor } from "./RankCardEditor";
+import { RankCardEditor, RankCardSample } from "./RankCardEditor";
 
 export const metadata: Metadata = { title: "Leveling" };
 
@@ -58,20 +62,33 @@ export default async function RanksPage({
   const { guild, session } = await requireGuildAccess(guildId, "ranks");
   const query = await searchParams;
   const db = await getDb();
-  const [settings, top, rewards, roles, channels, plan, flash, layout, seasons, lang, botTop] =
-    await Promise.all([
-      getRanksSettings(db, guild.id),
-      getLeaderboard(db, guild.id, 25),
-      listRankRewards(db, guild.id),
-      listGuildRoles(guild.id).catch(() => []),
-      listTextChannels(guild.id).catch(() => []),
-      getGuildPlan(db, guild.id),
-      readFlash(),
-      getServerLayout(guild.id).catch(() => null),
-      listSeasons(db, guild.id),
-      getGuildLanguage(db, guild.id),
-      botTopPosition(guild.id),
-    ]);
+  const [
+    settings,
+    top,
+    rewards,
+    roles,
+    channels,
+    plan,
+    flash,
+    layout,
+    seasons,
+    lang,
+    botTop,
+    byLevel,
+  ] = await Promise.all([
+    getRanksSettings(db, guild.id),
+    getLeaderboard(db, guild.id, 25),
+    listRankRewards(db, guild.id),
+    listGuildRoles(guild.id).catch(() => []),
+    listTextChannels(guild.id).catch(() => []),
+    getGuildPlan(db, guild.id),
+    readFlash(),
+    getServerLayout(guild.id).catch(() => null),
+    listSeasons(db, guild.id),
+    getGuildLanguage(db, guild.id),
+    botTopPosition(guild.id),
+    countByLevel(db, guild.id),
+  ]);
   const ent = entitlements(plan);
   const boosts = readBoosts(settings.boosts);
   const placeName = new Map<string, string>([
@@ -102,6 +119,9 @@ export default async function RanksPage({
       return "Garrison's role is below this one. Move it higher in Discord's role list.";
     return null;
   };
+  const bands = levelBands(byLevel, rewards);
+  const most = Math.max(1, ...bands.map((b) => b.members));
+  const ranked = bands.reduce((n, b) => n + b.members, 0);
   const boostPlaces = [
     {
       label: "Roles",
@@ -221,6 +241,41 @@ export default async function RanksPage({
       ) : null}
 
       <TabPanel id="board" tabs={LEVELING_TABS} className="activity">
+        {ranked ? (
+          <section className="g-card card-col" aria-labelledby="bands-title">
+            <div className="card-head">
+              <h2 className="card-title" id="bands-title">
+                Members by level <span className="count">{ranked.toLocaleString("en-US")}</span>
+              </h2>
+              <span className="g-help">Everyone with XP this season.</span>
+            </div>
+            <ul className="bands">
+              {bands.map((b) => (
+                <li key={b.from}>
+                  <span className="bands__level">{bandName(b)}</span>
+                  <span className="bands__role">
+                    {b.roleId && roleNames[b.roleId] ? (
+                      <RoleChip name={roleNames[b.roleId] ?? ""} color={roleColor.get(b.roleId)} />
+                    ) : null}
+                  </span>
+                  <svg className="bands__bar" aria-hidden="true">
+                    <rect className="bands__track" width="100%" height="12" rx="4" />
+                    <rect
+                      className="bands__fill"
+                      width={`${(b.members / most) * 100}%`}
+                      height="12"
+                      rx="4"
+                    />
+                  </svg>
+                  <span className="bands__n">
+                    {b.members.toLocaleString("en-US")}
+                    <span className="sr-only"> members</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
         <section className="g-card table-card" aria-labelledby="board-title">
           <div className="table-card__head card-head">
             <h2 className="card-title" id="board-title">
@@ -516,16 +571,49 @@ export default async function RanksPage({
         </SetupLayout>
       </TabPanel>
       <TabPanel id="card" tabs={LEVELING_TABS}>
-        <RankCardEditor
-          guildId={guild.id}
-          saved={card}
-          ent={ent}
-          sampleName={session.username}
-          planHref={`/servers/${guild.id}/plan`}
-          action={saveRankCard}
-          undo={undoChange}
-          stamp={contentKey(card)}
-        />
+        <section className="g-card card-col" id="card" aria-labelledby="card-title">
+          <div className="card-head">
+            <h2 className="card-title" id="card-title">
+              Rank card <ProTag on={ent["ranks.cards"]} />
+            </h2>
+            <RankCardEditor
+              guildId={guild.id}
+              saved={card}
+              ent={ent}
+              sampleName={session.username}
+              planHref={`/servers/${guild.id}/plan`}
+              action={saveRankCard}
+              undo={undoChange}
+              stamp={contentKey(card)}
+            />
+          </div>
+          <div className="card-look">
+            <RankCardSample style={card} name={session.username} />
+            <SettingRows>
+              <SettingRow
+                name="Background"
+                value={
+                  isPresetBackground(card.background)
+                    ? RANK_BACKGROUNDS[card.background]?.label
+                    : "Your image"
+                }
+              />
+              <SettingRow name="Accent color" value={card.accent ?? "Volt"} />
+              <SettingRow
+                name="Details"
+                help="Short lines under the name."
+                value={card.fields.map((f) => f.label).join(", ") || "None"}
+                off={!card.fields.length}
+              />
+              <SettingRow
+                name="Shared game accounts"
+                help="Only what a member chose to share here."
+                value={card.showLinked ? "Shown" : "Hidden"}
+                off={!card.showLinked}
+              />
+            </SettingRows>
+          </div>
+        </section>
       </TabPanel>
     </>
   );

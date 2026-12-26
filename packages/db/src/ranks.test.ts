@@ -5,6 +5,7 @@ import { upsertGuild } from "./repo/guilds";
 import {
   awardVoiceXpMany,
   awardXp,
+  countByLevel,
   getLeaderboard,
   getMemberRank,
   getRanksSettings,
@@ -119,6 +120,32 @@ describe("ranks, as garrison_bot", () => {
       (e: Error & { cause?: Error }) => `${e.message} ${e.cause?.message}`,
     );
     expect(err).toMatch(/permission denied/);
+  });
+});
+
+describe("countByLevel", () => {
+  it("counts members with XP at each level, in this server only", async () => {
+    await upsertGuild(db, { id: "961", name: "Levels" });
+    await upsertGuild(db, { id: "962", name: "Elsewhere" });
+    const row = (guildId: string, userId: string, level: number, xp: number) => ({
+      guildId,
+      userId,
+      level,
+      xp,
+    });
+    await db
+      .insert(memberXp)
+      .values([
+        row("961", "a", 0, 20),
+        row("961", "b", 3, 500),
+        row("961", "c", 3, 510),
+        row("961", "reset", 0, 0),
+        row("962", "a", 9, 9000),
+      ]);
+    expect(await countByLevel(db, "961")).toEqual([
+      { level: 0, members: 1 },
+      { level: 3, members: 2 },
+    ]);
   });
 });
 

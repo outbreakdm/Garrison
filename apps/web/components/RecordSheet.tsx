@@ -12,7 +12,7 @@ export function RecordSheet({
   id,
   title,
   about,
-  trigger = "Open",
+  row,
   triggerLabel,
   foot,
   children,
@@ -20,7 +20,8 @@ export function RecordSheet({
   id: string;
   title: ReactNode;
   about?: ReactNode;
-  trigger?: string;
+  /** The list row that opens it (ListRow's `RowInside`): the whole row is the button. */
+  row: ReactNode;
   /** What it opens, for screen readers: "Open case 12". */
   triggerLabel: string;
   foot?: ReactNode;
@@ -33,12 +34,12 @@ export function RecordSheet({
     <>
       <button
         type="button"
-        className="g-btn g-btn--ghost g-btn--sm"
+        className="rec-row__in"
         aria-haspopup="dialog"
         aria-label={triggerLabel}
         onClick={() => dialog.current?.showModal()}
       >
-        {trigger}
+        {row}
       </button>
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: Esc closes it */}
       <dialog

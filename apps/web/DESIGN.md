@@ -308,7 +308,7 @@ The four section colors say where something lives. The menu's icons carry their 
 Two, one look: **EditSheet** (fields, a live preview, one white button; Delete sits alone at the foot's left and asks first) and **RecordSheet** (one record, nothing to save). 560px, 840 with a preview, 440 narrow, full screen on phones. Hairline, lit top edge, deep shadow, the page dimmed and blurred behind.
 
 ### Rows
-**SettingRow** is a setting: name, what it does, its value as a chip, Edit or a switch. **ListRow** is a record: badge, name, a quieter line, when; the whole row is the link. **RoleChip** names a role beside a dot in its own Discord color.
+**SettingRow** is a setting: name, what it does, its value as a chip, Edit or a switch. **ListRow** is a record: badge, name, a quieter line, when; the whole row is the link, or the button that opens its RecordSheet. **RoleChip** names a role beside a dot in its own Discord color.
 
 ### Charts
 One component, `Chart`: a line for a count over time, bars for hours and for two directions around a baseline. The data wears the page's section color (cobalt on steel pages), the period before is a thin grey line, and words stay in text colors. Pointing, tapping or the arrow keys read one column out. With nothing counted it draws a faint line and says what will be there.

@@ -8,13 +8,16 @@ const POINTS = 12;
 const W = 120;
 const H = 32;
 
-/** Sum a daily series into `POINTS` buckets of (nearly) equal length. */
+/**
+ * A daily series as `POINTS` averages. Averages, not sums: 30 days make buckets of two and three
+ * days, and summed they'd draw a zigzag nobody's server had.
+ */
 export function fold(values: number[], points = POINTS): number[] {
   if (values.length <= points) return values;
   return Array.from({ length: points }, (_, i) => {
     const from = Math.floor((i * values.length) / points);
     const to = Math.floor(((i + 1) * values.length) / points);
-    return values.slice(from, to).reduce((s, v) => s + v, 0);
+    return values.slice(from, to).reduce((s, v) => s + v, 0) / (to - from);
   });
 }
 

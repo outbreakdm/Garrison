@@ -137,6 +137,23 @@ export async function getOverview(db: Db, guildId: string, now = new Date()) {
   };
 }
 
+/** Cases on each of the last `days` UTC days, oldest first, today last. */
+export async function casesPerDay(db: Db, guildId: string, days: number, now = new Date()) {
+  const first = Math.floor(now.getTime() / 86_400_000) - (days - 1);
+  const rows = await db
+    .select({
+      day: sql<number>`floor(extract(epoch from ${modCases.createdAt}) / 86400)::int`,
+      n: count(),
+    })
+    .from(modCases)
+    .where(
+      and(eq(modCases.guildId, guildId), gte(modCases.createdAt, new Date(first * 86_400_000))),
+    )
+    .groupBy(sql`1`);
+  const byDay = new Map(rows.map((r) => [r.day, r.n]));
+  return Array.from({ length: days }, (_, i) => byDay.get(first + i) ?? 0);
+}
+
 export async function listRecentCases(db: Db, guildId: string, limit = 25) {
   return db
     .select()

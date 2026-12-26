@@ -2160,3 +2160,13 @@ Decided (2026-11-12, owner):
   pages were missing from search (Tickets, Giveaways and others) and are in it now. Also `ListRow`,
   `RoleChip`, `RecordSheet`, ghost empty states. `RecordSheet` and EditSheet's `remove` and `narrow`
   are built but no page uses them yet. Next: phase 2, Overview, Insights, Leveling's leaderboard.
+- 2026-12-26: Revamp phase 2 (not deployed). Overview: a 7-day trend line on each of the four numbers
+  (`casesPerDay` for mod actions; the member line is worked back from joins and leaves), and a recent
+  case opens in place in `RecordSheet`. An access group without Moderation sees the list but can't
+  open a case. Leveling: "Members by level", banded by reward role (`countByLevel`,
+  `lib/level-bands.ts`); the rank card shows as it is and is edited in the popup, saved on its button
+  with Undo instead of on every change. EditSheet refuses to save fields marked `data-hold` and says
+  why. Sparklines over long ranges now average their days instead of summing uneven groups. The
+  shared Insights page lost its small label above the title. Tests, type-check and Biome pass;
+  checked in a local preview (desktop, phone, both themes, viewer, empty server). Next: phase 3, Role
+  menus, Giveaways, Welcome, Invites, Economy and the other member pages.

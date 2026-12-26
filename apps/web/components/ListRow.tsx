@@ -1,32 +1,41 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-/**
- * One record in a list: what it is, a quieter line about it, and when or how many on the right.
- * With `href` the whole row is the link; with `action` (a RecordSheet) the row keeps its own
- * button. Settings use SettingRow instead.
- */
-export function ListRows({ children }: { children: ReactNode }) {
-  return <ul className="rec-rows">{children}</ul>;
-}
-
-export function ListRow({
-  lead,
-  name,
-  detail,
-  meta,
-  href,
-  action,
-}: {
+interface RowParts {
   /** A badge or an avatar before the name. */
   lead?: ReactNode;
   name: ReactNode;
   detail?: ReactNode;
   meta?: ReactNode;
-  href?: string;
-  action?: ReactNode;
-}) {
-  const inside = (
+}
+
+/**
+ * One record in a list: what it is, a quieter line about it, and when or how many on the right.
+ * With `href` the whole row is a link. For a record that opens in place, put a RecordSheet in a
+ * `<li className="rec-row">` with RowInside as its row. Settings use SettingRow instead.
+ */
+export function ListRows({ children }: { children: ReactNode }) {
+  return <ul className="rec-rows">{children}</ul>;
+}
+
+export function ListRow({ href, ...parts }: RowParts & { href?: string }) {
+  return (
+    <li className="rec-row">
+      {href ? (
+        <Link className="rec-row__in" href={href} prefetch={false} transitionTypes={["nav"]}>
+          <RowInside {...parts} />
+        </Link>
+      ) : (
+        <div className="rec-row__in">
+          <RowInside {...parts} />
+        </div>
+      )}
+    </li>
+  );
+}
+
+export function RowInside({ lead, name, detail, meta }: RowParts) {
+  return (
     <>
       {lead}
       <span className="rec-row__text">
@@ -35,19 +44,5 @@ export function ListRow({
       </span>
       {meta ? <span className="rec-row__meta">{meta}</span> : null}
     </>
-  );
-  return (
-    <li className="rec-row">
-      {href ? (
-        <Link className="rec-row__in" href={href} prefetch={false} transitionTypes={["nav"]}>
-          {inside}
-        </Link>
-      ) : (
-        <div className="rec-row__in">
-          {inside}
-          {action}
-        </div>
-      )}
-    </li>
   );
 }

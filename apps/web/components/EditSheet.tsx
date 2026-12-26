@@ -139,6 +139,9 @@ export function EditSheet({
 
   const save = () => {
     if (!changed()) return close();
+    // Fields that can't be saved as they are say why (data-hold), like in AutoSaveCard.
+    const hold = form.current?.querySelector<HTMLElement>("[data-hold]")?.dataset.hold;
+    if (hold) return setError(hold);
     void send(latest.current.action, "Couldn't reach Garrison. Nothing was saved; try again.");
   };
   const removeIt = () => {

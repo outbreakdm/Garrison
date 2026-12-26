@@ -67,8 +67,7 @@ export default async function SharedInsightsPage({
       <div className="main shared-insights">
         <div className="page-head">
           <div>
-            <p className="shared-insights__kicker">Shared insights</p>
-            <h1>{guild.name}</h1>
+            <h1>Insights for {guild.name}</h1>
             <p>
               Messages, active members, joins and who stays, shared by the server's managers. Counts
               only: never names or message content.

@@ -199,6 +199,16 @@ export async function getLeaderboard(db: Db, guildId: string, limit = 10) {
   );
 }
 
+/** How many members with XP are at each level. */
+export async function countByLevel(db: Db, guildId: string) {
+  return db
+    .select({ level: memberXp.level, members: sql<number>`count(*)::int` })
+    .from(memberXp)
+    .where(and(eq(memberXp.guildId, guildId), gt(memberXp.xp, 0)))
+    .groupBy(memberXp.level)
+    .orderBy(memberXp.level);
+}
+
 export async function setRankReward(db: Db, guildId: string, level: number, roleId: string | null) {
   await db
     .insert(rankRewards)

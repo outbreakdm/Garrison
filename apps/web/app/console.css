@@ -7149,13 +7149,21 @@ html:has(.edit-sheet[open]) {
   color: var(--text);
   text-decoration: none;
 }
-a.rec-row__in {
+button.rec-row__in {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+:is(a, button).rec-row__in {
   transition: background-color var(--t-fast) var(--ease-out);
 }
-a.rec-row__in:hover {
+:is(a, button).rec-row__in:hover {
   background: color-mix(in srgb, var(--text) 4%, transparent);
 }
-a.rec-row__in:focus-visible {
+:is(a, button).rec-row__in:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
@@ -7499,5 +7507,88 @@ html:has(.palette[open]) {
 @media (prefers-reduced-motion: reduce) {
   .palette[open] {
     animation: none;
+  }
+}
+
+/* === Phase 2: Overview, Insights, Leveling ================================================ */
+/* The four numbers' trends wear their tile's tint. */
+.ov-stat .spark {
+  margin-top: 4px;
+}
+.ov-stat .spark__line {
+  stroke: color-mix(in srgb, var(--id-text, var(--accent-strong)) 70%, var(--surface));
+}
+/* Members by level: one line a band, its reward's role beside it. */
+.bands {
+  display: grid;
+  grid-template-columns: max-content max-content minmax(0, 1fr) max-content;
+  gap: 0 var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bands > li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-height: 36px;
+  font-size: 14px;
+}
+.bands__level,
+.bands__n {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.bands__n {
+  text-align: right;
+}
+.bands__role {
+  color: var(--text-muted);
+  font-size: 13.5px;
+}
+.bands__bar {
+  display: block;
+  width: 100%;
+  height: 12px;
+}
+.bands__track {
+  fill: var(--surface-raised);
+}
+.bands__fill {
+  fill: color-mix(in srgb, var(--id-text, var(--accent-strong)) 75%, var(--surface));
+}
+/* The rank card as it is now, beside what makes it so. */
+.card-look {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: center;
+}
+.edit-sheet .detail-row {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+@media (max-width: 1099px) {
+  .card-look {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 720px) {
+  .bands > li {
+    grid-template-columns: subgrid;
+    padding: 6px 0;
+    row-gap: 4px;
+  }
+  .bands {
+    grid-template-columns: minmax(0, 1fr) max-content max-content;
+  }
+  .bands__bar {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  /* What members see comes first, then the fields that shape it. */
+  .sheet-split > .preview-pane {
+    position: static;
+    order: -1;
   }
 }

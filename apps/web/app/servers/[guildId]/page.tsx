@@ -1,6 +1,8 @@
 import { inviteUrl } from "@garrison/brand";
 import {
+  allows,
   capacity,
+  casesPerDay,
   getActivity,
   getBotStatus,
   getHealthSnapshot,
@@ -20,9 +22,11 @@ import Link from "next/link";
 import { ViewTransition } from "react";
 import { WaitingForBot } from "@/components/BotOffline";
 import { DurationBar, untilText } from "@/components/DurationBar";
-import { ActionBadge, formatTime, plainMentions } from "@/components/format";
+import { ActionBadge, formatDuration, formatTime, plainMentions } from "@/components/format";
 import { Chart } from "@/components/insights/Chart";
-import { ListRow, ListRows } from "@/components/ListRow";
+import { Sparkline } from "@/components/insights/Sparkline";
+import { ListRow, ListRows, RowInside } from "@/components/ListRow";
+import { RecordFacts, RecordSheet } from "@/components/RecordSheet";
 import { REQUEST_ERRORS } from "@/components/RequestsPanel";
 import { SetupCard } from "@/components/SetupCard";
 import { getDb } from "@/lib/db";
@@ -292,9 +296,9 @@ export default async function OverviewPage({
 }) {
   const { guildId } = await params;
   const query = await searchParams;
-  const { guild } = await requireGuildAccess(guildId, "any");
+  const { guild, access } = await requireGuildAccess(guildId, "any");
   const db = await getDb();
-  const [o, cases, activity, health, [build], actions, ins, counts, mods, names, bot] =
+  const [o, cases, activity, health, [build], actions, ins, counts, mods, names, bot, caseDays] =
     await Promise.all([
       getOverview(db, guild.id),
       listRecentCases(db, guild.id, 6),
@@ -309,6 +313,7 @@ export default async function OverviewPage({
       getBotStatus(db, 1)
         .then((b) => b.status)
         .catch(() => null),
+      casesPerDay(db, guild.id, 7),
     ]);
   // Set up in three clicks: until every step is done, or the card is hidden for this server.
   const setupHidden = (await cookies()).get(setupHiddenCookie(guild.id))?.value === "1";
@@ -335,6 +340,17 @@ export default async function OverviewPage({
   const messagesChange = change(messages7, sum(before.map((d) => d.messages)));
   const activeChange = change(sum(week.map((d) => d.active)), sum(before.map((d) => d.active)));
   const net7 = sum(week.map((d) => d.joins - d.leaves));
+  // The member count on each day of the week: today's, less what joined and left after it.
+  const memberDays: number[] = [];
+  if (counts?.members != null) {
+    let then = counts.members;
+    for (const d of [...week].reverse()) {
+      memberDays.unshift(then);
+      then -= d.joins - d.leaves;
+    }
+  }
+  // Cases open here for whoever can open Moderation; an access group without it sees the list.
+  const canOpenCases = !access || allows(access, "watch", "view");
   const topChannels = ins.channels.slice(0, 5);
   const topMax = Math.max(1, ...topChannels.map((c) => c.messages));
   // Garrison is live when it checked in within the last 3 minutes.
@@ -762,6 +778,9 @@ export default async function OverviewPage({
             </span>{" "}
             net, joins minus leaves · 7 d
           </span>
+          {net7 || week.some((d) => d.joins) ? (
+            <Sparkline values={memberDays} label="Members each day, last 7 days" />
+          ) : null}
         </div>
         <div className="ov-stat" data-tint="steel">
           <span className="ov-stat__label">
@@ -772,6 +791,7 @@ export default async function OverviewPage({
           </span>
           <span className="ov-stat__value">{num(messages7)}</span>
           <Delta value={messagesChange} />
+          <Sparkline values={week.map((d) => d.messages)} label="Messages each day, last 7 days" />
         </div>
         <div className="ov-stat" data-tint="steel">
           <span className="ov-stat__label">
@@ -782,6 +802,10 @@ export default async function OverviewPage({
           </span>
           <span className="ov-stat__value">{num(activity.activeMembers7d)}</span>
           <Delta value={activeChange} />
+          <Sparkline
+            values={week.map((d) => d.active)}
+            label="Members who posted each day, last 7 days"
+          />
         </div>
         <div className="ov-stat" data-tint="cobalt">
           <span className="ov-stat__label">
@@ -794,6 +818,7 @@ export default async function OverviewPage({
           <span className="ov-stat__note">
             {o.automatic24h} automatic · {o.modActions24h - o.automatic24h} by staff
           </span>
+          <Sparkline values={caseDays} label="Mod actions each day, last 7 days" />
         </div>
       </section>
 
@@ -864,16 +889,70 @@ export default async function OverviewPage({
           </div>
           {cases.length ? (
             <ListRows>
-              {cases.map((c) => (
-                <ListRow
-                  key={c.id}
-                  lead={<ActionBadge action={c.action} />}
-                  name={c.targetTag ?? "A channel"}
-                  detail={c.reason ? plainMentions(c.reason) : "No reason given"}
-                  meta={ago(c.createdAt)}
-                  href={`${base}/watch?q=%23${c.caseNumber}`}
-                />
-              ))}
+              {cases.map((c) => {
+                const row = {
+                  lead: <ActionBadge action={c.action} />,
+                  name: c.targetTag ?? "A channel",
+                  detail: c.reason ? plainMentions(c.reason) : "No reason given",
+                  meta: ago(c.createdAt),
+                };
+                if (!canOpenCases) return <ListRow key={c.id} {...row} />;
+                return (
+                  <li key={c.id} className="rec-row">
+                    <RecordSheet
+                      id={`case-${c.caseNumber}`}
+                      title={`Case #${c.caseNumber}`}
+                      triggerLabel={`Open case ${c.caseNumber}: ${c.action}, ${row.name}`}
+                      row={<RowInside {...row} />}
+                      foot={
+                        <>
+                          {c.targetId ? (
+                            <Link
+                              className="g-btn g-btn--ghost"
+                              href={`${base}/watch/member/${c.targetId}`}
+                              prefetch={false}
+                              transitionTypes={["nav"]}
+                            >
+                              Everything on {row.name}
+                            </Link>
+                          ) : null}
+                          <Link
+                            className="g-btn g-btn--secondary"
+                            href={`${base}/watch?q=%23${c.caseNumber}`}
+                            prefetch={false}
+                            transitionTypes={["nav"]}
+                          >
+                            Open in Moderation
+                          </Link>
+                        </>
+                      }
+                    >
+                      <RecordFacts
+                        facts={[
+                          ["Action", <ActionBadge key="action" action={c.action} />],
+                          [c.targetId ? "Member" : "Where", row.name],
+                          ["Reason", row.detail],
+                          [
+                            "By",
+                            c.source === "manual"
+                              ? c.moderatorTag
+                              : c.source === "escalation"
+                                ? "Escalation rule"
+                                : "Automod",
+                          ],
+                          ["When", formatTime(c.createdAt)],
+                          ...(c.durationSeconds
+                            ? [["Lasts", formatDuration(c.durationSeconds)] as [string, string]]
+                            : []),
+                          ...(c.revokedAt
+                            ? [["Undone", formatTime(c.revokedAt)] as [string, string]]
+                            : []),
+                        ]}
+                      />
+                    </RecordSheet>
+                  </li>
+                );
+              })}
             </ListRows>
           ) : (
             <p className="ov-empty">No cases yet. Warnings, timeouts and bans show up here.</p>

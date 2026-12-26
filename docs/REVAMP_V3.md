@@ -1,6 +1,6 @@
 # Revamp v3: the whole dashboard, at the level of PeakBot's December update
 
-Written 2026-12-26, approved the same day. Phases 0 and 1 are done; phase 2 is next. Builds on `PEAK_REVIEW_2026-12.md` (what we
+Written 2026-12-26, approved the same day. Phases 0, 1 and 2 are done; phase 3 is next. Builds on `PEAK_REVIEW_2026-12.md` (what we
 saw) and replaces its build order. The rule stands: match how well it's made, never PeakBot's
 brand, words, art or exact pages.
 
@@ -44,7 +44,7 @@ The popup (`EditSheet`), the setting row (`SettingRow`), and Settings, rewards a
 - **CSS:** the console styles have grown to about 7,000 lines in layers. Each phase deletes what it
   replaces.
 
-### 2. Overview and Insights
+### 2. Overview and Insights (done)
 | Page | Change |
 |---|---|
 | Overview | Trend lines on the four numbers; the messages chart on the new component; recent cases open in place. Needs attention stays first |
