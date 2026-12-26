@@ -3696,9 +3696,6 @@ button.list-rows__remove:focus-visible {
   margin-top: var(--space-2);
   font-size: 15px;
 }
-.picker:has(.staff-counts) {
-  gap: var(--space-6);
-}
 /* Where a Pro feature sits on a Free server: foil tag, one sentence, the plans link. */
 .pro-slot {
   display: flex;

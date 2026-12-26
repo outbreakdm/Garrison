@@ -2234,4 +2234,12 @@ Decided (2026-11-12, owner):
   Record: each case opens. Account: rank card details and erasing data in popups. Appeal and verify
   are one centred column, and "nothing to appeal" no longer looks like an error. Public page and
   status tidied. The landing's Insights, ladder and group pictures are drawn from the new dashboard.
-  Still to do: the four "Watch it work" videos show the old dashboard and need re-recording.
+  The four "Watch it work" videos still showed the old dashboard (redone the same day, next entry).
+- 2026-12-26: Revamp leftovers. The four "Watch it work" clips are remade from the new dashboard's
+  own pages (`promo/landing/real/`, outside git: `dump.mjs` can now press a button first, so a popup
+  is in the snapshot). Write it: the welcome card's popup and Save card. Fix it: Needs attention,
+  the channel popup, Save. The fourth is now "Try it, undo it": the Spam rule's popup, Strict,
+  what it catches, Save, Undo. Their captions and descriptions match. Staff pages viewed for the
+  first time since the revamp: folded cards look like rows that open, one spacing on every tab,
+  one kind of title bar, no blank cell in the counts on phones. A page's "Needs you" note is a
+  full-width strip again on wide screens. Type-check and 1,042 tests pass. Not deployed.

@@ -97,7 +97,7 @@ The popup (`EditSheet`), the setting row (`SettingRow`), and Settings, rewards a
 |---|---|
 | Member pages (home, You, record, wallet), Account | New shell, chart of their XP, rank card first |
 | Appeal, verify, sign-in, public server page, status | New card and form style; no change to how they work |
-| Landing | Its look stays; its product pictures are redone from the new dashboard |
+| Landing | Its look stays; its product pictures and four videos are redone from the new dashboard |
 | Terms, privacy, refunds, staff pages | Get phase 1's shell only |
 
 ### 9. Workflows (a new feature, planned separately)
