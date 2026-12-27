@@ -2290,8 +2290,8 @@ Decided (2026-11-12, owner):
   servers are cards with the plan, messages this week, a 14-day trend and a lockdown warning
   (`listServerPulse`); shared servers, ones you're in and ones to add are slim rows; one search
   narrows the whole page (`components/ServerFilter.tsx`). "Upgrade to Pro" skips servers on Pro.
-- 2026-12-26: Who runs a server, and your own account (dashboard + bot, migration `0115`; not
-  deployed). Running a dashboard takes ownership or **Administrator**: Manage Server alone no longer
+- 2026-12-26: Who runs a server, and your own account (dashboard + bot, migration `0115`;
+  deployed in run 52061845372). Running a dashboard takes ownership or **Administrator**: Manage Server alone no longer
   does, unless access is shared under Settings > Access. `/servers`, Account and the member pages ask
   Discord what someone is now (`standingsIn`) instead of trusting the list from sign-in. Account has
   Profile, Game accounts, Servers, Billing and Privacy: whoever pays can manage or cancel a plan even
@@ -2299,7 +2299,8 @@ Decided (2026-11-12, owner):
   vote reminders; forget a birthday; erase deletes links outright. Ended sign-ins are now pruned, as
   the Privacy Policy says. Terms, Privacy and Refunds updated to match.
 - 2026-12-26: Game accounts cleaned up (dashboard + bot, migration `0116`, `/link` changed and
-  `/unlink` gone, so slash commands must be registered; not deployed). Account > Game accounts is one
+  `/unlink` gone, so slash commands were registered;
+  deployed in run 52061845372). Account > Game accounts is one
   list with WoW characters together per version and region, three ways to add (RuneScape names on the
   website too), and Show or Hide per server, which only Discord could turn on before. `/link` is one
   private panel. Rosters count characters instead of listing them. Fixed: OSRS combat levels were too
