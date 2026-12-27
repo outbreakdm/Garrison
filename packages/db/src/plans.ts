@@ -93,7 +93,7 @@ export const PRICING = {
     pitch: "Everything a server needs to stay safe, and every module to try.",
     highlights: [
       "Moderation with AI screening, anti-raid, anti-nuke, verification and logs, in full",
-      "Every module with the standard look and sensible limits",
+      "Every module with the standard look and sensible limits, 3 workflows included",
       "AI assistant: 100 supplies a month, on Fast",
       "Undo and history on every change",
     ],
@@ -112,7 +112,7 @@ export const PRICING = {
       "Custom rank cards, XP boosts and seasons",
       "Raid attendance, roles from game stats, a backup every week",
       "A year of insights, downloads of insights and logs, and server templates",
-      "Higher limits: 25 role menus, 50 scheduled messages, 20 giveaways at once",
+      "Higher limits: 25 workflows, 25 role menus, 50 scheduled messages, 20 giveaways at once",
     ],
   },
   agency: {

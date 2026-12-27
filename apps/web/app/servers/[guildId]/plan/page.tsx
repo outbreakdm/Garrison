@@ -13,6 +13,7 @@ import {
   SUPPLY_PACKS,
   type SupplyGrant,
   type SupplyPack,
+  yearlySaving,
 } from "@garrison/db";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -70,7 +71,11 @@ const DONE: Record<string, { text: string; ok: boolean }> = {
     text: "Stripe didn't open the billing page. Nothing changed; try again.",
     ok: false,
   },
-  already_paid: { text: "This server already pays for Pro.", ok: false },
+  already_paid: { text: "This server already has Pro, so nothing was charged.", ok: false },
+  already_agency: {
+    text: "You already have an Agency plan, so nothing was charged. Use one of its seats, or Manage billing.",
+    ok: false,
+  },
   not_payer: { text: "Only the person who pays can manage this plan's billing.", ok: false },
 };
 
@@ -142,7 +147,7 @@ export default async function PlanPage({
           {tier === "pro" ? "Upgrade this server" : "Get Agency"}
         </button>
         <button type="submit" name="interval" value="year" className="g-btn g-btn--secondary">
-          Pay yearly
+          Yearly, {yearlySaving(PRICING[tier].monthly, PRICING[tier].yearly)}
         </button>
       </form>
       <p className="legal-note">
@@ -162,8 +167,8 @@ export default async function PlanPage({
   );
   const tierActions = live
     ? {
-        // A paying server's "Manage billing" sits in the card above, once.
-        pro: source === "stripe" ? undefined : buy("pro"),
+        // A server with Pro isn't sold it twice; a paying one has "Manage billing" above.
+        pro: pro ? undefined : buy("pro"),
         agency: paidAgency ? manage(true) : buy("agency"),
       }
     : {};

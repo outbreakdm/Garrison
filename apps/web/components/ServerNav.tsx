@@ -174,7 +174,10 @@ export function ServerNav({
     const here = rail.current?.querySelector<HTMLElement>('[aria-current="page"]');
     if (!nav || !here || nav.scrollHeight <= nav.clientHeight) return;
     const top = here.getBoundingClientRect().top - nav.getBoundingClientRect().top + nav.scrollTop;
-    if (top < nav.scrollTop || top + here.offsetHeight > nav.scrollTop + nav.clientHeight)
+    // Settings and Help stay at the foot, over the end of the list.
+    const foot = nav.querySelector<HTMLElement>(".g-nav__section--foot");
+    const under = foot && !foot.contains(here) ? foot.offsetHeight : 0;
+    if (top < nav.scrollTop || top + here.offsetHeight > nav.scrollTop + nav.clientHeight - under)
       nav.scrollTop = top - nav.clientHeight / 3;
   }, [pathname]);
   // The open sheet sits over the page: a tap outside it or Escape puts it away.

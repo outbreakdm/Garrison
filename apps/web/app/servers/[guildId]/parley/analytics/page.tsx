@@ -473,9 +473,9 @@ export default async function TicketAnalyticsPage({
                 </table>
               </div>
             ) : (
-              <p className="muted">No staff replies in this range yet.</p>
+              <p className="muted table-card__foot">No staff replies in this range yet.</p>
             )}
-            <p className="g-help">
+            <p className="g-help table-card__foot">
               First reply and rating are for the tickets each person claimed. Replies count messages
               written in tickets, from Discord or the dashboard.
             </p>

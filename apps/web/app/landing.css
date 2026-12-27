@@ -1,145 +1,66 @@
-/* Landing page (/): the category-standard bot page, at product-page craft.
-   Scoped to .lp; the dashboard keeps its own world. Product shots inside .lp-win
-   use the dashboard's real components and tokens, so they look like the product. */
+/* Landing page (/): the dashboard's world at page size. Same face, neutrals, white primary
+   buttons, section colors and dotted canvas; pictures are the dashboard's real components. */
 
 .lp {
-  --lp-bg: #07080c;
-  --lp-surface: #10131a;
-  --lp-surface-2: #161a23;
-  --lp-line: rgb(255 255 255 / 0.08);
-  --lp-line-strong: rgb(255 255 255 / 0.15);
-  --lp-text: #f3f5f9;
-  --lp-muted: #a3abba;
-  --lp-faint: #7c8596;
-  --lp-accent: #d4ff3a;
-  --lp-accent-ink: #0b0d10;
-  --lp-accent-text: #d4ff3a;
-  --lp-indigo: #6f6cf8;
-  --lp-glow-a: rgb(111 108 248 / 0.32);
-  --lp-glow-b: rgb(88 140 255 / 0.12);
-  --lp-shadow:
-    0 1px 0 rgb(255 255 255 / 0.05) inset, 0 40px 80px -40px rgb(0 0 0 / 0.9),
-    0 12px 28px -18px rgb(0 0 0 / 0.7);
-  --lp-r: 14px;
-  --lp-r-lg: 22px;
-  --lp-max: 1180px;
-  /* Discord's own dark theme, for the message windows. */
+  --lp-bg: var(--bg);
+  --lp-surface: var(--surface);
+  --lp-surface-2: var(--surface-raised);
+  --lp-line: var(--line);
+  --lp-line-strong: var(--line-strong);
+  --lp-text: var(--text);
+  --lp-muted: var(--text-muted);
+  --lp-faint: var(--text-muted);
+  --lp-shadow: var(--shadow-overlay);
+  --lp-r: var(--radius-lg);
+  --lp-max: 1200px;
+  --lp-dots: radial-gradient(color-mix(in srgb, var(--text) 13%, transparent) 1px, transparent 1px);
+  /* Discord's own dark theme, for the message windows, in both of ours. */
   --dc-bg: #313338;
   --dc-text: #dbdee1;
-  --dc-muted: #949ba4;
+  --dc-muted: #a5abb3;
   --dc-embed: #2b2d31;
   --dc-line: rgb(255 255 255 / 0.06);
   min-height: 100vh;
   background: var(--lp-bg);
   color: var(--lp-text);
-  font-family: var(--lp-sans), system-ui, sans-serif;
+  font-family: var(--font-sans);
   font-size: 16px;
   line-height: 1.6;
   overflow-x: clip;
 }
-[data-theme="light"] .lp {
-  --lp-bg: #f6f7fa;
-  --lp-surface: #ffffff;
-  --lp-surface-2: #f2f4f8;
-  --lp-line: rgb(15 18 30 / 0.09);
-  --lp-line-strong: rgb(15 18 30 / 0.16);
-  --lp-text: #0c0f16;
-  --lp-muted: #4b5364;
-  --lp-faint: #646c7c;
-  --lp-accent-text: #4d6b00;
-  --lp-indigo: #5452e6;
-  --lp-glow-a: rgb(84 82 230 / 0.16);
-  --lp-glow-b: rgb(84 82 230 / 0.08);
-  --lp-shadow:
-    0 1px 0 rgb(255 255 255 / 0.7) inset, 0 40px 80px -44px rgb(17 21 40 / 0.35),
-    0 10px 24px -16px rgb(17 21 40 / 0.18);
-  --dc-bg: #ffffff;
-  --dc-text: #313338;
-  --dc-muted: #5c5e66;
-  --dc-embed: #f2f3f5;
-  --dc-line: rgb(0 0 0 / 0.06);
-}
 .lp ::selection {
-  background: var(--lp-accent);
-  color: var(--lp-accent-ink);
+  background: var(--volt);
+  color: var(--volt-ink);
 }
-.lp a {
+.lp a:not(.g-btn) {
   color: inherit;
 }
 .lp :focus-visible {
-  outline: 2px solid var(--lp-accent-text);
+  outline: 2px solid var(--volt-text);
   outline-offset: 3px;
 }
 .lp h1,
 .lp h2,
 .lp h3 {
-  font-family: var(--lp-display), var(--lp-sans), sans-serif;
+  font-family: var(--font-display);
   text-wrap: balance;
 }
 .lp p {
   text-wrap: pretty;
 }
 .lp .g-logo__word {
-  font-family: var(--lp-display);
+  font-family: var(--font-display);
   font-size: 21px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.01em;
   text-transform: none;
 }
 
-/* Buttons: pills. Volt is the one action color on the page. */
-.lp-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  height: 48px;
-  padding: 0 24px;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  font:
-    600 15px / 1 var(--lp-sans),
-    sans-serif;
-  text-decoration: none;
-  white-space: nowrap;
-  transition:
-    background-color 0.18s var(--ease-out),
-    border-color 0.18s var(--ease-out),
-    box-shadow 0.25s var(--ease-out),
-    transform 0.12s var(--ease-out);
-}
-button.lp-btn {
-  cursor: pointer;
-}
-.lp-btn:active {
-  transform: translateY(1px);
-}
-.lp a.lp-btn--primary,
-.lp-btn--primary {
-  background: var(--lp-accent);
-  color: var(--lp-accent-ink);
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.05) inset;
-}
-.lp a.lp-btn--primary:hover,
-.lp button.lp-btn--primary:hover {
-  background: #e2ff70;
-  color: var(--lp-accent-ink);
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.08) inset;
-}
-.lp-btn--ghost {
-  border-color: var(--lp-line-strong);
-  background: color-mix(in srgb, var(--lp-surface) 70%, transparent);
-  color: var(--lp-text);
-}
-.lp a.lp-btn--ghost:hover {
-  border-color: var(--lp-faint);
-  background: var(--lp-surface-2);
-  color: var(--lp-text);
-}
-.lp-btn--sm {
-  height: 38px;
-  padding: 0 16px;
-  font-size: 14px;
+/* The dashboard's buttons, a step larger where they stand alone. */
+.lp-actions .g-btn {
+  min-height: 44px;
+  padding: 0 20px;
+  font-size: 15px;
 }
 .lp-actions {
   display: flex;
@@ -179,7 +100,7 @@ button.lp-btn {
 .lp-nav__links a,
 .lp-nav__signin {
   padding: 8px 12px;
-  border-radius: 999px;
+  border-radius: var(--radius-md);
   color: var(--lp-muted);
   font-size: 14px;
   font-weight: 500;
@@ -199,45 +120,20 @@ button.lp-btn {
 .lp-nav form {
   margin: 0;
 }
-.lp-nav .g-btn--ghost {
-  border-radius: 999px;
-  color: var(--lp-muted);
-  font:
-    500 14px / 20px var(--lp-sans),
-    sans-serif;
-}
-.lp-nav .g-btn--ghost:hover {
-  background: var(--lp-surface-2);
-  color: var(--lp-text);
-}
-
-/* Hero */
+/* Hero: the copy stands on the canvas the product is drawn on. */
 .lp-hero {
   position: relative;
   isolation: isolate;
-  padding: 40px 24px 120px;
+  padding: 56px 24px 40px;
 }
 .lp-hero::before {
   content: "";
   position: absolute;
-  inset: -64px 0 0;
-  z-index: -2;
-  background:
-    radial-gradient(60% 50% at 50% 62%, var(--lp-glow-a), transparent 70%),
-    radial-gradient(40% 30% at 70% 78%, var(--lp-glow-b), transparent 70%);
-  pointer-events: none;
-}
-.lp-hero__art {
-  position: absolute;
   inset: 0;
   z-index: -1;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center 70%;
-  background: none;
-  opacity: 0.9;
-  mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent);
+  background: var(--lp-dots) 50% 0 / 24px 24px;
+  mask-image: linear-gradient(#000 55%, transparent);
+  pointer-events: none;
 }
 .lp-hero__copy {
   display: flex;
@@ -249,14 +145,15 @@ button.lp-btn {
 }
 .lp-hero h1 {
   margin: 10px 0 0;
-  font-size: clamp(42px, 6vw, 68px);
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: -0.03em;
+  font-size: clamp(38px, 5.4vw, 62px);
+  font-weight: 700;
+  font-stretch: 108%;
+  line-height: 1.05;
+  letter-spacing: -0.025em;
 }
 .lp-lede {
-  max-width: 800px;
-  margin: 16px 0 24px;
+  max-width: 680px;
+  margin: 18px 0 28px;
   color: var(--lp-muted);
   font-size: 18px;
   line-height: 1.6;
@@ -275,11 +172,9 @@ button.lp-btn {
   padding: 6px 14px 6px 10px;
   border: 1px solid var(--lp-line-strong);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--lp-surface) 70%, transparent);
+  background: var(--lp-surface);
   color: var(--lp-muted);
-  font:
-    400 13px / 20px var(--lp-mono),
-    monospace;
+  font: 400 13px / 20px var(--font-sans);
   text-decoration: none;
 }
 .lp-live strong {
@@ -307,8 +202,8 @@ button.lp-btn {
   width: min(680px, 100%);
   padding: 16px 14px 12px 20px;
   border: 1px solid var(--lp-line-strong);
-  border-radius: 20px;
-  background: color-mix(in srgb, var(--lp-surface) 90%, transparent);
+  border-radius: var(--lp-r);
+  background: var(--lp-surface);
   box-shadow: var(--lp-shadow);
   text-align: left;
   transition:
@@ -316,9 +211,9 @@ button.lp-btn {
     box-shadow 0.25s var(--ease-out);
 }
 .lp-build:focus-within {
-  border-color: color-mix(in srgb, var(--lp-accent-text) 55%, var(--lp-line-strong));
+  border-color: color-mix(in srgb, var(--text) 55%, var(--lp-line-strong));
   box-shadow:
-    0 0 0 4px color-mix(in srgb, var(--lp-accent) 14%, transparent),
+    0 0 0 4px color-mix(in srgb, var(--text) 10%, transparent),
     var(--lp-shadow);
 }
 .lp-build__label {
@@ -334,9 +229,7 @@ button.lp-btn {
   border: 0;
   background: none;
   color: var(--lp-text);
-  font:
-    400 17px / 1.55 var(--lp-sans),
-    sans-serif;
+  font: 400 17px / 1.55 var(--font-sans);
   field-sizing: content;
   resize: none;
 }
@@ -364,198 +257,237 @@ button.lp-btn {
   margin-top: 28px;
 }
 
-/* The stage: the dashboard does the work, Discord shows the result. */
-.lp-stage {
-  scroll-margin-top: 88px;
-  position: relative;
+/* The hero's picture: the dashboard on its Welcome page. */
+.lp-app {
+  --id-ink: var(--orchid-ink);
+  --app-sheet: #111111;
   max-width: var(--lp-max);
-  margin: 26px auto 0;
-  padding-right: 140px;
-}
-/* Discord sits below the request card, so the request's result stays in view. */
-.lp-stage__dc {
-  position: absolute;
-  top: 162px;
-  right: 0;
-  width: 400px;
-}
-/* A compact header, so Garrison's message title reaches the first screen. */
-.lp-stage__dc .lp-dc__bar {
-  height: 36px;
-}
-.lp-stage__dc .lp-dc__msg {
-  padding: 12px 16px 14px;
-}
-.lp-stage__dc .lp-dc__author {
-  margin-bottom: 4px;
-}
-.lp-hero:has(.lp-stage__dc) {
-  padding-bottom: 170px;
-}
-
-/* A frame around a real dashboard component */
-.lp-win {
-  margin: 0;
+  margin: 56px auto 0;
   overflow: hidden;
   border: 1px solid var(--lp-line-strong);
-  border-radius: var(--lp-r);
+  border-radius: 16px;
   background: var(--bg);
   box-shadow: var(--lp-shadow);
-  color: var(--text);
-  font-family: var(--font-sans);
+  text-align: left;
 }
-/* The window takes its page's color the way the dashboard's shell does (app.css, "color
-   identities"): its switches, selected options and marks. */
-.lp-win[data-tint] {
-  --accent: var(--id);
-  --accent-ink: var(--id-ink);
-  --accent-strong: var(--id-text);
-  --focus: var(--id-text);
+[data-theme="light"] .lp-app,
+[data-theme="light"] .lp-shot {
+  --app-sheet: #f7f7f9;
 }
-.lp-win[data-tint="cobalt"] {
-  --id-ink: var(--cobalt-ink);
+.lp-app__in {
+  display: grid;
+  grid-template-columns: 224px minmax(0, 1fr);
+  font-size: 13.5px;
+  line-height: 20px;
+  user-select: none;
 }
-.lp-win[data-tint="orchid"] {
-  --id-ink: var(--orchid-ink);
+.lp-app__rail {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  padding: 16px 12px;
 }
-.lp-win[data-tint="volt"] {
-  --id-ink: var(--volt-ink);
-}
-.lp-win[data-tint="steel"] {
-  --id-ink: var(--steel-ink);
-}
-.lp-win__bar {
+.lp-app__server {
   display: flex;
   align-items: center;
-  gap: 12px;
-  height: 40px;
-  padding: 0 14px;
-  border-bottom: 1px solid var(--line);
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
   background: var(--surface);
 }
-.lp-win__dots {
-  display: inline-flex;
-  gap: 6px;
-}
-.lp-win__dots i {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--line);
-}
-.lp-win__url {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--text-muted);
-  font: 400 12px / 1 var(--font-mono);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.lp-win__tag {
-  flex: none;
-  padding: 3px 8px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  color: var(--text-muted);
-  font: 500 11px / 1 var(--font-sans);
-}
-.lp-win__body {
-  zoom: 0.84;
-  padding: 24px;
-  pointer-events: none;
-}
-.lp-app {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-.lp-stage .lp-app__head {
-  display: none;
-}
-.lp-app__head {
-  padding-bottom: var(--space-4);
-  border-bottom: 1px solid var(--line);
-}
-.lp-app__title {
-  margin: 0;
-  font: 700 30px / 34px var(--font-display);
-}
-.lp-app__head p {
-  margin: 6px 0 0;
-  color: var(--text-muted);
-}
-.lp-app__grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-  gap: var(--space-4);
-  align-items: start;
-}
-.lp-app__side {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-.lp-lock__form {
-  display: grid;
-  gap: var(--space-3);
-}
-.lp-fake-select {
+.lp-app__server strong,
+.lp-app__server small,
+.lp-app__title strong,
+.lp-app__title small {
   display: block;
-  padding-right: var(--space-8);
-  background-image:
-    linear-gradient(45deg, transparent 50%, var(--text-muted) 50%),
-    linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
-  background-position:
-    calc(100% - 17px) 50%,
-    calc(100% - 12px) 50%;
-  background-size: 5px 5px;
-  background-repeat: no-repeat;
 }
-.lp-lock__btn {
-  position: relative;
-  align-self: flex-start;
-  overflow: visible;
+.lp-app small {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 16px;
 }
-.lp-req__row {
+.lp-app__tile {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: var(--space-3);
-  align-items: start;
-  padding: var(--space-3) var(--space-4);
-  font-size: 14px;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--id) 26%, var(--surface));
+  color: var(--id-text);
+  font-weight: 700;
 }
-.lp-req__badge,
-.lp-req__msg {
-  display: grid;
-}
-.lp-req__badge > *,
-.lp-req__msg > * {
-  grid-area: 1 / 1;
-}
-.lp-req__what {
+.lp-app__group {
   display: grid;
   gap: 2px;
 }
-.lp-req__msg {
+.lp-app__name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 12px 4px;
   color: var(--text-muted);
+  font-size: 12px;
 }
-.lp-req__queued,
-.lp-req__waiting,
-.lp-lock__badge-off {
-  opacity: 0;
+.lp-app__name::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-mark);
+  background: var(--gem);
+  transform: rotate(45deg);
 }
-.lp-req__when {
-  color: var(--text-muted);
-  white-space: nowrap;
+.lp-app__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: var(--radius-md);
+  color: color-mix(in srgb, var(--text) 78%, transparent);
 }
-/* The Lockdown head's badge: Not locked, then Active as the card flips. */
-.lp-lock__badge {
+.lp-app__item svg {
+  color: var(--gem-text, var(--gem));
+}
+.lp-app__item[data-here] {
+  background: var(--primary);
+  color: var(--primary-ink);
+  font-weight: 600;
+}
+.lp-app__item[data-here] svg {
+  color: inherit;
+}
+.lp-app__light {
+  width: 7px;
+  height: 7px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--go);
+}
+.lp-app__light--off {
+  border: 1px solid var(--text-muted);
+  background: none;
+}
+.lp-app__sheet {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 8px 8px 8px 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--app-sheet);
+}
+.lp-app__bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.lp-app__mark {
   display: grid;
-  justify-items: end;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
 }
-.lp-lock__badge > * {
-  grid-area: 1 / 1;
+.lp-app__title strong {
+  font-size: 16px;
+}
+.lp-app__seg {
+  display: flex;
+  margin-left: auto;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.lp-app__seg > span {
+  padding: 4px 12px;
+  border-radius: var(--radius-sm);
+}
+.lp-app__seg > [data-on] {
+  background: var(--control);
+  color: var(--text);
+}
+.lp-app__stage {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  background: var(--lp-dots) 0 0 / 24px 24px;
+}
+.lp-app__map.flow-map {
+  padding: 28px 0;
+}
+.lp-app .flow-line {
+  height: 40px;
+}
+.lp-app__panel {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  margin: 14px;
+  padding: 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-lift);
+}
+.lp-app__panel-title {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+  font-size: 15px;
+}
+.lp-app__field {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.lp-app__foot {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.lp-app__foot .g-btn--secondary {
+  border-color: color-mix(in srgb, var(--alert) 60%, var(--line));
+  color: var(--alert);
+}
+
+/* A dashboard component on the dashboard's sheet. */
+.lp-shot {
+  --app-sheet: #111111;
+  --accent: var(--id);
+  --accent-strong: var(--id-text);
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--app-sheet);
+}
+.lp-shot__in {
+  zoom: 0.88;
+  padding: 18px;
+  pointer-events: none;
+}
+.lp-shot:has(.lp-flow) .lp-shot__in {
+  zoom: 1;
+  padding: 0;
+  background: var(--lp-dots) 0 0 / 24px 24px;
+}
+.lp-flow.flow-map {
+  padding: 28px 0;
+}
+.lp-stack {
+  display: grid;
+  gap: var(--space-4);
+}
+.lp-fake-select {
+  display: block;
 }
 
 /* Discord's message layout */
@@ -567,7 +499,7 @@ button.lp-btn {
   background: var(--dc-bg);
   box-shadow: var(--lp-shadow);
   color: var(--dc-text);
-  font-family: var(--lp-sans), sans-serif;
+  font-family: var(--font-display);
   text-align: left;
 }
 .lp-dc__bar {
@@ -673,10 +605,11 @@ button.lp-btn {
 }
 .lp-h2 {
   margin: 0;
-  font-size: clamp(32px, 4.2vw, 52px);
-  font-weight: 800;
-  line-height: 1.05;
-  letter-spacing: -0.025em;
+  font-size: clamp(28px, 3.4vw, 40px);
+  font-weight: 700;
+  font-stretch: 108%;
+  line-height: 1.12;
+  letter-spacing: -0.015em;
 }
 .lp-section__head {
   max-width: 720px;
@@ -689,60 +622,68 @@ button.lp-btn {
   font-size: 18px;
 }
 
-/* Feature rows: copy and a real product shot, alternating sides. */
-.lp-feature {
+/* Features: panels like the dashboard's, two to a row; the first takes the whole row. */
+.lp-features {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.lp-feature {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  min-width: 0;
+  padding: 28px;
+  border: 1px solid var(--lp-line);
+  border-radius: 16px;
+  background: var(--lp-surface);
+  scroll-margin-top: 88px;
+}
+.lp-feature--wide {
+  display: grid;
+  grid-column: 1 / -1;
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  gap: 72px;
   align-items: center;
-  padding: 40px 0;
-  scroll-margin-top: 64px;
+  gap: 48px;
 }
-.lp-feature + .lp-feature {
-  border-top: 1px solid var(--lp-line);
+.lp-gem {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 18px;
+  border: 1px solid color-mix(in srgb, var(--id) 38%, var(--line));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--id) 14%, var(--surface));
+  color: var(--id-text);
 }
-/* Flipped rows keep the product shot in the wide column. */
-.lp-feature--flip {
-  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-}
-.lp-feature--flip .lp-feature__copy {
-  order: 2;
+.lp-gem svg {
+  width: 20px;
+  height: 20px;
 }
 .lp-feature__copy h3 {
-  margin: 0 0 16px;
-  font-size: clamp(26px, 2.6vw, 34px);
-  font-weight: 800;
-  line-height: 1.12;
-  letter-spacing: -0.02em;
+  margin: 0 0 10px;
+  font-size: 24px;
+  font-weight: 700;
+  font-stretch: 106%;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+.lp-feature--wide h3 {
+  font-size: clamp(26px, 2.6vw, 32px);
 }
 .lp-feature__copy p {
   max-width: 62ch;
   margin: 0;
   color: var(--lp-muted);
-  font-size: 17px;
-}
-.lp-feature__icon {
-  width: 64px;
-  height: 64px;
-  margin-bottom: 20px;
-  background: none;
+  font-size: 15.5px;
 }
 .lp-feature__visual {
   min-width: 0;
+  margin-top: auto;
 }
-/* Dashboard above, Discord's answer below and to the right, overlapping only the window's foot. */
-.lp-pair {
-  position: relative;
-  padding-bottom: 150px;
-}
-.lp-pair > .lp-win {
-  width: 86%;
-}
-.lp-pair__dc {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: min(380px, 72%);
+.lp-feature--wide .lp-feature__visual {
+  margin: 0;
 }
 /* Every module, grouped like the dashboard menu: a quiet reference after the showcase */
 .lp-catalog {
@@ -758,9 +699,9 @@ button.lp-btn {
 }
 .lp-catalog__head h3 {
   margin: 0;
-  font-family: var(--lp-display);
+  font-family: var(--font-display);
   font-size: 28px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.01em;
 }
 .lp-catalog__head p {
@@ -768,38 +709,63 @@ button.lp-btn {
   color: var(--lp-muted);
   font-size: 15px;
 }
+.lp-catalog__groups {
+  overflow: hidden;
+  border: 1px solid var(--lp-line);
+  border-radius: 16px;
+  background: var(--lp-surface);
+}
 .lp-catalog__group {
   display: grid;
-  grid-template-columns: 168px minmax(0, 1fr);
+  grid-template-columns: 148px minmax(0, 1fr);
   gap: 32px;
-  padding: 20px 0;
+  padding: 22px 28px;
+}
+.lp-catalog__group + .lp-catalog__group {
   border-top: 1px solid var(--lp-line);
 }
 .lp-catalog__name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 24px;
   margin: 0;
-  color: var(--lp-text);
-  font-family: var(--lp-display);
-  font-size: 17px;
-  font-weight: 700;
+  font-size: 15px;
+  font-weight: 650;
+}
+.lp-catalog__name::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-mark);
+  background: var(--id);
+  transform: rotate(45deg);
 }
 .lp-catalog__list {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px 32px;
+  gap: 20px 32px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .lp-catalog__list li {
   display: grid;
-  gap: 4px;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 2px 10px;
   align-content: start;
+  align-items: center;
+}
+.lp-catalog__list svg {
+  color: var(--id-text);
 }
 .lp-catalog__list strong {
   font-size: 15px;
   font-weight: 600;
 }
 .lp-catalog__list span {
+  grid-column: 2;
   color: var(--lp-muted);
   font-size: 14px;
   line-height: 1.5;
@@ -935,7 +901,7 @@ button.lp-btn {
   transform: translateY(-2px);
 }
 .lp-wall__name {
-  font-family: var(--lp-display), var(--lp-sans), sans-serif;
+  font-family: var(--font-display);
   font-size: 18px;
   font-weight: 700;
   line-height: 1.2;
@@ -952,9 +918,7 @@ button.lp-btn {
   border-radius: 10px;
   background: var(--lp-surface-2);
   color: var(--lp-muted);
-  font:
-    400 13px / 1.4 var(--lp-mono),
-    monospace;
+  font: 400 13px / 1.4 var(--font-sans);
 }
 .lp-wall__chan {
   display: flex;
@@ -969,7 +933,7 @@ button.lp-btn {
 }
 .lp-wall__go {
   margin-top: auto;
-  color: var(--lp-accent-text);
+  color: var(--volt-text);
   font-size: 14px;
   font-weight: 600;
 }
@@ -981,8 +945,8 @@ button.lp-btn {
 }
 .lp-help__list {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -991,14 +955,14 @@ button.lp-btn {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 28px;
+  padding: 22px;
   border: 1px solid var(--lp-line-strong);
-  border-radius: var(--lp-r-lg);
+  border-radius: var(--lp-r);
   background: var(--lp-surface);
 }
 .lp-help__card h3 {
   margin: 0;
-  font-size: 20px;
+  font-size: 17px;
   font-weight: 700;
 }
 .lp-help__card p {
@@ -1010,7 +974,7 @@ button.lp-btn {
 .lp-help__card a {
   margin-top: auto;
   padding-top: 6px;
-  color: var(--lp-accent-text);
+  color: var(--volt-text);
   font-weight: 600;
   text-decoration: none;
 }
@@ -1030,6 +994,9 @@ button.lp-btn {
   margin: 20px 0 0;
   color: var(--lp-muted);
   font-size: 18px;
+}
+.lp-trust__dc {
+  margin-top: 32px;
 }
 .lp-trust__list {
   display: grid;
@@ -1068,107 +1035,35 @@ button.lp-btn {
   color: var(--lp-muted);
   font-size: 17px;
 }
-.lp-tiers {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 20px;
-  align-items: stretch;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+/* The plan cards are the Plan page's own (app.css, .tiers). */
+.lp-price .tiers {
+  text-align: left;
 }
-.lp-tier {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 32px 28px;
-  border: 1px solid var(--lp-line-strong);
-  border-radius: var(--lp-r-lg);
+.lp-price .tier {
+  padding: 24px;
+}
+.lp-upgrade {
+  display: grid;
+  gap: 8px;
+}
+.lp-price .tier__action .g-btn {
+  width: 100%;
+  min-height: 40px;
+}
+.lp-compare {
+  margin-top: 16px;
+  border: 1px solid var(--lp-line);
+  border-radius: var(--lp-r);
   background: var(--lp-surface);
 }
-.lp-tier--pro {
-  border-color: color-mix(in srgb, var(--lp-text) 45%, transparent);
-  transform: translateY(-8px);
-}
-.lp-tier__flag {
-  position: absolute;
-  top: -12px;
-  left: 28px;
-  padding: 3px 12px;
-  border-radius: 999px;
-  background: var(--lp-accent);
-  color: var(--lp-accent-ink);
-  font-size: 12px;
-  font-weight: 700;
-}
-.lp-tier__name {
-  margin: 0;
-  font-family: var(--lp-display), var(--lp-sans), sans-serif;
-  font-size: 22px;
-  font-weight: 800;
-}
-.lp-tier__price {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px 10px;
-  margin: 0;
-}
-.lp-tier__amount {
-  font-family: var(--lp-display), var(--lp-sans), sans-serif;
-  font-size: 46px;
-  font-weight: 800;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-}
-.lp-tier__per,
-.lp-tier__year {
-  color: var(--lp-muted);
-  font-size: 14px;
-}
-.lp-tier__year {
-  margin: -6px 0 0;
-  font-variant-numeric: tabular-nums;
-}
-.lp-tier__pitch {
-  margin: 0;
-  padding-top: 14px;
-  border-top: 1px solid var(--lp-line);
+.lp-compare > summary {
+  padding: 14px 20px;
+  cursor: pointer;
   font-size: 15px;
-  line-height: 1.5;
+  font-weight: 600;
 }
-.lp-tier__list {
-  display: grid;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 14px;
-  line-height: 1.45;
-}
-.lp-tier__list li {
-  position: relative;
-  padding-left: 24px;
-}
-.lp-tier__list li::before {
-  content: "";
-  position: absolute;
-  top: 5px;
-  left: 2px;
-  width: 10px;
-  height: 5px;
-  border-bottom: 2px solid var(--lp-accent-text);
-  border-left: 2px solid var(--lp-accent-text);
-  transform: rotate(-45deg);
-}
-.lp-tier__cta {
-  display: grid;
-  gap: 6px;
-  justify-items: start;
-  margin: auto 0 0;
-  padding-top: 18px;
+.lp-compare > .table-wrap {
+  border-top: 1px solid var(--lp-line);
 }
 .lp-price__packs {
   max-width: 640px;
@@ -1191,18 +1086,6 @@ button.lp-btn {
   font-size: 14px;
   text-align: center;
 }
-@media (max-width: 960px) {
-  .lp-tiers {
-    grid-template-columns: 1fr;
-    max-width: 520px;
-    margin: 0 auto;
-  }
-  .lp-tier--pro {
-    order: -1;
-    transform: none;
-  }
-}
-
 /* FAQ */
 .lp-faq {
   max-width: 860px;
@@ -1277,19 +1160,9 @@ button.lp-btn {
   padding: 88px 24px;
   overflow: hidden;
   border: 1px solid var(--lp-line-strong);
-  border-radius: 28px;
-  background: var(--lp-surface);
+  border-radius: 16px;
+  background: var(--lp-dots) 50% 0 / 24px 24px var(--lp-surface);
   text-align: center;
-}
-.lp-cta__art {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  background: none;
-  opacity: 0.85;
 }
 .lp-cta__copy {
   display: flex;
@@ -1337,160 +1210,40 @@ button.lp-btn {
   color: var(--lp-text);
 }
 
-/* --- The focal sequence --------------------------------------------------------
-   The windows arrive; a pointer presses Lock the server now; the request shows
-   Queued, then Done with Garrison's answer; the message lands in Discord. The
-   final state is the default, so the shot is complete without animation. */
-@keyframes lp-rise {
-  from {
-    opacity: 0;
-    transform: translateY(calc(2.4 * var(--m-rise)));
-    filter: blur(var(--m-blur));
-  }
-}
+/* --- The hero arrives ------------------------------------------------------------
+   The window, then each step of the canvas in the order the bot runs them, then the message it
+   makes. The final state is the default, so the shot is complete without animation. */
 @keyframes lp-in {
   from {
     opacity: 0;
-    transform: translateY(calc(0.6 * var(--m-rise)));
+    transform: translateY(14px);
   }
 }
-@keyframes lp-out {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
+.lp-app {
+  animation: lp-in 0.8s var(--ease-out) 0.1s backwards;
 }
-@keyframes lp-pop {
-  from {
-    opacity: 0;
-    transform: scale(var(--m-pop));
-  }
+.lp-app .flow-step > * {
+  animation: lp-in 0.45s var(--ease-out) backwards;
 }
-@keyframes lp-cursor {
-  0% {
-    opacity: 0;
-    translate: 90px 70px;
-  }
-  18% {
-    opacity: 1;
-  }
-  55% {
-    translate: 0 0;
-    scale: 1;
-  }
-  64% {
-    scale: 0.82;
-  }
-  74% {
-    opacity: 1;
-    scale: 1;
-  }
-  100% {
-    opacity: 0;
-    translate: 0 0;
-  }
+.lp-app .flow-step:nth-child(2) > * {
+  animation-delay: 0.7s;
 }
-@keyframes lp-press {
-  50% {
-    transform: scale(0.96);
-  }
+.lp-app .flow-step:nth-child(3) > * {
+  animation-delay: 0.95s;
 }
-@keyframes lp-scan {
-  from {
-    background-size: 40% 2px;
-    background-position: -70% 100%;
-  }
-  to {
-    background-size: 40% 2px;
-    background-position: 170% 100%;
-  }
+.lp-app .flow-step:nth-child(4) > * {
+  animation-delay: 1.2s;
 }
-.lp-hero__copy > * {
-  animation: lp-in 0.6s var(--ease-out) backwards;
+.lp-app .flow-step:nth-child(5) > * {
+  animation-delay: 1.45s;
 }
-.lp-hero__copy > :nth-child(2) {
-  animation-delay: 0.05s;
-}
-.lp-hero__copy > :nth-child(3) {
-  animation-delay: 0.1s;
-}
-.lp-hero__copy > :nth-child(n + 4) {
-  animation-delay: 0.15s;
-}
-.lp-stage__app {
-  animation: lp-rise 0.9s var(--ease-out) 0.25s backwards;
-}
-.lp-stage__dc {
-  animation: lp-rise 0.9s var(--ease-out) 0.45s backwards;
-}
-.lp-cursor {
-  position: absolute;
-  right: 22px;
-  bottom: -12px;
-  z-index: 2;
-  opacity: 0;
-  color: #fff;
-  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.6));
-  animation: lp-cursor 1.7s var(--ease-out) 1s backwards;
-}
-.lp-cursor path {
-  fill: currentColor;
-  stroke: #0b0d10;
-  stroke-width: 1.2;
-}
-.lp-lock__btn {
-  background-image: linear-gradient(currentColor, currentColor);
-  background-repeat: no-repeat;
-  background-size: 0 0;
-}
-.lp-stage .lp-lock__btn {
-  animation:
-    lp-press 0.28s ease-out 1.95s backwards,
-    lp-scan 0.7s var(--ease-in-out) 2.05s;
-}
-.lp-stage .lp-req__row {
-  animation: lp-in 0.4s var(--ease-out) 2.15s backwards;
-}
-.lp-stage .lp-req__queued,
-.lp-stage .lp-req__waiting {
-  animation: lp-out 0.25s ease-out 2.85s backwards;
-}
-.lp-stage .lp-req__done {
-  animation: lp-pop 0.36s var(--ease-snap) 2.85s backwards;
-}
-.lp-stage .lp-req__result {
-  animation: lp-in 0.35s var(--ease-out) 2.9s backwards;
-}
-.lp-stage__dc .lp-dc__msg {
-  animation: lp-in 0.5s var(--ease-out) 2.6s backwards;
-}
-/* The Lockdown card is two stacked states: before the press, and the locked card it
-   becomes. Its HUD brackets lock on as it flips, the way the real card marks a lockdown. */
-.lp-lock__states {
-  display: grid;
-}
-.lp-lock__states > * {
-  grid-area: 1 / 1;
-}
-.lp-stage .lp-lock__before {
-  opacity: 0;
-  animation: lp-out 0.3s ease-out 2.85s backwards;
-}
-.lp-stage .lp-lock__after {
-  animation: lp-in 0.4s var(--ease-out) 2.95s backwards;
-}
-.lp-stage .lp-lock__badge-off {
-  animation: lp-out 0.3s ease-out 2.85s backwards;
-}
-.lp-stage .lp-lock__badge-on {
-  animation: lp-pop 0.36s var(--ease-snap) 2.95s backwards;
+.lp-app__panel {
+  animation: lp-in 0.5s var(--ease-out) 1.75s backwards;
 }
 @media (prefers-reduced-motion: reduce) {
-  .lp-cursor {
-    display: none;
-  }
+  .lp-app,
+  .lp-app .flow-step > *,
+  .lp-app__panel,
   .lp-slash__caret {
     animation: none;
   }
@@ -1510,79 +1263,72 @@ button.lp-btn {
     display: none;
   }
 }
-/* The stage art is painted for the dark theme only. */
-[data-theme="light"] .lp-hero__art,
-[data-theme="light"] .lp-cta__art {
-  display: none;
-}
 
 /* --- Responsive ------------------------------------------------------------- */
 @media (max-width: 1100px) {
-  .lp-hero:has(.lp-stage__dc) {
-    padding-bottom: 120px;
+  .lp-app__in {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .lp-stage {
-    padding-right: 0;
+  .lp-app__rail {
+    display: none;
   }
-  .lp-stage__dc {
-    position: relative;
-    top: auto;
-    right: auto;
-    bottom: auto;
-    width: min(440px, 100%);
-    margin: -48px 24px 0 auto;
+  .lp-app__sheet {
+    margin: 0;
+    border: 0;
   }
-  .lp-feature {
-    gap: 48px;
-  }
-  .lp-pair__dc {
-    right: 0;
+  .lp-help__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @media (max-width: 900px) {
   .lp-nav__links {
     display: none;
   }
-  .lp-feature,
-  .lp-feature--flip,
-  .lp-trust {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 32px;
-  }
-  .lp-feature--flip .lp-feature__copy {
-    order: 0;
-  }
+  .lp-features,
+  .lp-feature--wide,
+  .lp-trust,
   .lp-catalog__group {
     grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
   }
-  .lp-help__list {
-    grid-template-columns: minmax(0, 1fr);
-    max-width: 560px;
-    margin: 0 auto;
+  .lp-feature--wide,
+  .lp-trust {
+    gap: 32px;
+  }
+  .lp-catalog__group {
+    gap: 16px;
   }
   .lp-catalog__list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .lp-app__grid {
+}
+@media (max-width: 720px) {
+  /* The canvas, then the message it makes under it. */
+  .lp-app__stage {
     grid-template-columns: minmax(0, 1fr);
   }
-  .lp-win__body {
-    zoom: 0.74;
+  .lp-app__map.flow-map {
+    padding-bottom: 12px;
+  }
+  .lp-app__seg,
+  .lp-app__panel-title,
+  .lp-app__panel > .lp-app__field:nth-child(2),
+  .lp-app__foot {
+    display: none;
   }
 }
 @media (max-width: 600px) {
   .lp-nav__inner {
     padding: 0 16px;
   }
-  .lp-nav__signin {
+  .lp-nav__signin,
+  .lp-nav .g-btn--primary {
     display: none;
   }
   .lp-nav__brand {
     margin-right: 0;
   }
   .lp-hero {
-    padding: 56px 16px 72px;
+    padding: 40px 16px 24px;
   }
   .lp-lede {
     font-size: 17px;
@@ -1595,30 +1341,34 @@ button.lp-btn {
     align-items: stretch;
   }
   .lp-build__go {
-    height: 44px;
+    min-height: 44px;
   }
   .lp-stats {
     grid-template-columns: minmax(0, 1fr);
   }
-  .lp-stats .stat-tile:nth-child(n + 3) {
+  .lp-stats .stat-tile:nth-child(n + 3),
+  .lp-hide-sm {
     display: none;
   }
   .lp-wall__card {
     width: 248px;
   }
-  .lp-help__card {
-    padding: 24px 20px;
+  .lp-help__list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* Names only, two to a row: the list is a reference, not a scroll. */
+  .lp-catalog__list {
+    gap: 14px 16px;
+  }
+  .lp-catalog__list span {
+    display: none;
   }
   .lp-actions {
     flex-direction: column;
     align-self: stretch;
   }
-  .lp-stage {
-    margin-top: 48px;
-  }
-  .lp-stage__dc {
-    margin: -6px 8px 0;
-    width: auto;
+  .lp-app {
+    margin-top: 36px;
   }
   .lp-section {
     padding: 64px 16px 0;
@@ -1635,83 +1385,17 @@ button.lp-btn {
     padding: 0 16px;
   }
   .lp-feature {
-    padding: 28px 0;
+    padding: 20px 16px;
   }
-  .lp-win__body {
-    zoom: 0.85;
-    padding: 14px;
-  }
-  /* Each shot keeps only the element that proves its point. */
-  .lp-hide-sm,
-  .lp-stage .lp-app__head {
-    display: none;
-  }
-  .lp-hero__art,
-  .lp-cta__art {
-    display: none;
-  }
-  .lp-win__tag-more {
-    display: none;
-  }
-  .lp-win__host {
-    display: none;
-  }
-  .lp-pair {
-    padding-bottom: 0;
-  }
-  .lp-pair > .lp-win {
-    width: auto;
-  }
-  .lp-pair__dc {
-    position: relative;
-    right: auto;
-    width: auto;
-    margin: -24px 8px 0;
-  }
-  .lp-catalog {
-    margin-top: 48px;
-  }
-  /* Two to a row on a phone too: 17 modules are a reference, not a scroll. */
-  .lp-catalog__list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px 16px;
-  }
-  .lp-catalog__list strong {
-    font-size: 14px;
-  }
-  .lp-catalog__list span {
-    font-size: 13px;
-    line-height: 1.45;
+  .lp-shot__in {
+    padding: 12px;
   }
   .lp-catalog__group {
-    gap: 12px;
-    padding: 16px 0;
-  }
-  .lp-tier {
-    padding: 28px 20px;
+    padding: 18px 16px;
   }
   .lp-cta {
     margin: 88px 16px 0;
-    padding: 64px 20px;
-  }
-}
-
-/* The prompt box's own button: white, so the hero's volt Add to Discord stays the one primary. */
-.lp-btn--light {
-  background: var(--lp-text);
-  color: var(--lp-bg);
-}
-.lp button.lp-btn--light:hover {
-  background: color-mix(in srgb, var(--lp-text) 86%, var(--lp-bg));
-}
-.lp-tier__note {
-  color: var(--lp-faint);
-  font-size: 13px;
-}
-/* Phones: the hero already offers Add to Discord, so the bar doesn't repeat it. */
-@media (max-width: 600px) {
-  .lp-nav .lp-btn--primary {
-    display: none;
+    padding: 56px 20px;
   }
 }
 
@@ -1742,9 +1426,7 @@ button.lp-btn {
 }
 .lp-watch__step {
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr);
-  gap: 2px 10px;
-  align-items: baseline;
+  gap: 2px;
   padding: 12px 16px;
   border-radius: var(--lp-r);
   color: var(--lp-muted);
@@ -1763,7 +1445,7 @@ button.lp-btn {
   color: var(--lp-text);
 }
 .lp-watch__step:has(.lp-watch__pick:focus-visible) {
-  outline: 2px solid var(--lp-accent-text);
+  outline: 2px solid var(--volt-text);
   outline-offset: 2px;
 }
 .lp-watch__pick {
@@ -1771,20 +1453,12 @@ button.lp-btn {
   opacity: 0;
   pointer-events: none;
 }
-.lp-watch__num {
-  color: var(--lp-faint);
-  font: 600 13px / 1.4 var(--lp-mono);
-}
-.lp-watch__step:has(.lp-watch__pick:checked) .lp-watch__num {
-  color: var(--lp-accent-text);
-}
 .lp-watch__tab {
   font-size: 16px;
   font-weight: 600;
 }
 .lp-watch__more {
   display: none;
-  grid-column: 2;
   gap: 6px;
   padding-top: 6px;
 }
@@ -1792,9 +1466,9 @@ button.lp-btn {
   display: grid;
 }
 .lp-watch__title {
-  font-family: var(--lp-display);
+  font-family: var(--font-display);
   font-size: clamp(21px, 1.9vw, 25px);
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.15;
   letter-spacing: -0.02em;
 }
@@ -1808,7 +1482,6 @@ button.lp-btn {
   display: none;
 }
 .lp-watch__player:has([value="ai"]:checked) [data-clip="ai"],
-.lp-watch__player:has([value="preview"]:checked) [data-clip="preview"],
 .lp-watch__player:has([value="fix"]:checked) [data-clip="fix"],
 .lp-watch__player:has([value="saves"]:checked) [data-clip="saves"] {
   display: block;
@@ -1830,12 +1503,11 @@ button.lp-btn {
 .lp-watch__win {
   overflow: hidden;
   border: 1px solid var(--lp-line-strong);
-  border-radius: var(--lp-r-lg);
+  border-radius: var(--lp-r);
   background: #0a0a0a;
   box-shadow:
     0 1px 0 rgb(255 255 255 / 0.05) inset,
-    0 40px 90px -40px rgb(0 0 0 / 0.9),
-    0 0 90px -30px rgb(212 255 58 / 0.28);
+    0 40px 90px -40px rgb(0 0 0 / 0.9);
 }
 /* A recording: 16:9, its poster until it plays, and a quiet pause button. */
 .demo-clip {
@@ -1879,7 +1551,7 @@ button.lp-btn {
   background: rgb(10 10 10 / 0.92);
 }
 .demo-clip__toggle:focus-visible {
-  outline: 2px solid var(--lp-accent-text);
+  outline: 2px solid var(--volt-text);
   outline-offset: 2px;
 }
 @media (hover: none) {

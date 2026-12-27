@@ -13,8 +13,8 @@ checkout isn't available; the landing page always shows release pricing.
 | Monthly | $0 | **$8.99** | **$34.99** ($7.00 a server) |
 | Yearly | $0 | **$89.99** (save 17%; $79.99 until 2026-11-23) | **$349.99** ($5.83 a server a month) |
 | Safety (moderation, anti-raid, anti-nuke, verification, logs) | Everything | Everything | Everything |
-| AI builder supplies a day (a message costs 3, each change a plan makes costs 1) | 40 per person, across all their Free servers (and 40 per server) | 300 | 400 on each server |
-| That's about | 1 full plan, or 13 messages | 13 full plans, or 100 messages | 17 full plans, or 133 messages |
+| AI assistant supplies a month (what each message's AI really costs, at $0.001 a supply; each change a plan makes costs 1) | 100 per person, across all their Free servers, on Fast | 2,500, on Fast and Smart | 11,000 shared by the 5 servers, on Fast and Smart |
+| Workflows | 3 | 25 | 25 on each server |
 | Everything in the Free and Pro table | Free column | Pro column | Pro column, on every seat |
 
 Agency is the same Pro on each server. What it sells is the bundle price and one place to
@@ -226,29 +226,28 @@ shared facts in `apps/web/lib/legal.ts`). Before launch:
   `custom_text`), so the agreement line sits under the Upgrade buttons on the Plan page.
 
 **Handling a refund request** (Refund Policy): full refund within 7 days of the first payment,
-one per person, unless the server used more AI builder supplies in a day than Free allows (40).
-Check with (Supabase SQL editor, put in the server ID and the payment time). Before
-2026-11-15 the Refund Policy counted changes only; for payments before then, drop the `calls`
-half:
+one per person, unless the server used more AI assistant supplies in a month than Free allows
+(100; supplies from packs don't count). Check with (Supabase SQL editor, put in the server ID and
+the payment time):
 
 ```sql
 with calls as (
-  select date_trunc('day', created_at) as day, 3 * count(*) as supplies
+  select date_trunc('month', created_at) as month, sum(supplies - pack_supplies) as supplies
   from ai_usage
-  where guild_id = '<server id>' and created_at >= '<payment time>' and ok
-  group by 1
-), changes as (
-  select date_trunc('day', created_at) as day,
-    sum(case when status = 'applied' then jsonb_array_length(plan)
-             when status in ('failed', 'rolled_back') then jsonb_array_length(created)
-             else 0 end) as supplies
-  from qm_builds
   where guild_id = '<server id>' and created_at >= '<payment time>'
   group by 1
+), changes as (
+  select date_trunc('month', b.created_at) as month,
+    sum((select count(*) from jsonb_array_elements(case when b.status = 'applied' then b.plan
+      when b.status in ('failed', 'rolled_back') then b.created else '[]' end) c
+      where not c ? 'by') - b.pack_supplies) as supplies
+  from qm_builds b
+  where b.guild_id = '<server id>' and b.created_at >= '<payment time>'
+  group by 1
 )
-select day, sum(supplies) as supplies
+select month, sum(supplies) as supplies
 from (select * from calls union all select * from changes) t
-group by day having sum(supplies) > 40;
+group by month having sum(supplies) > 100;
 ```
 
 No rows means eligible. For an Agency plan, run it for each server in its seats. Refund in the

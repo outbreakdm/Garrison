@@ -99,10 +99,12 @@ export async function checkoutAction(form: FormData) {
   const db = await getDb();
   if (tier === "pro") {
     const current = await getPlanDetails(db, access.guild.id);
-    if (current.plan === "pro" && current.source === "stripe")
-      redirect(`${back}?done=already_paid`);
+    // However it has Pro (its own subscription, an Agency seat, a gift), don't charge for it again.
+    if (current.plan === "pro") redirect(`${back}?done=already_paid`);
   }
   const user = access.session.userId;
+  if (tier === "agency" && (await listAgencyPlans(db, user)).some((a) => a.source === "stripe"))
+    redirect(`${back}?done=already_agency`);
   const metadata: Record<string, string> =
     tier === "pro" ? { tier, userId: user, guildId: access.guild.id } : { tier, userId: user };
   const base = env().APP_URL;

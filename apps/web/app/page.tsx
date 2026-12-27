@@ -1,23 +1,16 @@
 import { brand } from "@garrison/brand";
-import {
-  cleanRef,
-  formatPrice,
-  PRICING,
-  recordReferral,
-  SUPPLY_PACKS,
-  yearlySaving,
-} from "@garrison/db";
+import { cleanRef, FEATURES, formatPrice, recordReferral, SUPPLY_PACKS } from "@garrison/db";
 import type { Metadata } from "next";
-import { Gabarito, Geist, Geist_Mono } from "next/font/google";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Art } from "@/components/Art";
 import { BuildBox } from "@/components/BuildBox";
 import { DemoClip } from "@/components/DemoClip";
-import { DurationBar } from "@/components/DurationBar";
+import { HeroApp } from "@/components/HeroApp";
 import { Chart } from "@/components/insights/Chart";
 import { Logo } from "@/components/Logo";
+import { NavIcon, type NavIconName } from "@/components/NavIcon";
+import { PlanCards } from "@/components/PlanCards";
 import { SettingRow, SettingRows } from "@/components/SettingRow";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { BUILD_IDEAS } from "@/lib/build-prompt";
@@ -28,12 +21,8 @@ import { publicMetrics } from "@/lib/public-metrics";
 import { SESSION_COOKIE } from "@/lib/session";
 import { currentTheme } from "@/lib/theme";
 import { SeatLine } from "./servers/[guildId]/rally/Seats";
+import { Branch, Card, Line } from "./servers/[guildId]/workflows/FlowMap";
 import "./landing.css";
-
-// The landing page's own faces, self-hosted at build time like the dashboard's (CSP font-src 'self').
-const display = Gabarito({ subsets: ["latin"], weight: ["700", "800"], variable: "--lp-display" });
-const sans = Geist({ subsets: ["latin"], variable: "--lp-sans" });
-const mono = Geist_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--lp-mono" });
 
 export const metadata: Metadata = {
   title: { absolute: "Garrison · The AI builder for Discord servers" },
@@ -41,117 +30,169 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
 };
 
-const NUMBER_WORDS = [
-  "Zero",
-  "One",
-  "Two",
-  "Three",
-  "Four",
-  "Five",
-  "Six",
-  "Seven",
-  "Eight",
-  "Nine",
-  "Ten",
-  "Eleven",
-  "Twelve",
-  "Thirteen",
-  "Fourteen",
-  "Fifteen",
-  "Sixteen",
-];
+type Tint = "cobalt" | "orchid" | "volt" | "steel";
 /**
- * Every module, in the dashboard's own groups and under the names its menu uses.
- * The page quotes this list's length, so adding a module here updates the count.
+ * Every module, in the dashboard menu's groups, order, names, icons and colors
+ * (components/ServerNav.tsx). The page quotes this list's length.
  */
-const CATALOG: { group: string; items: [name: string, what: string][] }[] = [
+const CATALOG: { group: string; tint: Tint; items: [NavIconName, string, string][] }[] = [
   {
-    group: "Safety",
+    group: "Your server",
+    tint: "steel",
     items: [
       [
+        "ai",
+        "AI assistant",
+        "Describe channels and roles, see them on your server, then build. Any build can be undone.",
+      ],
+      [
+        "workflows",
+        "Workflows",
+        "When something happens, Garrison gives a role, posts or sends a DM by itself.",
+      ],
+      [
+        "insights",
+        "Insights",
+        "Messages, active members, joins and leaves, and the busiest hours. Counts only.",
+      ],
+    ],
+  },
+  {
+    group: "Safety",
+    tint: "cobalt",
+    items: [
+      [
+        "moderation",
         "Moderation",
-        "Warnings, timeouts and bans as numbered cases, an escalation ladder, and automod for scam links and blocked words.",
+        "Warnings, timeouts and bans as numbered cases, an escalation ladder, and automod.",
       ],
       [
+        "security",
         "Security",
-        "Anti-raid lockdowns, verification for newcomers, and anti-nuke that quarantines a rogue admin.",
+        "Anti-raid lockdowns, verification for newcomers, and anti-nuke for a rogue admin.",
       ],
       [
+        "logs",
         "Logs",
         "Who did what and when, kept 7 to 365 days, with deleted and edited messages if you want them.",
       ],
     ],
   },
   {
-    group: "Community",
+    group: "Members",
+    tint: "orchid",
     items: [
       [
+        "welcome",
         "Welcome",
         "Greet people as they join, see them off, and give new members their first roles.",
       ],
-      ["Role menus", "Buttons or a dropdown, so members pick their own games, pings and colors."],
       [
-        "Tickets",
-        "Private channels between a member and your staff, with transcripts and a queue.",
+        "roles",
+        "Role menus",
+        "Buttons or a dropdown, so members pick their own games, pings and colors.",
+      ],
+      ["invites", "Invites", "Which invite each member came from, and how many of them stayed."],
+      [
+        "accounts",
+        "Game accounts",
+        "Members link their game accounts, and you see which ones are verified.",
       ],
       [
+        "utilities",
+        "Utilities",
+        "Sticky messages, timed roles, channels that clear themselves, and roles back on rejoin.",
+      ],
+    ],
+  },
+  {
+    group: "Engagement",
+    tint: "orchid",
+    items: [
+      [
+        "leveling",
         "Leveling",
         "XP and a leaderboard, off until you turn them on. Rewards can't carry admin powers.",
       ],
       [
+        "economy",
+        "Economy",
+        "Your server's own currency, earned by taking part and spent in your shop.",
+      ],
+      [
+        "giveaways",
         "Giveaways",
         "Post a prize with an Enter button. Garrison draws the winners and announces them.",
       ],
       [
+        "starboard",
         "Starboard",
         "Messages that collect enough of one emoji are reposted to a channel of their own.",
       ],
       [
+        "suggestions",
         "Suggestions",
-        "Members post ideas with /suggest and vote For or Against. Staff mark the outcome.",
+        "Members post ideas and vote For or Against. Staff mark the outcome.",
+      ],
+      ["fun", "Fun", "Birthdays, a counting channel and trivia."],
+    ],
+  },
+  {
+    group: "Posts",
+    tint: "orchid",
+    items: [
+      [
+        "messages",
+        "Messages",
+        "Announcements, rules and reminders as cards, posted now or on a schedule.",
       ],
       [
+        "alerts",
         "Stream alerts",
-        "A post when a Twitch channel goes live or a YouTube channel uploads a video.",
+        "A post when a Twitch or Kick channel goes live, or YouTube, Reddit, Bluesky or a feed has something new.",
       ],
-      ["Messages", "Announcements, rules and reminders as cards, posted now or on a schedule."],
+      ["stats", "Server stats", "Voice channels named with a live count, like Members: 372."],
+    ],
+  },
+  {
+    group: "Support",
+    tint: "orchid",
+    items: [
+      [
+        "tickets",
+        "Tickets",
+        "Private channels between a member and your staff, with transcripts and an inbox.",
+      ],
+      [
+        "applications",
+        "Applications",
+        "Recruitment and staff forms: members apply in Discord, staff accept or decline.",
+      ],
     ],
   },
   {
     group: "Gaming",
+    tint: "volt",
     items: [
       [
+        "groups",
         "Groups and raids",
         "LFG posts with role slots, and raid rosters with caps, a bench and reminders.",
       ],
       [
+        "voice",
         "Voice rooms",
         "Join “New room” to get a voice channel of your own. It's deleted once empty.",
-      ],
-      [
-        "Game accounts",
-        "Members link their game accounts, and the roster marks which are verified.",
-      ],
-    ],
-  },
-  {
-    group: "Server",
-    items: [
-      [
-        "Insights",
-        "Messages, active members, joins and leaves, and the busiest hours. Counts only.",
-      ],
-      [
-        "AI assistant",
-        "Describe channels and roles, see them on your server, then build. Any build can be undone.",
       ],
     ],
   },
 ];
 
-/** How many modules Garrison has, in words, from the catalog above. */
+/** How many modules Garrison has, from the catalog above. */
 const MODULE_COUNT = CATALOG.reduce((n, g) => n + g.items.length, 0);
-const moduleCount = NUMBER_WORDS[MODULE_COUNT] ?? String(MODULE_COUNT);
+
+const limit = (v: number | boolean) =>
+  typeof v === "boolean" ? (v ? "Yes" : "—") : v.toLocaleString("en-US");
 
 const SECURITY = [
   "Garrison asks only for the permissions it uses, never Administrator, and /health tells you when something's off.",
@@ -211,7 +252,7 @@ const DEMO_COMMANDS: [name: string, what: string][] = [
 ];
 
 /**
- * "Watch it work": four short 1080p60 clips of the dashboard's real screens, labels and steps,
+ * "Watch it work": three short 1080p60 clips of the dashboard's real screens, labels and steps,
  * made in HyperFrames, each with a poster of where it ends. One player shows them; each id has
  * a rule in landing.css (.lp-watch__player) that shows its recording when its step is picked.
  */
@@ -232,15 +273,6 @@ const WATCH: {
     video: "/media/garrison-ai-assistant.mp4",
     poster: "/media/garrison-ai-assistant.webp",
     alt: "On the AI assistant page, a request for a Valorant section is typed and sent with Bastion v1 Smart. The reply describes the plan, and the Your server panel beside the chat marks the new Valorant category, its three channels and the Gold+ role as New. The pointer presses Apply 5 changes, and the panel says the 5 changes were made.",
-  },
-  {
-    id: "preview",
-    tab: "Write it, see it",
-    title: "Write it here, see it in Discord.",
-    line: "Every card has its Discord preview beside it, changing as you type. Type @ to add the member's name or the server's. Nothing changes until you press Save.",
-    video: "/media/garrison-live-preview.mp4",
-    poster: "/media/garrison-live-preview.webp",
-    alt: "Edit opens the welcome card in a popup. A new title is typed, then @ and Name add the member's name, and the Discord preview beside it changes with every letter. The pointer presses Save card and the page shows the new card.",
   },
   {
     id: "fix",
@@ -290,40 +322,11 @@ const HELP: { title: string; text: string; href: string; link: string }[] = [
   },
 ];
 
-/** A browser-ish frame around a real dashboard component, labeled as an example. */
-function AppWindow({
-  path,
-  className = "",
-  tint,
-  children,
-}: {
-  path: string;
-  className?: string;
-  /** The section color of the page it shows, as the dashboard paints it. */
-  tint?: "cobalt" | "orchid" | "volt" | "steel";
-  children: ReactNode;
-}) {
+/** A real dashboard component on the dashboard's own sheet, in its section's color. */
+function Shot({ label, tint, children }: { label: string; tint: Tint; children: ReactNode }) {
   return (
-    <figure
-      className={`lp-win ${className}`}
-      data-tint={tint}
-      aria-label={`Example: the dashboard, ${path}`}
-    >
-      <div className="lp-win__bar" aria-hidden="true">
-        <span className="lp-win__dots">
-          <i />
-          <i />
-          <i />
-        </span>
-        <span className="lp-win__url">
-          <span className="lp-win__host">dash.garrisonbot.com · </span>
-          {path}
-        </span>
-        <span className="lp-win__tag">
-          Example<span className="lp-win__tag-more"> server</span>
-        </span>
-      </div>
-      <div className="lp-win__body">{children}</div>
+    <figure className="lp-shot" data-tint={tint} aria-label={`Example: ${label}`}>
+      <div className="lp-shot__in">{children}</div>
     </figure>
   );
 }
@@ -405,22 +408,27 @@ function Embed({
 function Feature({
   id,
   icon,
+  tint,
   title,
   children,
   visual,
-  flip = false,
+  wide = false,
 }: {
   id: string;
-  icon: string;
+  icon: NavIconName;
+  tint: Tint;
   title: string;
   children: ReactNode;
   visual: ReactNode;
-  flip?: boolean;
+  /** A row of its own, copy beside the picture. */
+  wide?: boolean;
 }) {
   return (
-    <article className={`lp-feature${flip ? " lp-feature--flip" : ""}`} id={id}>
+    <article className={`lp-feature${wide ? " lp-feature--wide" : ""}`} id={id} data-tint={tint}>
       <div className="lp-feature__copy">
-        <Art slot={icon} className="lp-feature__icon" decorative />
+        <span className="lp-gem">
+          <NavIcon name={icon} />
+        </span>
         <h3>{title}</h3>
         {children}
       </div>
@@ -457,21 +465,32 @@ export default async function Home({
   const openLabel = signedIn ? "Open your dashboard" : "Open the dashboard";
   const faq = [...FAQ, { q: "What does it cost?", a: COST_ANSWER }];
 
+  const upgrade = (tier: "pro" | "agency", label: string) => (
+    <div className="lp-upgrade">
+      <Link
+        className={`g-btn ${tier === "pro" ? "g-btn--primary" : "g-btn--secondary"}`}
+        href={`${dashboard}?upgrade=${tier}`}
+      >
+        {label}
+      </Link>
+      <span className="g-help">Sign in, pick the server, then Checkout.</span>
+    </div>
+  );
   const actions = (
     <div className="lp-actions">
       {invite ? (
-        <a className="lp-btn lp-btn--primary" href={invite} rel="nofollow">
+        <a className="g-btn g-btn--primary" href={invite} rel="nofollow">
           Add to Discord
         </a>
       ) : null}
-      <Link className="lp-btn lp-btn--ghost" href={dashboard}>
+      <Link className="g-btn g-btn--secondary" href={dashboard}>
         {openLabel}
       </Link>
     </div>
   );
 
   return (
-    <div className={`lp ${display.variable} ${sans.variable} ${mono.variable}`}>
+    <div className="lp">
       <header className="lp-nav">
         <div className="lp-nav__inner">
           <Link href="/" className="lp-nav__brand" aria-label="Garrison home">
@@ -490,7 +509,7 @@ export default async function Home({
             {signedIn ? "Dashboard" : "Sign in"}
           </Link>
           {invite ? (
-            <a className="lp-btn lp-btn--primary lp-btn--sm" href={invite} rel="nofollow">
+            <a className="g-btn g-btn--primary" href={invite} rel="nofollow">
               Add to Discord
             </a>
           ) : null}
@@ -499,7 +518,6 @@ export default async function Home({
 
       <main>
         <section className="lp-hero" aria-labelledby="lp-title">
-          <Art slot="lp-hero" className="lp-hero__art" decorative eager />
           <div className="lp-hero__copy">
             {metrics?.latency ? (
               <a className="lp-live" href="/status">
@@ -520,12 +538,12 @@ export default async function Home({
             <BuildBox action={`${app}/build`} signedIn={signedIn} />
             <div className="lp-actions lp-hero__actions">
               {invite ? (
-                <a className="lp-btn lp-btn--primary" href={invite} rel="nofollow">
+                <a className="g-btn g-btn--primary" href={invite} rel="nofollow">
                   Add to Discord
                 </a>
               ) : null}
               <Link
-                className={`lp-btn ${invite ? "lp-btn--ghost" : "lp-btn--primary"}`}
+                className={`g-btn ${invite ? "g-btn--secondary" : "g-btn--primary"}`}
                 href={dashboard}
               >
                 Open dashboard
@@ -534,138 +552,7 @@ export default async function Home({
             <p className="lp-assure">Every module free to start · Never asks for Administrator</p>
           </div>
 
-          {/* The focal moment: lock the server from the dashboard, and the message lands in Discord. */}
-          <div className="lp-stage" id="demo">
-            <AppWindow path="Security" className="lp-stage__app" tint="cobalt">
-              <div className="lp-app">
-                <div className="lp-app__head">
-                  <h2 className="lp-app__title">Security</h2>
-                </div>
-                <div className="lp-app__grid">
-                  {/* Two states of the same card: before the press, and the locked card it becomes. */}
-                  <div className="g-card card-col gate-lockdown lp-lock">
-                    <div className="card-head">
-                      <h3 className="card-title">Lockdown</h3>
-                      <span className="lp-lock__badge">
-                        <span
-                          className="g-badge g-badge--off lp-lock__badge-off"
-                          aria-hidden="true"
-                        >
-                          Not locked
-                        </span>
-                        <span className="g-badge g-badge--alert lp-lock__badge-on">Active</span>
-                      </span>
-                    </div>
-                    <div className="lp-lock__states">
-                      <div className="card-col lp-lock__before" aria-hidden="true" inert>
-                        <p className="g-help">
-                          Locking stops @everyone talking in every channel; staff roles keep
-                          talking.
-                        </p>
-                        <div className="lp-lock__form">
-                          <span className="g-field">
-                            <span>Lift automatically after</span>
-                            <span className="g-input lp-fake-select">15 minutes</span>
-                          </span>
-                          <label className="check">
-                            <input type="checkbox" defaultChecked tabIndex={-1} />
-                            <span>Pause invites too</span>
-                          </label>
-                          <span className="g-field">
-                            <span>Reason (shown in the alert)</span>
-                            <span className="g-input">Raid in progress</span>
-                          </span>
-                        </div>
-                        <span className="g-btn g-btn--danger lp-lock__btn">
-                          Lock the server now
-                          <span className="lp-cursor" aria-hidden="true">
-                            <svg viewBox="0 0 16 20" width="16" height="20" aria-hidden="true">
-                              <path d="M1 1v15l4-4 3 6 3-1.5-3-6h5.5z" />
-                            </svg>
-                          </span>
-                        </span>
-                      </div>
-                      <div className="card-col lp-lock__after">
-                        <div>
-                          <div className="list-row">
-                            <span className="muted">Started</span>
-                            <span className="mono">9:04 PM</span>
-                          </div>
-                          <div className="list-row">
-                            <span className="muted">Lifts</span>
-                            <span className="mono">9:19 PM</span>
-                          </div>
-                        </div>
-                        <DurationBar
-                          value={0}
-                          max={15}
-                          label="Lockdown time served, out of its length"
-                          text="Lifts in 15 min"
-                          tone="alert"
-                        />
-                        <div>
-                          <div className="list-row">
-                            <span className="muted">Invites</span>
-                            <span className="mono">Paused</span>
-                          </div>
-                          <div className="list-row">
-                            <span className="muted">Reason</span>
-                            <span className="mono">Raid in progress</span>
-                          </div>
-                        </div>
-                        <span className="g-btn g-btn--primary lp-lock__lift">Lift lockdown</span>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="lp-app__side">
-                    <div className="g-card table-card lp-req">
-                      <div className="table-card__head row-between">
-                        <h3 className="card-title">Requests</h3>
-                        <span className="g-help">
-                          Garrison does these in Discord, usually within seconds.
-                        </span>
-                      </div>
-                      <div className="lp-req__row">
-                        <span className="lp-req__badge">
-                          <span className="g-badge lp-req__queued" aria-hidden="true">
-                            Queued
-                          </span>
-                          <span className="g-badge g-badge--go lp-req__done">Done</span>
-                        </span>
-                        <span className="lp-req__what">
-                          <strong>Lock the server</strong>
-                          <span className="lp-req__msg">
-                            <span className="lp-req__waiting" aria-hidden="true">
-                              Waiting for Garrison
-                            </span>
-                            <span className="lp-req__result">
-                              Server locked: 23 channels. It lifts in 15 min.
-                            </span>
-                          </span>
-                        </span>
-                        <span className="lp-req__when">
-                          mira <span className="mono">9:04 PM</span>
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </AppWindow>
-            <DiscordWindow channel="mod-log" className="lp-stage__dc">
-              <Embed
-                tone="alert"
-                title="Server locked"
-                lines={[
-                  "Posting is off in 23 channels.",
-                  "Invites are paused.",
-                  "Lifts in 15 minutes, or run /lockdown end.",
-                ]}
-                field={["Reason", "Raid in progress"]}
-                foot="Security · lockdown 3f2a9c"
-              />
-            </DiscordWindow>
-          </div>
+          <HeroApp />
         </section>
 
         <section className="lp-section lp-watch" id="watch" aria-labelledby="lp-watch">
@@ -689,9 +576,6 @@ export default async function Home({
                     value={w.id}
                     defaultChecked={i === 0}
                   />
-                  <span className="lp-watch__num" aria-hidden="true">
-                    {String(i + 1).padStart(2, "0")}
-                  </span>
                   <span className="lp-watch__tab">{w.tab}</span>
                   <span className="lp-watch__more">
                     <span className="lp-watch__title">{w.title}</span>
@@ -723,121 +607,163 @@ export default async function Home({
               One bot instead of five
             </h2>
             <p>
-              {moduleCount} modules share one dashboard: no second bot for logs, no stats bot, no
+              {MODULE_COUNT} modules share one dashboard: no second bot for logs, no stats bot, no
               spreadsheet for raids, no settings commands to remember.
             </p>
           </div>
 
-          <Feature
-            id="insights"
-            icon="lp-icon-overview"
-            title="Know what your server is doing"
-            visual={
-              <AppWindow path="Insights" tint="steel">
-                <div className="lp-app lp-app--stack">
-                  <div className="ins-bar">
-                    <span className="ins-tabs">
-                      <span className="ins-tab" aria-current="page">
-                        Overview
-                      </span>
-                      <span className="ins-tab">Activity</span>
-                      <span className="ins-tab">Members</span>
-                    </span>
-                    <span className="list-head__filters lp-hide-sm">
-                      <span className="list-pill">7 days</span>
-                      <span className="list-pill" aria-current="true">
-                        30 days
-                      </span>
-                      <span className="list-pill">90 days</span>
-                      <span className="list-pill">1 year</span>
-                    </span>
-                  </div>
-                  <div className="stat-tiles lp-stats">
-                    {DEMO_STATS.map((t) => (
-                      <div className="g-card stat-tile" key={t.label}>
-                        <span className="stat-tile__label">{t.label}</span>
-                        <span className="stat-tile__value">{t.value}</span>
-                        <span className="stat-tile__foot">
-                          {t.delta ? (
-                            <span className="stat-tile__delta tone-go">▲ {t.delta}%</span>
-                          ) : null}
-                          <span className="g-help">{t.sub}</span>
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="g-card">
-                    <div className="card-head">
-                      <h3 className="card-title">Messages</h3>
-                      <span className="g-help">Against the month before</span>
-                    </div>
-                    <Chart
-                      label="Example: messages by day over a month"
-                      points={DEMO_DAYS}
-                      names={{ value: "Messages", before: "Month before" }}
-                      kind="line"
-                      height={130}
-                      empty=""
+          <div className="lp-features">
+            <Feature
+              id="workflows"
+              icon="workflows"
+              tint="steel"
+              wide
+              title="Draw it once. It runs by itself."
+              visual={
+                <Shot label="a workflow for missed raids" tint="steel">
+                  <div className="lp-flow flow-map">
+                    <Card
+                      kind="start"
+                      icon="raid"
+                      words={{ title: "Misses a raid", line: "Signed up, didn't show" }}
+                    />
+                    <Line />
+                    <Card
+                      kind="if"
+                      icon="clock"
+                      words={{ title: "Missed raids", line: "Missed 2 or more in 30 days" }}
+                    />
+                    <Branch />
+                    <Card
+                      kind="step"
+                      icon="hash"
+                      words={{ title: "Post", chip: "#officers", line: "{user} missed {what}." }}
                     />
                   </div>
-                </div>
-              </AppWindow>
-            }
-          >
-            <p>
-              Messages, active members, joins against leaves and who stayed a week, each with its
-              trend over the range you pick. See which channels are alive and when people show up,
-              without adding a stats bot.
-            </p>
-          </Feature>
+                </Shot>
+              }
+            >
+              <p>
+                Pick what starts it, what has to be true, and what Garrison does: give or take a
+                role, post in a channel, send a DM. Start from a preset, and see every run and why
+                it stopped. Welcome and Verification are drawn the same way.
+              </p>
+            </Feature>
 
-          <Feature
-            id="from-discord"
-            icon="lp-icon-commands"
-            title="Run it from Discord too"
-            flip
-            visual={
-              <figure
-                className="lp-dc lp-slash"
-                aria-label="Example: Garrison's commands in Discord"
-              >
-                <div className="lp-dc__bar" aria-hidden="true">
-                  <span className="lp-dc__hash">#</span>
-                  staff-room
-                </div>
-                <div className="lp-slash__picker">
-                  <div className="lp-slash__head">Garrison</div>
-                  <ul className="lp-slash__list">
-                    {DEMO_COMMANDS.map(([name, what], i) => (
-                      <li key={name} className={i === 0 ? "lp-slash__row is-on" : "lp-slash__row"}>
-                        <span className="lp-slash__name">/{name}</span>
-                        <span className="lp-slash__what">{what}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-                <div className="lp-slash__input" aria-hidden="true">
-                  <span className="lp-slash__typed">/</span>
-                  <span className="lp-slash__caret" />
-                </div>
-              </figure>
-            }
-          >
-            <p>
-              Lock the server, warn a member, post a group or schedule a raid with a slash command.
-              Discord's own permissions decide who sees each one, Garrison checks them again before
-              acting, and /health says what to fix when something's off.
-            </p>
-          </Feature>
+            <Feature
+              id="insights"
+              icon="insights"
+              tint="steel"
+              title="Know what your server is doing"
+              visual={
+                <Shot label="the Insights page" tint="steel">
+                  <div className="lp-stack">
+                    <div className="ins-bar">
+                      <span className="ins-tabs">
+                        <span className="ins-tab" aria-current="page">
+                          Overview
+                        </span>
+                        <span className="ins-tab">Activity</span>
+                        <span className="ins-tab">Members</span>
+                      </span>
+                      <span className="list-head__filters lp-hide-sm">
+                        <span className="list-pill">7 days</span>
+                        <span className="list-pill" aria-current="true">
+                          30 days
+                        </span>
+                        <span className="list-pill">90 days</span>
+                        <span className="list-pill">1 year</span>
+                      </span>
+                    </div>
+                    <div className="stat-tiles lp-stats">
+                      {DEMO_STATS.map((t) => (
+                        <div className="g-card stat-tile" key={t.label}>
+                          <span className="stat-tile__label">{t.label}</span>
+                          <span className="stat-tile__value">{t.value}</span>
+                          <span className="stat-tile__foot">
+                            {t.delta ? (
+                              <span className="stat-tile__delta tone-go">▲ {t.delta}%</span>
+                            ) : null}
+                            <span className="g-help">{t.sub}</span>
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="g-card">
+                      <div className="card-head">
+                        <h3 className="card-title">Messages</h3>
+                        <span className="g-help">Against the month before</span>
+                      </div>
+                      <Chart
+                        label="Example: messages by day over a month"
+                        points={DEMO_DAYS}
+                        names={{ value: "Messages", before: "Month before" }}
+                        kind="line"
+                        height={130}
+                        empty=""
+                      />
+                    </div>
+                  </div>
+                </Shot>
+              }
+            >
+              <p>
+                Messages, active members, joins against leaves and who stayed a week, each with its
+                trend over the range you pick. See which channels are alive and when people show up,
+                without adding a stats bot.
+              </p>
+            </Feature>
 
-          <Feature
-            id="moderation"
-            icon="lp-icon-watch"
-            title="Every action is a case, and every case can be undone"
-            visual={
-              <div className="lp-pair">
-                <AppWindow path="Moderation" tint="cobalt">
-                  <div className="lp-app lp-app--stack">
+            <Feature
+              id="from-discord"
+              icon="ai"
+              tint="steel"
+              title="Run it from Discord too"
+              visual={
+                <figure
+                  className="lp-dc lp-slash"
+                  aria-label="Example: Garrison's commands in Discord"
+                >
+                  <div className="lp-dc__bar" aria-hidden="true">
+                    <span className="lp-dc__hash">#</span>
+                    staff-room
+                  </div>
+                  <div className="lp-slash__picker">
+                    <div className="lp-slash__head">Garrison</div>
+                    <ul className="lp-slash__list">
+                      {DEMO_COMMANDS.map(([name, what], i) => (
+                        <li
+                          key={name}
+                          className={i === 0 ? "lp-slash__row is-on" : "lp-slash__row"}
+                        >
+                          <span className="lp-slash__name">/{name}</span>
+                          <span className="lp-slash__what">{what}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div className="lp-slash__input" aria-hidden="true">
+                    <span className="lp-slash__typed">/</span>
+                    <span className="lp-slash__caret" />
+                  </div>
+                </figure>
+              }
+            >
+              <p>
+                Lock the server, warn a member, post a group or schedule a raid with a slash
+                command. Discord's own permissions decide who sees each one, Garrison checks them
+                again before acting, and /health says what to fix when something's off.
+              </p>
+            </Feature>
+
+            <Feature
+              id="moderation"
+              icon="moderation"
+              tint="cobalt"
+              title="Every action is a case, and every case can be undone"
+              visual={
+                <Shot label="the Moderation page" tint="cobalt">
+                  <div className="lp-stack">
                     <div className="g-card">
                       <div className="card-head">
                         <h3 className="card-title">Escalation ladder</h3>
@@ -850,111 +776,110 @@ export default async function Home({
                       </SettingRows>
                     </div>
                   </div>
-                </AppWindow>
-                <DiscordWindow channel="mod-log" className="lp-pair__dc">
-                  <Embed
-                    tone="volt"
-                    title="Timeout applied to Kel for 1 h"
-                    lines={["Reason: 3 warnings in 24 h"]}
-                    foot="Moderation · case #1042"
-                  />
-                </DiscordWindow>
-              </div>
-            }
-          >
-            <p>
-              Warn, time out, kick or ban from a member's page, or with /warn and friends in
-              Discord. Cases are numbered and never reused, members can get a neutral DM with how to
-              appeal, and the ladder you set handles repeat offenders. Automod removes scam links
-              and blocked words before anyone has to.
-            </p>
-          </Feature>
+                </Shot>
+              }
+            >
+              <p>
+                Warn, time out, kick or ban from a member's page, or with /warn and friends in
+                Discord. Cases are numbered and never reused, members can get a neutral DM with how
+                to appeal, and the ladder you set handles repeat offenders. Automod removes scam
+                links and blocked words before anyone has to.
+              </p>
+            </Feature>
 
-          <Feature
-            id="groups"
-            icon="lp-icon-rally"
-            title="From LFG post to full squad"
-            flip
-            visual={
-              <AppWindow path="Groups and raids" tint="volt">
-                <div className="lp-app lp-app--stack">
-                  <article className="g-card raid" aria-label="Example group">
-                    <div className="raid__head">
-                      <div className="raid__what">
-                        <h3 className="raid__title">Mythic+ 12, Ara-Kara</h3>
-                        <p className="raid__facts">
-                          Starts in 38 min · #looking-for-group · host Taz
-                        </p>
-                        <p className="raid__note">io 2500+</p>
+            <Feature
+              id="groups"
+              icon="groups"
+              tint="volt"
+              title="From LFG post to full squad"
+              visual={
+                <Shot label="a group looking for players" tint="volt">
+                  <div className="lp-stack">
+                    <article className="g-card raid" aria-label="Example group">
+                      <div className="raid__head">
+                        <div className="raid__what">
+                          <h3 className="raid__title">Mythic+ 12, Ara-Kara</h3>
+                          <p className="raid__facts">
+                            Starts in 38 min · #looking-for-group · host Taz
+                          </p>
+                          <p className="raid__note">io 2500+</p>
+                        </div>
+                        <span className="g-badge g-badge--accent">1 left</span>
                       </div>
-                      <span className="g-badge g-badge--accent">1 left</span>
-                    </div>
-                    <ul className="seat-lines">
-                      <SeatLine
-                        name="Tank"
-                        count={1}
-                        taken={1}
-                        people={[{ id: "1", name: "Taz", you: false }]}
-                      />
-                      <SeatLine
-                        name="Healer"
-                        count={1}
-                        taken={1}
-                        people={[{ id: "2", name: "ostara", you: false }]}
-                      />
-                      <SeatLine
-                        name="DPS"
-                        count={3}
-                        taken={2}
-                        people={[
-                          { id: "3", name: "kestrel", you: false },
-                          { id: "4", name: "ravn", you: false },
-                        ]}
-                      />
-                    </ul>
-                    <div className="raid__foot">
-                      <span className="act-row">
-                        <span className="g-input g-input--sm lp-fake-select">DPS</span>
-                        <span className="g-btn g-btn--secondary g-btn--sm">Join</span>
-                      </span>
-                    </div>
-                  </article>
-                </div>
-              </AppWindow>
-            }
-          >
-            <p>
-              Players post a group with role slots and join with one button, from Discord or the
-              dashboard. When the squad fills, Garrison opens a voice channel only they can join.
-              Raids get rosters with caps, a bench that promotes itself, and reminders that ping
-              only the roster.
-            </p>
-          </Feature>
+                      <ul className="seat-lines">
+                        <SeatLine
+                          name="Tank"
+                          count={1}
+                          taken={1}
+                          people={[{ id: "1", name: "Taz", you: false }]}
+                        />
+                        <SeatLine
+                          name="Healer"
+                          count={1}
+                          taken={1}
+                          people={[{ id: "2", name: "ostara", you: false }]}
+                        />
+                        <SeatLine
+                          name="DPS"
+                          count={3}
+                          taken={2}
+                          people={[
+                            { id: "3", name: "kestrel", you: false },
+                            { id: "4", name: "ravn", you: false },
+                          ]}
+                        />
+                      </ul>
+                      <div className="raid__foot">
+                        <span className="act-row">
+                          <span className="g-input g-input--sm lp-fake-select">DPS</span>
+                          <span className="g-btn g-btn--secondary g-btn--sm">Join</span>
+                        </span>
+                      </div>
+                    </article>
+                  </div>
+                </Shot>
+              }
+            >
+              <p>
+                Players post a group with role slots and join with one button, from Discord or the
+                dashboard. When the squad fills, Garrison opens a voice channel only they can join.
+                Raids get rosters with caps, a bench that promotes itself, and reminders that ping
+                only the roster.
+              </p>
+            </Feature>
+          </div>
 
           <div className="lp-catalog" id="modules">
             <div className="lp-catalog__head">
               <h3>All {MODULE_COUNT} modules</h3>
               <p>Every one works on the Free plan, with the standard look and limits.</p>
             </div>
-            {CATALOG.map((g) => (
-              <section
-                key={g.group}
-                className="lp-catalog__group"
-                aria-labelledby={`lp-cat-${g.group}`}
-              >
-                <h4 className="lp-catalog__name" id={`lp-cat-${g.group}`}>
-                  {g.group}
-                </h4>
-                <ul className="lp-catalog__list">
-                  {g.items.map(([name, what]) => (
-                    <li key={name}>
-                      <strong>{name}</strong>
-                      <span>{what}</span>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ))}
+            <div className="lp-catalog__groups">
+              {CATALOG.map((g) => (
+                <section
+                  key={g.group}
+                  className="lp-catalog__group"
+                  data-tint={g.tint}
+                  aria-labelledby={`lp-cat-${g.group.toLowerCase().replace(" ", "-")}`}
+                >
+                  <h4
+                    className="lp-catalog__name"
+                    id={`lp-cat-${g.group.toLowerCase().replace(" ", "-")}`}
+                  >
+                    {g.group}
+                  </h4>
+                  <ul className="lp-catalog__list">
+                    {g.items.map(([icon, name, what]) => (
+                      <li key={name}>
+                        <NavIcon name={icon} />
+                        <strong>{name}</strong>
+                        <span>{what}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </div>
           </div>
         </section>
 
@@ -1035,6 +960,19 @@ export default async function Home({
               Garrison is careful by default. The checks are written down, so you can see exactly
               what it will and won't do.
             </p>
+            <DiscordWindow channel="mod-log" className="lp-trust__dc">
+              <Embed
+                tone="alert"
+                title="Server locked"
+                lines={[
+                  "Posting is off in 23 channels.",
+                  "Invites are paused.",
+                  "Lifts in 15 minutes, or run /lockdown end.",
+                ]}
+                field={["Reason", "Raid in progress"]}
+                foot="Security · lockdown 3f2a9c"
+              />
+            </DiscordWindow>
           </div>
           <ul className="lp-trust__list">
             {SECURITY.map((s) => (
@@ -1053,68 +991,51 @@ export default async function Home({
               history.
             </p>
           </div>
-          <ul className="lp-tiers">
-            {(["free", "pro", "agency"] as const).map((tier) => {
-              const p = PRICING[tier];
-              const paid = p.monthly > 0;
-              return (
-                <li key={tier} className={`lp-tier lp-tier--${tier}`}>
-                  {tier === "pro" ? <span className="lp-tier__flag">Recommended</span> : null}
-                  <h3 className="lp-tier__name">{p.name}</h3>
-                  <p className="lp-tier__price">
-                    <span className="lp-tier__amount">{paid ? formatPrice(p.monthly) : "$0"}</span>
-                    <span className="lp-tier__per">
-                      {paid
-                        ? p.servers === 1
-                          ? "a month, per server"
-                          : `a month, up to ${p.servers} servers`
-                        : "forever, any number of servers"}
-                    </span>
-                  </p>
-                  <p className="lp-tier__year">
-                    {paid
-                      ? `or ${formatPrice(p.yearly)} a year, ${yearlySaving(p.monthly, p.yearly)}`
-                      : "No card, no trial clock"}
-                  </p>
-                  <p className="lp-tier__pitch">{p.pitch}</p>
-                  <ul className="lp-tier__list">
-                    {p.highlights.map((h) => (
-                      <li key={h}>{h}</li>
-                    ))}
-                  </ul>
-                  <div className="lp-tier__cta">
-                    {paid ? (
-                      <>
-                        <Link
-                          className={`lp-btn ${tier === "pro" ? "lp-btn--primary" : "lp-btn--ghost"} lp-btn--sm`}
-                          href={`${dashboard}?upgrade=${tier}`}
-                        >
-                          {tier === "pro" ? "Upgrade a server" : "Get Agency"}
-                        </Link>
-                        <span className="lp-tier__note">
-                          Sign in, pick the server, then Checkout.
-                        </span>
-                      </>
-                    ) : invite ? (
-                      <a className="lp-btn lp-btn--ghost lp-btn--sm" href={invite} rel="nofollow">
-                        Add to Discord, free
-                      </a>
-                    ) : (
-                      <span className="lp-tier__note">What every server gets</span>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+          <PlanCards
+            live
+            actions={{
+              free: invite ? (
+                <a className="g-btn g-btn--secondary" href={invite} rel="nofollow">
+                  Add to Discord, free
+                </a>
+              ) : null,
+              pro: upgrade("pro", "Upgrade a server"),
+              agency: upgrade("agency", "Get Agency"),
+            }}
+          />
+          <details className="lp-compare">
+            <summary>Compare all {Object.keys(FEATURES).length} features</summary>
+            <div className="table-wrap">
+              <table className="g-table g-table--fit limits-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Feature</th>
+                    <th scope="col">Free</th>
+                    <th scope="col">Pro and Agency</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Object.values(FEATURES).map((f) => (
+                    <tr key={f.about}>
+                      <td>{f.about}</td>
+                      <td>{limit(f.free)}</td>
+                      <td className={f.pro !== f.free ? "limits-table__up" : undefined}>
+                        {limit(f.pro)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
           <p className="lp-price__packs">
             <strong>Need more AI?</strong> Supply packs from {formatPrice(SUPPLY_PACKS.small.price)}{" "}
             for {SUPPLY_PACKS.small.supplies.toLocaleString("en-US")} supplies, on any server, Free
             included. They're used after the month's supplies and last a year.
           </p>
           <p className="lp-price__foot">
-            Prices in US dollars. Plans belong to servers, so moderators share them. Going back to
-            Free never deletes anything: extras pause until you upgrade again.
+            Prices in US dollars, before tax. Plans belong to servers, so moderators share them.
+            Going back to Free never deletes anything: extras pause until you upgrade again.
           </p>
         </section>
 
@@ -1148,7 +1069,6 @@ export default async function Home({
         </section>
 
         <section className="lp-cta" aria-labelledby="lp-cta">
-          <Art slot="lp-cta" className="lp-cta__art" decorative />
           <div className="lp-cta__copy">
             <h2 className="lp-h2" id="lp-cta">
               Add Garrison to your server
