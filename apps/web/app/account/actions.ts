@@ -4,20 +4,28 @@ import {
   cleanRankDetails,
   eraseMyData,
   forgetBirthday,
+  isRunescapeGame,
   listAgencyPlans,
+  listLinks,
   listPlansIPay,
+  lookUpRunescape,
   releaseSeat,
   removeLink,
+  removeProviderLinks,
   saveRankDetails,
   setRosterShare,
   setVoteReminders,
+  shareFromWebsite,
   signOutElsewhere,
   signOutOne,
+  upsertLink,
 } from "@garrison/db";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { isWowFlavor, isWowRegion, wowAccountPrefix } from "@/lib/barracks";
 import { billingReady, portalUrl } from "@/lib/billing";
 import { getDb } from "@/lib/db";
+import { memberNow } from "@/lib/discord";
 import { env } from "@/lib/env";
 import { rankDetailsForms } from "@/lib/rank-details";
 import { isSnowflake } from "@/lib/security";
@@ -29,6 +37,8 @@ import { getSession, SESSION_COOKIE } from "@/lib/session";
  * form.
  */
 
+const GAMES = "/account?tab=accounts";
+
 async function me() {
   const session = await getSession();
   if (!session) redirect("/login?next=/account");
@@ -38,17 +48,75 @@ async function me() {
 export async function removeAccountLink(form: FormData) {
   const session = await me();
   const id = String(form.get("linkId") ?? "");
-  if (!/^[0-9a-f-]{36}$/.test(id)) redirect("/account?tab=accounts&error=invalid");
+  if (!/^[0-9a-f-]{36}$/.test(id)) redirect(`${GAMES}&error=invalid`);
   const removed = await removeLink(await getDb(), session.userId, id);
-  redirect(`/account?tab=accounts&${removed ? "removed=1" : "error=invalid"}`);
+  redirect(`${GAMES}&${removed ? "removed=1" : "error=invalid"}`);
 }
 
-export async function stopSharing(form: FormData) {
+/** Remove every character from one WoW version and region; other versions stay. */
+export async function removeCharacters(form: FormData) {
+  const session = await me();
+  const flavor = form.get("flavor");
+  const region = form.get("region");
+  if (!isWowFlavor(flavor) || !isWowRegion(region)) redirect(`${GAMES}&error=invalid`);
+  const n = await removeProviderLinks(
+    await getDb(),
+    session.userId,
+    "wow",
+    wowAccountPrefix(region, flavor),
+  );
+  redirect(`${GAMES}&${n ? "removed=wow" : "error=invalid"}`);
+}
+
+/** RuneScape names one person may hold: they're claimed, not proven, so not without end. */
+const MAX_CLAIMED = 10;
+/** One hiscores lookup per person every 10 s (per server instance: a courtesy to Jagex). */
+const lastLookup = new Map<string, number>();
+
+/** Link a RuneScape or Old School RuneScape name the hiscores know. Always claimed. */
+export async function linkRunescape(form: FormData) {
+  const session = await me();
+  const game = form.get("game");
+  if (!isRunescapeGame(game)) redirect(`${GAMES}&error=invalid`);
+  const back = `${GAMES}&edit=runescape`;
+  const now = Date.now();
+  if (now - (lastLookup.get(session.userId) ?? 0) < 10_000) redirect(`${back}&error=rs-wait`);
+  if (lastLookup.size > 10_000) lastLookup.clear();
+  lastLookup.set(session.userId, now);
+  const db = await getDb();
+  const claimed = (await listLinks(db, session.userId)).filter((l) => l.source === "claimed");
+  const found = await lookUpRunescape(game, String(form.get("name") ?? ""));
+  if (!found.ok) redirect(`${back}&error=rs-${found.reason}`);
+  const known = claimed.some((l) => l.provider === game && l.accountId === found.link.accountId);
+  if (!known && claimed.length >= MAX_CLAIMED) redirect(`${GAMES}&error=rs-many`);
+  await upsertLink(db, {
+    ...found.link,
+    userId: session.userId,
+    verified: false,
+    source: "claimed",
+    details: { ...found.link.details },
+  });
+  redirect(`${GAMES}&linked=rs`);
+}
+
+/**
+ * Show or hide their game accounts in one server. Showing asks Discord whether they're in it
+ * now; hiding always works, also after leaving.
+ */
+export async function shareGames(form: FormData) {
   const session = await me();
   const guildId = String(form.get("guildId") ?? "");
-  if (!isSnowflake(guildId)) redirect("/account?tab=servers&error=invalid");
-  await setRosterShare(await getDb(), guildId, session.userId, session.username, false);
-  redirect("/account?tab=servers&unshared=1");
+  if (!isSnowflake(guildId)) redirect(`${GAMES}&error=invalid`);
+  const db = await getDb();
+  if (form.get("on") !== "1") {
+    await setRosterShare(db, guildId, session.userId, session.username, false);
+    redirect(`${GAMES}&shared=off`);
+  }
+  const member = await memberNow(guildId, session.userId).catch(() => undefined);
+  if (member === undefined) redirect(`${GAMES}&error=discord`);
+  const done =
+    member !== null && (await shareFromWebsite(db, guildId, session.userId, session.username));
+  redirect(`${GAMES}&${done ? "shared=on" : "error=invalid"}`);
 }
 
 /**

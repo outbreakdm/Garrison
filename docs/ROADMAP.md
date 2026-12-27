@@ -2298,3 +2298,9 @@ Decided (2026-11-12, owner):
   after losing the server, free a seat, and see packs they bought; sign out one browser; turn off
   vote reminders; forget a birthday; erase deletes links outright. Ended sign-ins are now pruned, as
   the Privacy Policy says. Terms, Privacy and Refunds updated to match.
+- 2026-12-26: Game accounts cleaned up (dashboard + bot, migration `0116`, `/link` changed and
+  `/unlink` gone, so slash commands must be registered; not deployed). Account > Game accounts is one
+  list with WoW characters together per version and region, three ways to add (RuneScape names on the
+  website too), and Show or Hide per server, which only Discord could turn on before. `/link` is one
+  private panel. Rosters count characters instead of listing them. Fixed: OSRS combat levels were too
+  low (Jagex spells it "Defence"); canceling Discord's or Battle.net's sign-in returns to the page.

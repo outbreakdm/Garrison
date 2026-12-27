@@ -30,6 +30,7 @@ export async function GET(request: Request) {
   } catch {
     return back("error=state");
   }
+  if (url.searchParams.get("error")) return back("error=canceled");
   if (
     !code ||
     !state ||

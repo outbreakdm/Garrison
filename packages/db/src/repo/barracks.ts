@@ -122,8 +122,16 @@ export async function removeLink(db: Db, userId: string, linkId: string) {
   return row ?? null;
 }
 
-/** Remove all of a member's links for one provider. */
-export async function removeProviderLinks(db: Db, userId: string, provider: string) {
+/**
+ * Remove a member's links for one provider: all of them, or only those whose account ID starts
+ * with `accountPrefix` (one WoW version and region).
+ */
+export async function removeProviderLinks(
+  db: Db,
+  userId: string,
+  provider: string,
+  accountPrefix = "",
+) {
   const rows = await db
     .update(linkedAccounts)
     .set(FORGET())
@@ -131,6 +139,7 @@ export async function removeProviderLinks(db: Db, userId: string, provider: stri
       and(
         eq(linkedAccounts.userId, userId),
         eq(linkedAccounts.provider, provider),
+        sql`starts_with(${linkedAccounts.accountId}, ${accountPrefix})`,
         isNull(linkedAccounts.removedAt),
       ),
     )
@@ -172,6 +181,17 @@ export async function setRosterShare(
         ),
       );
   }
+}
+
+/**
+ * Turn sharing on from the website, through a function (migration 0116): its login can't write
+ * shares itself. The caller has checked they're a member. False: Garrison isn't in that server.
+ */
+export async function shareFromWebsite(db: Db, guildId: string, userId: string, username: string) {
+  const res = (await db.execute(
+    sql`SELECT public.account_share_links(${guildId}, ${userId}, ${username}) AS ok`,
+  )) as unknown as { ok: boolean }[] | { rows: { ok: boolean }[] };
+  return (Array.isArray(res) ? res : res.rows)[0]?.ok === true;
 }
 
 /** Servers a member shares their links with, for their account page. */

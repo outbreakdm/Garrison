@@ -6,6 +6,7 @@ import {
   getRankDetails,
   getRanksSettings,
   getSharedLinks,
+  groupLinks,
   levelForXp,
   memberMessagesPerDay,
   rankCardForPlan,
@@ -14,7 +15,7 @@ import {
 } from "@garrison/db";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { GameMark, linkDetail, providerLabel } from "@/components/GameMark";
+import { GameRow } from "@/components/GameMark";
 import { Chart } from "@/components/insights/Chart";
 import { MemberAvatar } from "@/components/MemberAvatar";
 import { dayPoints } from "@/lib/chart-days";
@@ -147,33 +148,21 @@ export default async function YouPage({ params }: { params: Promise<{ guildId: s
           <h2 className="card-title" id="here-title">
             Your game accounts here <span className="count">{links.length}</span>
           </h2>
-          <Link className="g-btn g-btn--ghost g-btn--sm" href="/account?tab=servers">
+          <Link className="g-btn g-btn--ghost g-btn--sm" href="/account?tab=accounts">
             Change on Account
           </Link>
         </div>
         {links.length ? (
           <ul className="game-list">
-            {links.map((l) => (
-              <li className="game-row game-row--plain" key={l.id}>
-                <GameMark provider={l.provider} />
-                <span className="game-row__name">
-                  <strong>{l.displayName}</strong>
-                  <span>
-                    {[providerLabel(l.provider), linkDetail(l.details)].filter(Boolean).join(" · ")}
-                  </span>
-                </span>
-                <span className={`g-badge ${l.verified ? "g-badge--go" : "g-badge--caution"}`}>
-                  {l.verified ? "Verified" : "Claimed"}
-                </span>
-              </li>
+            {groupLinks(links).map((g) => (
+              <GameRow group={g} key={g.key} />
             ))}
           </ul>
         ) : (
           <div className="empty-block">
             <p>
-              This server doesn't see your game accounts. Link them on{" "}
-              <Link href="/account?tab=accounts">Account</Link>, then run /link here in Discord to
-              share them.
+              This server doesn't see your games. Add them and show them here on{" "}
+              <Link href="/account?tab=accounts">Account</Link>, or with /link in Discord.
             </p>
           </div>
         )}

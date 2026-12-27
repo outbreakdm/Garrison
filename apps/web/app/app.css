@@ -2131,17 +2131,6 @@ a:hover .cue {
 }
 
 /* --- Accounts and roster: a player's linked games ------------------------------ */
-.accounts-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr);
-  gap: var(--space-4);
-  align-items: start;
-}
-@media (max-width: 1099px) {
-  .accounts-layout {
-    grid-template-columns: 1fr;
-  }
-}
 .game-list {
   display: flex;
   flex-direction: column;
@@ -2205,33 +2194,6 @@ a:hover .cue {
 .empty-block p {
   margin: 0;
 }
-.link-option {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border-top: 1px solid var(--line);
-}
-.link-option p {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: 14px;
-  line-height: 21px;
-}
-.link-option .g-btn {
-  align-self: flex-start;
-}
-.link-option .g-field {
-  max-width: 200px;
-}
-.link-option__title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  font-weight: 600;
-}
-
 @media (max-width: 520px) {
   .game-row {
     grid-template-columns: 40px minmax(0, 1fr) auto;

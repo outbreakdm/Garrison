@@ -3,6 +3,7 @@ import {
   getGuildPlan,
   getRoster,
   getStatRoles,
+  groupLinks,
   LOL_TIERS,
   readStatRoles,
   STAT_ROLES_MAX,
@@ -14,7 +15,7 @@ import { AddRow } from "@/components/AddRow";
 import { ProTag } from "@/components/cards/CardEditor";
 import { EditSheet } from "@/components/EditSheet";
 import { EmptyState } from "@/components/EmptyState";
-import { GameMark, linkDetail, providerLabel } from "@/components/GameMark";
+import { GameRow } from "@/components/GameMark";
 import { HowItWorks } from "@/components/HowItWorks";
 import { ListHead } from "@/components/ListHead";
 import { MemberAvatar } from "@/components/MemberAvatar";
@@ -136,9 +137,9 @@ export default async function BarracksPage({ params }: { params: Promise<{ guild
       <div className="page-head">
         <div>
           <h1>Game accounts</h1>
-          <p>Game accounts members chose to share here with /link.</p>
+          <p>Game accounts members chose to show here.</p>
           <HowItWorks>
-            Verified accounts were proven through Discord or Battle.net; claimed ones weren't.
+            Accounts are proven through Discord or Battle.net, except ones marked Claimed.
           </HowItWorks>
         </div>
         <HeadStatus
@@ -187,23 +188,8 @@ export default async function BarracksPage({ params }: { params: Promise<{ guild
                     <span className="mono">{m.links.length}</span>
                   </div>
                   <ul className="game-list">
-                    {m.links.map((l) => (
-                      <li className="game-row" key={l.id}>
-                        <GameMark provider={l.provider} small />
-                        <span className="game-row__name">
-                          <strong>{l.displayName}</strong>
-                          <span>
-                            {[providerLabel(l.provider), linkDetail(l.details)]
-                              .filter(Boolean)
-                              .join(" · ")}
-                          </span>
-                        </span>
-                        <span
-                          className={`g-badge ${l.verified ? "g-badge--go" : "g-badge--caution"}`}
-                        >
-                          {l.verified ? "Verified" : "Claimed"}
-                        </span>
-                      </li>
+                    {groupLinks(m.links).map((g) => (
+                      <GameRow group={g} key={g.key} small />
                     ))}
                   </ul>
                 </li>
@@ -212,9 +198,9 @@ export default async function BarracksPage({ params }: { params: Promise<{ guild
           </ul>
         ) : (
           <EmptyState mark="accounts" title="No game accounts shared here yet">
-            Members run <code>/link</code> in this server to share the accounts on their Account
-            page: Steam, Battle.net, Xbox, World of Warcraft, RuneScape and more. Each member
-            chooses, and can stop sharing at any time.
+            Members show theirs with <code>/link</code> here, or from their Account page: Steam,
+            Xbox, World of Warcraft, RuneScape and more. Each member chooses, and can hide them any
+            time.
           </EmptyState>
         )}
       </TabPanel>

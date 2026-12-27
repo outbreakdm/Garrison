@@ -4745,9 +4745,6 @@ form[data-locked] .seg__opt:has(input:disabled) {
 .account [data-tab-panel] {
   gap: var(--space-4);
 }
-.account [data-tab-panel].accounts-layout {
-  display: grid;
-}
 .account .account-foot {
   max-width: none;
   margin: 0;
@@ -4833,17 +4830,93 @@ form[data-locked] .seg__opt:has(input:disabled) {
 .acct-erase__confirm p {
   margin: 0;
 }
-.link-option .field-row {
+/* Linked games: the mark, the account, then what's odd about it (Claimed) and its actions. */
+.game-row.game-row--group {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
 }
-.link-option .field-row .g-field {
-  flex: 1 1 160px;
-  max-width: 220px;
+.game-row--group .game-row__name {
+  flex: 1 1 0;
 }
-.game-row.game-row--plain {
-  grid-template-columns: 40px minmax(0, 1fr) auto;
+@media (max-width: 520px) {
+  .game-row--group .game-row__name span {
+    white-space: normal;
+  }
+}
+.game-row--group > .g-badge,
+.game-row__actions {
+  flex: none;
+}
+.game-row.acct-share {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  min-height: 56px;
+  padding-block: var(--space-2);
+}
+.acct-share form {
+  grid-column: auto;
+}
+.game-row.acct-share > form .g-btn {
+  min-width: 64px;
+  margin: 0;
+}
+.acct-chars .game-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: var(--space-2) 0;
+}
+.acct-chars .game-row:first-child {
+  border-top: 0;
+}
+.acct-chars .game-row > form {
+  grid-column: auto;
+}
+/* The ways to add a game, side by side under the list. */
+.add-games {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+.add-games > li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: var(--space-4);
+}
+.add-games > li + li {
+  border-left: 1px solid var(--line);
+}
+.add-games strong {
+  font-weight: 600;
+}
+.add-games > li > span {
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+.add-games > li > .g-btn {
+  margin-top: var(--space-3);
+}
+@media (max-width: 760px) {
+  .add-games {
+    grid-template-columns: 1fr;
+  }
+  .add-games > li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--space-3);
+    align-items: center;
+  }
+  .add-games > li + li {
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+  .add-games > li > .g-btn {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    margin-top: 0;
+  }
 }
 .game-row.acct-server .game-row__name span,
 .game-row.acct-signin .game-row__name span {

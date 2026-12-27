@@ -1,5 +1,7 @@
 import {
   getMyPreferences,
+  groupLinks,
+  type LinkedAccount,
   listActiveGuilds,
   listAgencyPlans,
   listLinks,
@@ -14,7 +16,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CopyButton } from "@/components/CopyButton";
 import { EmptyState } from "@/components/EmptyState";
-import { GameMark, linkDetail, providerLabel } from "@/components/GameMark";
+import { GameRow, linkDetail } from "@/components/GameMark";
 import { MemberAvatar } from "@/components/MemberAvatar";
 import { PageTabs, TabPanel } from "@/components/PageTabs";
 import { RecordSheet } from "@/components/RecordSheet";
@@ -34,25 +36,42 @@ import { currentTheme } from "@/lib/theme";
 import {
   eraseMine,
   freeSeat,
+  linkRunescape,
   manageBilling,
   removeAccountLink,
   removeBirthday,
+  removeCharacters,
   saveMyRankDetails,
+  shareGames,
   signOutBrowser,
   signOutOthers,
-  stopSharing,
   voteReminders,
 } from "./actions";
 
 export const metadata: Metadata = { title: "Your account" };
 
 const MESSAGES: Record<string, string> = {
-  "linked=discord": "Linked the game accounts from your Discord Connections.",
-  "linked=wow": "Linked your World of Warcraft characters.",
+  "linked=discord": "Your games are up to date with Discord.",
+  "linked=wow": "Added your World of Warcraft characters.",
   "linked=wow-none":
     "Battle.net found no characters for that version and region. Pick the version and region you play on and try again. A new Forever character shows up once it reaches level 10 and you log out.",
-  "removed=1": "Removed, and its name and details wiped.",
-  "unshared=1": "That server's roster no longer shows your accounts.",
+  "removed=1":
+    "Removed. One that's still connected in Discord comes back if you update from Discord.",
+  "removed=wow": "Removed those characters.",
+  "shared=on": "That server can see your games now.",
+  "shared=off": "Hidden. That server no longer sees your games.",
+  "linked=discord-none":
+    "Discord has no game accounts to bring in. Connect them in Discord under Settings → Connections, then try again.",
+  "linked=rs": "Added. It shows as claimed, because RuneScape can't prove whose it is.",
+  "error=canceled": "Nothing was added: the sign-in was canceled.",
+  "error=discord": "Discord didn't answer. Try again in a moment.",
+  "error=rs-invalid":
+    "RuneScape names are 1 to 12 letters, numbers, spaces, hyphens or underscores.",
+  "error=rs-not_found":
+    "The hiscores don't have that name. Check the spelling and the game; a new account needs some training before it appears.",
+  "error=rs-unavailable": "The hiscores aren't answering. Try again in a minute.",
+  "error=rs-wait": "One lookup every 10 seconds. Try again in a moment.",
+  "error=rs-many": "That's the most RuneScape names one person can add. Remove one first.",
   "rank=saved": "Saved. /rank shows them on your card.",
   "signedout=others": "Signed out everywhere else. This browser stays signed in.",
   "signedout=one": "Signed out that browser.",
@@ -135,6 +154,77 @@ function BillingButtons({
   );
 }
 
+function RemoveLink({ id, name }: { id: string; name: string }) {
+  return (
+    <form action={removeAccountLink}>
+      <input type="hidden" name="linkId" value={id} />
+      <button type="submit" className="g-btn g-btn--ghost g-btn--sm" aria-label={`Remove ${name}`}>
+        Remove
+      </button>
+    </form>
+  );
+}
+
+/** The characters of one WoW version and region: look, update them all, or remove some or all. */
+function Characters({
+  wow,
+  name,
+  links,
+  canUpdate,
+}: {
+  wow: { flavor: string; region: string };
+  name: string;
+  links: LinkedAccount[];
+  canUpdate: boolean;
+}) {
+  const id = `wow-${wow.flavor}-${wow.region}`;
+  const which = (
+    <>
+      <input type="hidden" name="flavor" value={wow.flavor} />
+      <input type="hidden" name="region" value={wow.region} />
+    </>
+  );
+  return (
+    <RecordSheet
+      id={id}
+      title={name}
+      about="Updating brings back any character you removed that's still on Battle.net."
+      button={{ label: "Manage", small: true }}
+      triggerLabel={`Manage ${name} characters`}
+      foot={
+        <>
+          <form action={removeCharacters}>
+            {which}
+            <button type="submit" className="g-btn g-btn--danger">
+              Remove all
+            </button>
+          </form>
+          {canUpdate ? (
+            <form method="get" action="/auth/battlenet/login">
+              {which}
+              <button type="submit" className="g-btn g-btn--primary">
+                Update from Battle.net
+              </button>
+            </form>
+          ) : null}
+        </>
+      }
+    >
+      <ul className="game-list acct-chars">
+        {links.map((l) => (
+          <li className="game-row" key={l.id}>
+            <span className="game-row__name">
+              <strong>{l.displayName}</strong>
+              <span>{linkDetail(l.details)}</span>
+            </span>
+            <RemoveLink id={l.id} name={l.displayName} />
+          </li>
+        ))}
+      </ul>
+    </RecordSheet>
+  );
+}
+
 /**
  * The signed-in person's own settings: who they are, their game accounts, the servers they're in and what
  * each one sees, what they pay for, and their data (sign-ins, download, what's kept, erase).
@@ -187,8 +277,11 @@ export default async function AccountPage({
     ),
     session.userId,
   );
-  // One they've left stays only while it still sees their game accounts, so they can stop that.
-  const servers = listed.filter((s) => standing.get(s.id) !== "gone" || shared.has(s.id));
+  const servers = listed.filter((s) => inServer.has(s.id) && standing.get(s.id) !== "gone");
+  // Who can see their games: every server they're in, and one they've left that still does.
+  const seen = listed.filter((s) => standing.get(s.id) !== "gone" || shared.has(s.id));
+  const games = groupLinks(links);
+  const fromDiscord = links.some((l) => l.source === "discord");
   const runs = (id: string) => ["owner", "admin"].includes(standing.get(id) ?? "");
   const others = signIns.filter((s) => s.tokenHash !== session.tokenHash);
   const thisOne = signIns.find((s) => s.tokenHash === session.tokenHash);
@@ -330,122 +423,203 @@ export default async function AccountPage({
           </TabPanel>
 
           {/* --- Game accounts ------------------------------------------------------- */}
-          <TabPanel id="accounts" tabs={TABS} className="accounts-layout">
+          <TabPanel id="accounts" tabs={TABS} className="card-col">
             <section className="g-card table-card" id="linked" aria-labelledby="linked-title">
               <div className="table-card__head card-head">
                 <h2 className="card-title" id="linked-title">
-                  Linked <span className="count">{links.length}</span>
+                  Your games <span className="count">{links.length}</span>
                 </h2>
-                <span className="g-help">Verified means Discord or Battle.net proved it.</span>
+                {links.length ? (
+                  <span className="g-help">Stats refresh every few hours.</span>
+                ) : null}
               </div>
-              {links.length ? (
+              {games.length ? (
                 <ul className="game-list">
-                  {links.map((l) => (
-                    <li className="game-row" key={l.id}>
-                      <GameMark provider={l.provider} />
-                      <span className="game-row__name">
-                        <strong>{l.displayName}</strong>
-                        <span>
-                          {[providerLabel(l.provider), linkDetail(l.details)]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </span>
-                      </span>
-                      <span
-                        className={`g-badge ${l.verified ? "g-badge--go" : "g-badge--caution"}`}
-                      >
-                        {l.verified ? "Verified" : "Claimed"}
-                      </span>
-                      <form action={removeAccountLink}>
-                        <input type="hidden" name="linkId" value={l.id} />
-                        <button
-                          type="submit"
-                          className="g-btn g-btn--ghost g-btn--sm"
-                          aria-label={`Remove ${l.displayName}`}
-                        >
-                          Remove
-                        </button>
-                      </form>
-                    </li>
+                  {games.map((g) => (
+                    <GameRow group={g} key={g.key}>
+                      {g.wow ? (
+                        <Characters
+                          wow={g.wow}
+                          name={`WoW ${g.wow.label}`}
+                          links={g.links}
+                          canUpdate={wow}
+                        />
+                      ) : (
+                        <RemoveLink id={g.links[0].id} name={g.links[0].displayName} />
+                      )}
+                    </GameRow>
                   ))}
                 </ul>
               ) : (
                 <EmptyState mark="accounts" title="No games linked yet" headingLevel={3} compact>
-                  Discord Connections brings in everything you've already connected there, in one
-                  go.
+                  Start with Discord: it brings in every game already connected to it, in one go.
                 </EmptyState>
               )}
-              <p className="account-foot g-help">
-                A server sees these only after you run /link there. See which ones on{" "}
-                <Link href="/account?tab=servers">Servers</Link>.
-              </p>
+              <ul className="add-games" aria-label="Add a game">
+                <li>
+                  <strong>Steam, Riot, Xbox and more</strong>
+                  <span>Everything in Discord under Settings → Connections.</span>
+                  <a
+                    className={`g-btn g-btn--sm g-btn--${links.length ? "secondary" : "primary"}`}
+                    href="/auth/login?purpose=connections"
+                  >
+                    {fromDiscord ? "Update from Discord" : "Add from Discord"}
+                  </a>
+                </li>
+                {wow ? (
+                  <li>
+                    <strong>World of Warcraft</strong>
+                    <span>Your characters, through Battle.net.</span>
+                    <RecordSheet
+                      id="add-wow"
+                      title="Add WoW characters"
+                      about="You'll sign in with Battle.net. Garrison never sees your password."
+                      button={{ label: "Add characters", small: true }}
+                      foot={
+                        <button type="submit" form="add-wow-form" className="g-btn g-btn--primary">
+                          Continue to Battle.net
+                        </button>
+                      }
+                    >
+                      <form
+                        className="sheet-form"
+                        id="add-wow-form"
+                        method="get"
+                        action="/auth/battlenet/login"
+                      >
+                        <div className="field-row">
+                          <label className="g-field" htmlFor="flavor">
+                            <span className="field-label">Version</span>
+                            <select
+                              className="g-input"
+                              id="flavor"
+                              name="flavor"
+                              defaultValue="retail"
+                            >
+                              {Object.entries(WOW_FLAVORS).map(([k, f]) => (
+                                <option key={k} value={k}>
+                                  {f.label}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          <label className="g-field" htmlFor="region">
+                            <span className="field-label">Region</span>
+                            <select className="g-input" id="region" name="region" defaultValue="us">
+                              {WOW_REGIONS.map((r) => (
+                                <option key={r} value={r}>
+                                  {r.toUpperCase()}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        </div>
+                        <p className="g-help">
+                          Play more than one version? Add each; they stay side by side.
+                        </p>
+                      </form>
+                    </RecordSheet>
+                  </li>
+                ) : null}
+                <li>
+                  <strong>RuneScape</strong>
+                  <span>Old School or RuneScape 3, by name.</span>
+                  <RecordSheet
+                    id="add-runescape"
+                    title="Add a RuneScape name"
+                    about="Garrison finds it on the hiscores. RuneScape can't prove whose it is, so it shows as claimed."
+                    button={{ label: "Add a name", small: true }}
+                    openFor="runescape"
+                    foot={
+                      <button type="submit" form="add-rs-form" className="g-btn g-btn--primary">
+                        Add name
+                      </button>
+                    }
+                  >
+                    <form className="sheet-form" id="add-rs-form" action={linkRunescape}>
+                      {q.edit === "runescape" && key ? (
+                        <p className="notice" role="alert">
+                          {MESSAGES[key]}
+                        </p>
+                      ) : null}
+                      <label className="g-field" htmlFor="rs-game">
+                        <span className="field-label">Game</span>
+                        <select className="g-input" id="rs-game" name="game" defaultValue="osrs">
+                          <option value="osrs">Old School RuneScape</option>
+                          <option value="rs3">RuneScape 3</option>
+                        </select>
+                      </label>
+                      <label className="g-field" htmlFor="rs-name">
+                        <span className="field-label">Character name</span>
+                        <input
+                          className="g-input"
+                          id="rs-name"
+                          name="name"
+                          required
+                          maxLength={12}
+                          pattern="[A-Za-z0-9 _\-]{1,12}"
+                          title="Up to 12 letters, numbers, spaces, hyphens or underscores"
+                          autoComplete="off"
+                          spellCheck={false}
+                        />
+                      </label>
+                    </form>
+                  </RecordSheet>
+                </li>
+              </ul>
             </section>
 
-            <section className="g-card table-card" id="link-game" aria-labelledby="link-more">
-              <div className="table-card__head card-head">
-                <h2 className="card-title" id="link-more">
-                  Link a game
-                </h2>
-              </div>
-              <div className="link-option">
-                <span className="link-option__title">
-                  Discord Connections <span className="g-badge g-badge--go">Verified</span>
-                </span>
-                <p>
-                  Steam, Battle.net, Riot, Xbox, PlayStation and more: whatever is under Settings →
-                  Connections in Discord. Run it again after you connect something new.
-                </p>
-                <a className="g-btn g-btn--primary" href="/auth/login?purpose=connections">
-                  Link from Discord Connections
-                </a>
-              </div>
-              {wow ? (
-                <form className="link-option" method="get" action="/auth/battlenet/login">
-                  <span className="link-option__title">
-                    World of Warcraft <span className="g-badge g-badge--go">Verified</span>
-                  </span>
-                  <p>
-                    Sign in with Battle.net for your characters' level, class and realm, Forever
-                    included. Link each version you play; linking one never removes another.
-                  </p>
-                  <div className="field-row">
-                    <label className="g-field" htmlFor="flavor">
-                      <span className="field-label">Version</span>
-                      <select className="g-input" id="flavor" name="flavor" defaultValue="retail">
-                        {Object.entries(WOW_FLAVORS).map(([k, f]) => (
-                          <option key={k} value={k}>
-                            {f.label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="g-field" htmlFor="region">
-                      <span className="field-label">Region</span>
-                      <select className="g-input" id="region" name="region" defaultValue="us">
-                        {WOW_REGIONS.map((r) => (
-                          <option key={r} value={r}>
-                            {r.toUpperCase()}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  </div>
-                  <button type="submit" className="g-btn g-btn--secondary">
-                    Link WoW characters
-                  </button>
-                </form>
-              ) : null}
-              <div className="link-option">
-                <span className="link-option__title">
-                  RuneScape and Old School RuneScape{" "}
-                  <span className="g-badge g-badge--caution">Claimed</span>
-                </span>
-                <p>
-                  Use /link rs3 or /link osrs in Discord. RuneScape can't prove an account is yours,
-                  so these show as claimed.
-                </p>
-              </div>
-            </section>
+            {links.length || shares.length ? (
+              <section className="g-card table-card" id="who-sees" aria-labelledby="sees-title">
+                <div className="table-card__head card-head">
+                  <h2 className="card-title" id="sees-title">
+                    Who sees them{" "}
+                    <span className="count">
+                      {shares.length} of {seen.length}
+                    </span>
+                  </h2>
+                  <span className="g-help">For its roster, your rank card and stat roles.</span>
+                </div>
+                {seen.length ? (
+                  <ul className="game-list">
+                    {seen.map((g) => {
+                      const on = shared.has(g.id);
+                      return (
+                        <li className="game-row acct-share" key={g.id}>
+                          <span className="game-row__name">
+                            <strong>{g.name}</strong>
+                            {standing.get(g.id) === "gone" ? <span>You've left it</span> : null}
+                          </span>
+                          <span className={`set-chip${on ? "" : " set-chip--off"}`}>
+                            {on ? "Shown" : "Hidden"}
+                          </span>
+                          <form action={shareGames}>
+                            <input type="hidden" name="guildId" value={g.id} />
+                            <input type="hidden" name="on" value={on ? "0" : "1"} />
+                            <button
+                              type="submit"
+                              className="g-btn g-btn--secondary g-btn--sm"
+                              aria-label={`${on ? "Hide your games from" : "Show your games in"} ${g.name}`}
+                            >
+                              {on ? "Hide" : "Show"}
+                            </button>
+                          </form>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <EmptyState
+                    mark="server"
+                    title="No servers with Garrison"
+                    headingLevel={3}
+                    compact
+                  >
+                    Joined one after signing in? Sign out and in again to refresh the list.
+                  </EmptyState>
+                )}
+              </section>
+            ) : null}
           </TabPanel>
 
           {/* --- Servers ------------------------------------------------------------- */}
@@ -462,9 +636,7 @@ export default async function AccountPage({
               {servers.length ? (
                 <ul className="game-list">
                   {servers.map((g) => {
-                    const sees = shared.has(g.id);
                     const now = standing.get(g.id) ?? "unknown";
-                    const here = inServer.has(g.id) && now !== "gone";
                     return (
                       <li className="game-row acct-server" key={g.id}>
                         <span className="guild-icon guild-icon--text" aria-hidden="true">
@@ -472,16 +644,7 @@ export default async function AccountPage({
                         </span>
                         <span className="game-row__name">
                           <strong>{g.name}</strong>
-                          <span>
-                            {STANDING[now] ? `${STANDING[now]} · ` : ""}
-                            {sees && here
-                              ? "Sees your linked game accounts"
-                              : here
-                                ? "Doesn't see your game accounts. Run /link there to share."
-                                : sees
-                                  ? "You've left; it still sees your game accounts"
-                                  : "You've left"}
-                          </span>
+                          <span>{STANDING[now] ?? "In this server"}</span>
                         </span>
                         <span className="acct-server__actions">
                           {runs(g.id) || now === "shared" ? (
@@ -493,27 +656,13 @@ export default async function AccountPage({
                               Dashboard
                             </Link>
                           ) : null}
-                          {here ? (
-                            <Link
-                              className="g-btn g-btn--ghost g-btn--sm"
-                              href={`/play/${g.id}`}
-                              aria-label={`Your space in ${g.name}`}
-                            >
-                              Your space
-                            </Link>
-                          ) : null}
-                          {sees ? (
-                            <form action={stopSharing}>
-                              <input type="hidden" name="guildId" value={g.id} />
-                              <button
-                                type="submit"
-                                className="g-btn g-btn--ghost g-btn--sm"
-                                aria-label={`Stop sharing with ${g.name}`}
-                              >
-                                Stop sharing
-                              </button>
-                            </form>
-                          ) : null}
+                          <Link
+                            className="g-btn g-btn--ghost g-btn--sm"
+                            href={`/play/${g.id}`}
+                            aria-label={`Your space in ${g.name}`}
+                          >
+                            Your space
+                          </Link>
                         </span>
                       </li>
                     );
@@ -857,7 +1006,7 @@ export default async function AccountPage({
                     <tr>
                       <th scope="row">Which servers see them</th>
                       <td data-label="Kept for">Until you stop sharing</td>
-                      <td data-label="Removed by">You, on Servers</td>
+                      <td data-label="Removed by">You, on Game accounts</td>
                     </tr>
                     <tr>
                       <th scope="row">Rank card details</th>

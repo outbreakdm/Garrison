@@ -1,5 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { combatLevel, fetchHiscores, isValidRsn, normalizeRsn } from "./osrs.js";
+import {
+  combatLevel,
+  fetchHiscores,
+  fetchRs3Hiscores,
+  isValidRsn,
+  lookUpRunescape,
+  normalizeRsn,
+  parseRs3,
+} from "./runescape";
 
 describe("OSRS names", () => {
   it("accepts real-looking names only", () => {
@@ -13,7 +21,7 @@ describe("combatLevel", () => {
   it("matches known values", () => {
     expect(combatLevel({})).toBe(3); // a fresh account
     const maxed = Object.fromEntries(
-      ["Attack", "Strength", "Defense", "Hitpoints", "Prayer", "Ranged", "Magic"].map((s) => [
+      ["Attack", "Strength", "Defence", "Hitpoints", "Prayer", "Ranged", "Magic"].map((s) => [
         s,
         99,
       ]),
@@ -75,5 +83,54 @@ describe("fetchHiscores", () => {
         throw new Error("network");
       }) as typeof fetch),
     ).toEqual({ ok: false, reason: "unavailable" });
+  });
+});
+
+describe("RuneScape 3 hiscores", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const answer = (status: number, body = "") =>
+    (async () => new Response(body, { status })) as typeof fetch;
+  const settle = async <T>(p: Promise<T>) => {
+    await vi.runAllTimersAsync();
+    return p;
+  };
+
+  it("reads the overall line from the CSV", () => {
+    expect(parseRs3("1234,2898,5600000000\n10,99,200000000\n")).toEqual({
+      totalLevel: 2898,
+      totalXp: 5600000000,
+    });
+    expect(parseRs3("<html>busy</html>")).toBeNull();
+  });
+
+  it("tells a missing player from an outage", async () => {
+    expect(await settle(fetchRs3Hiscores("Nobody", answer(404)))).toEqual({
+      ok: false,
+      reason: "not_found",
+    });
+    expect(await settle(fetchRs3Hiscores("Nobody", answer(503)))).toEqual({
+      ok: false,
+      reason: "unavailable",
+    });
+  });
+
+  it("gives the link to save, and never looks up a name that can't exist", async () => {
+    expect(await settle(lookUpRunescape("rs3", " Iron_Man ", answer(200, "1,2898,56")))).toEqual({
+      ok: true,
+      link: {
+        provider: "rs3",
+        accountId: "iron man",
+        displayName: "Iron_Man",
+        details: { totalLevel: 2898, totalXp: 56 },
+      },
+    });
+    const never = vi.fn();
+    expect(await lookUpRunescape("osrs", "a/b", never)).toEqual({ ok: false, reason: "invalid" });
+    expect(never).not.toHaveBeenCalled();
   });
 });

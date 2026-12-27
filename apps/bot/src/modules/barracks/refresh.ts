@@ -1,8 +1,11 @@
-import { listLinksToRefresh, updateLinkDetails } from "@garrison/db";
+import {
+  fetchHiscores,
+  fetchRs3Hiscores,
+  listLinksToRefresh,
+  updateLinkDetails,
+} from "@garrison/db";
 import type { BotContext } from "../../commands/types.js";
 import { leagueStats, steamStats } from "./game-stats.js";
-import { fetchHiscores } from "./osrs.js";
-import { fetchRs3Hiscores } from "./rs3.js";
 
 const OSRS_REFRESH_MS = 6 * 3_600_000;
 /** Steam and League ranks change slowly; their APIs are rate-limited per key. */

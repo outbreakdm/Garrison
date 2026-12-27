@@ -33,14 +33,23 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state");
-  if (url.searchParams.get("error")) return fail("denied");
-
   let saved: { state?: unknown; verifier?: unknown; next?: unknown; purpose?: unknown } = {};
   try {
     saved = JSON.parse((await cookies()).get(OAUTH_COOKIE)?.value ?? "{}");
   } catch {
     return fail("state");
   }
+  // Linking games starts on the Account page, so it ends there too, whatever happened.
+  const games = (result: string) => {
+    const response = NextResponse.redirect(
+      new URL(`/account?tab=accounts&${result}`, env().APP_URL),
+      303,
+    );
+    response.cookies.delete(OAUTH_COOKIE);
+    return response;
+  };
+  const linking = saved.purpose === "connections";
+  if (url.searchParams.get("error")) return linking ? games("error=canceled") : fail("denied");
   if (
     !code ||
     !state ||
@@ -55,10 +64,10 @@ export async function GET(request: Request) {
   try {
     token = (await exchangeCode(code, saved.verifier)).access_token;
   } catch {
-    return fail("discord");
+    return linking ? games("error=discord") : fail("discord");
   }
   try {
-    if (saved.purpose === "connections") {
+    if (linking) {
       // Linking accounts: the Discord account that approved must be the one signed in.
       const [session, me] = await Promise.all([getSession(), fetchMe(token)]);
       if (!session || session.userId !== me.id) return fail("mismatch");
@@ -68,12 +77,7 @@ export async function GET(request: Request) {
         source: "discord" as const,
       }));
       await syncLinksFromSource(await getDb(), me.id, "discord", discordConnectionProviders, links);
-      const response = NextResponse.redirect(
-        new URL("/account?tab=accounts&linked=discord", env().APP_URL),
-        303,
-      );
-      response.cookies.delete(OAUTH_COOKIE);
-      return response;
+      return games(links.length ? "linked=discord" : "linked=discord-none");
     }
 
     const [me, guilds] = await Promise.all([fetchMe(token), fetchMyGuilds(token)]);
@@ -112,7 +116,7 @@ export async function GET(request: Request) {
     response.cookies.delete(OAUTH_COOKIE);
     return response;
   } catch {
-    return fail("discord");
+    return linking ? games("error=discord") : fail("discord");
   } finally {
     await revokeToken(token);
   }

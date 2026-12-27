@@ -26,7 +26,7 @@ packages/
 | Ledger        | Logs              | **Built** | `/logs`                                                                     |
 | Rally         | Looking for group | **Built** | `/lfg`                                                                      |
 | Ops           | Events            | **Built** | `/raid`                                                                     |
-| Barracks      | Members           | **Built** | `/link` `/unlink` `/roster`                                                 |
+| Barracks      | Members           | **Built** | `/link` `/roster`                                                 |
 | Ranks         | Leveling          | **Built** | `/rank` `/leaderboard`                                                      |
 | Insignia      | Role menus        | **Built** | (dashboard)                                                                 |
 | Herald        | Welcome           | **Built** | (dashboard)                                                                 |
@@ -101,11 +101,11 @@ After pulling this change, run `pnpm commands:deploy` once: `/lfg create` has a 
 
 ### Barracks
 
-- **Opt-in per server.** `/link` in a server shares your linked accounts with that server's roster; `/link share visible:false` hides them. Members can remove any link or stop sharing on their dashboard **Account** page.
-- **Verified, from Discord Connections:** `/link accounts` opens the Account page, where **Link from Discord Connections** imports the verified game accounts in Discord → Settings → Connections (Steam, Battle.net, Riot, Xbox, PlayStation, Epic, Bungie, Roblox). Only this flow asks Discord for `connections`; ordinary sign-in never does.
+- **Opt-in per server.** `/link` opens a private panel: your accounts, show or hide them in this server, add a RuneScape name, remove one. The dashboard's **Account** page does the same for every server at once.
+- **Verified, from Discord Connections:** **Add from Discord** on the Account page imports the verified game accounts in Discord → Settings → Connections (Steam, Battle.net, Riot, Xbox, PlayStation, Epic, Bungie, Roblox). Only this flow asks Discord for `connections`; ordinary sign-in never does.
 - **Verified, World of Warcraft:** Battle.net sign-in imports characters with level, class and realm. Turns on when `BNET_CLIENT_ID` and `BNET_CLIENT_SECRET` are set; register `APP_URL/auth/battlenet/callback` as the redirect.
-- **Claimed, Old School RuneScape:** `/link osrs name:Zezima` shows total and combat level from the public hiscores, refreshed every 6 h. OSRS can't prove ownership, so it's labeled claimed.
-- **Claimed, RuneScape 3:** `/link rs3 name:` shows total level from the public hiscores, refreshed every 6 h with OSRS.
+- **Claimed, Old School RuneScape:** a name added in `/link` or on the Account page shows total and combat level from the public hiscores, refreshed every 6 h. OSRS can't prove ownership, so it's labeled claimed.
+- **Claimed, RuneScape 3:** added the same way; shows total level from the public hiscores, refreshed every 6 h with OSRS.
 - **Roles from game stats (Pro):** on the dashboard's Barracks page, up to 10 rules like "OSRS total level 2000+ → @Maxed" (also OSRS combat level, RuneScape total level and WoW character level). Members get the role while an account they share with the server meets a rule and lose it when none does or they stop sharing; checked every 30 minutes and right after `/link`. Roles with admin or moderation powers are never given. Claimed accounts count, so these are for flair, not access.
 - **Steam and League stats:** for accounts linked through Discord Connections, the bot looks up Steam level and games owned (`STEAM_API_KEY`; games need a public profile) and the League solo queue rank of the Riot ID (`RIOT_API_KEY`), every 6 hours, so rules like "Steam level 50+" or "League Gold+" work. Signing in again keeps the stats. Riot development keys expire daily; a live bot needs Riot's production approval. Valorant ranks need Riot Sign-On approval and aren't built.
 - `/roster accounts [game]` lists what members shared; the dashboard's Barracks page shows the same with verified or claimed badges. No Discord or Battle.net token is ever stored.

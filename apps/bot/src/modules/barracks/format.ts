@@ -1,5 +1,5 @@
 import { type LinkProvider, linkProviders } from "@garrison/brand";
-import type { LinkedAccount } from "@garrison/db";
+import type { GroupableLink, LinkedAccount, LinkGroup } from "@garrison/db";
 import { safeText } from "../../lib/text.js";
 
 export const providerLabel = (p: string) => linkProviders[p as LinkProvider]?.label ?? p;
@@ -32,3 +32,18 @@ export function plainLink(l: LinkFacts, opts: { proof?: boolean } = {}) {
 
 /** One account, as a roster line: "OSRS · Zezima · total 2277 · combat 126 · claimed". */
 export const describeLink = (l: LinkFacts) => safeText(plainLink(l));
+
+/** "World of Warcraft Retail US" for characters together, else the game's name. */
+export const groupName = (g: Pick<LinkGroup<GroupableLink>, "provider" | "wow">) =>
+  g.wow ? `${providerLabel(g.provider)} ${g.wow.label}` : providerLabel(g.provider);
+
+/** A group as one line: characters from one Battle.net sign-in are counted, not listed. */
+export function describeGroup(g: LinkGroup<GroupableLink>) {
+  const [top, ...rest] = g.links;
+  if (!rest.length) return describeLink(top);
+  const { level, className } = top.details;
+  const facts = [level, className].filter((v) => typeof v === "number" || typeof v === "string");
+  return safeText(
+    `${groupName(g)} · ${g.links.length} characters · ${top.displayName}${facts.length ? `, ${facts.join(" ")}` : ""}`,
+  );
+}

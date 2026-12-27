@@ -400,9 +400,9 @@ export const HELP = {
     about:
       "Members share their game accounts with /link (verified from Discord Connections or Battle.net, or claimed for RuneScape). On Pro, roles follow game stats.",
     steps: [
-      "Members run /link in the server. On Pro, Game accounts → Roles: add rules like “OSRS total level 2000+ → @Maxed”.",
+      "Members run /link in the server, or share from their Account page on the website. On Pro, Game accounts → Roles: add rules like “OSRS total level 2000+ → @Maxed”.",
     ],
-    commands: ["/link", "/unlink", "/roster accounts"],
+    commands: ["/link", "/roster accounts"],
     modules: ["barracks"],
     keywords: "game accounts link steam battle.net riot osrs runescape roster",
   },

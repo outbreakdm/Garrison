@@ -171,7 +171,7 @@ export const rankcard: Command = {
       await interaction.reply(
         notice(
           style.fields.length
-            ? `This server's rank card reads your details from game accounts you share here. Link one with ${slash("link accounts")}.`
+            ? `This server's rank card reads your details from game accounts you share here. Link one with ${slash("link")}.`
             : "This server's rank cards have no details to fill in.",
           "intel",
         ),

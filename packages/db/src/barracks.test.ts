@@ -8,6 +8,7 @@ import {
   removeLink,
   removeProviderLinks,
   setRosterShare,
+  shareFromWebsite,
   syncLinksFromSource,
   updateLinkDetails,
   upsertLink,
@@ -141,5 +142,31 @@ describe("barracks, as garrison_web", () => {
   it("can't delete, or create shares on a member's behalf", async () => {
     await denied(db.delete(linkedAccounts));
     await denied(db.insert(rosterShares).values({ guildId: G, userId: "victim", username: "x" }));
+  });
+
+  it("turns sharing on from the website, only where Garrison is", async () => {
+    await setRosterShare(db, G, "u1", "taner", false);
+    expect(await getRoster(db, G)).toEqual([]);
+    expect(await shareFromWebsite(db, G, "u1", "taner")).toBe(true);
+    expect((await getRoster(db, G)).map((m) => m.userId)).toEqual(["u1"]);
+    expect(await shareFromWebsite(db, "991", "u1", "taner")).toBe(false);
+  });
+
+  it("removes one WoW version and region, and leaves the others", async () => {
+    for (const accountId of ["us:area-52:a", "us:area-52:b", "eu:draenor:c", "classic:us:x:d"])
+      await upsertLink(db, {
+        userId: "w1",
+        provider: "wow",
+        accountId,
+        displayName: accountId,
+        verified: true,
+        source: "battlenet",
+        details: { level: 1 },
+      });
+    expect(await removeProviderLinks(db, "w1", "wow", "us:")).toBe(2);
+    expect((await listLinks(db, "w1")).map((l) => l.accountId).sort()).toEqual([
+      "classic:us:x:d",
+      "eu:draenor:c",
+    ]);
   });
 });

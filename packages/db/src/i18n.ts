@@ -347,12 +347,6 @@ export const COMMAND_DESCRIPTIONS: Record<string, Omit<Phrase, "en">> = {
     de: "Verknüpfe deine Spielkonten und wähle, ob dieser Server sie zeigt.",
     fr: "Lier tes comptes de jeu et choisir s'ils s'affichent sur ce serveur.",
   },
-  unlink: {
-    es: "Quita una cuenta de juego vinculada.",
-    pt: "Remover uma conta de jogo vinculada.",
-    de: "Entferne ein verknüpftes Spielkonto.",
-    fr: "Retirer un compte de jeu lié.",
-  },
   roster: {
     es: "Tus personajes de raid, el roster de un equipo y las cuentas compartidas.",
     pt: "Seus personagens de raide, o roster de uma equipe e as contas compartilhadas.",

@@ -130,10 +130,11 @@ Each line below is: what to do → what should happen.
 
 ### 10. Game accounts
 
-- [ ] `/link osrs` with a real RuneScape name → shows total and combat level, marked claimed.
-- [ ] Account page → **Link from Discord Connections** imports Steam, Riot, Twitch and the rest.
+- [ ] `/link` → **Add Old School RuneScape** with a real name → the panel shows total and combat level, marked claimed.
+- [ ] Account page → **Add from Discord** imports Steam, Riot, Twitch and the rest.
 - [ ] Battle.net → WoW characters with level and class.
-- [ ] `/link share` on, `/roster accounts` → they show; off → they don't.
+- [ ] `/link` → **Show in this server**, `/roster accounts` → they show; **Hide** → they don't. The same from
+  Account → Game accounts → Who sees them.
 - [ ] Organized raid: `/raid create style:Organized team:Main raid` → the card asks Coming,
   Tentative, Late or Can't and lists the team under No reply yet. Coming with a roster
   character answers as it (its role); the dropdowns switch character or role; Can't leaves

@@ -9,7 +9,8 @@ import {
   applyButtons,
   decideApplicationButtons,
 } from "../modules/applications/service.js";
-import { link, roster, unlink } from "../modules/barracks/commands.js";
+import { roster } from "../modules/barracks/commands.js";
+import { link, linkButtons, linkModals, linkSelects } from "../modules/barracks/link-panel.js";
 import { accessCommand } from "../modules/dashboard/access-command.js";
 import { economyCommands, purchaseButtons } from "../modules/economy/commands.js";
 import { shopBuyButtons, shopForms, shopPickSelects } from "../modules/economy/panel-handlers.js";
@@ -59,7 +60,6 @@ export const commands: Command[] = [
   logs,
   qm,
   link,
-  unlink,
   roster,
   accessCommand,
   ticket,
@@ -91,6 +91,7 @@ export const buttons: ButtonHandler[] = [
   applyButtons,
   decideApplicationButtons,
   triviaButtons,
+  linkButtons,
 ];
 export const selects: SelectHandler[] = [
   roleMenuSelects,
@@ -98,6 +99,7 @@ export const selects: SelectHandler[] = [
   roomPicks,
   opsSelects,
   rallySelects,
+  linkSelects,
 ];
 export const modals: ModalHandler[] = [
   opsModals,
@@ -111,6 +113,7 @@ export const modals: ModalHandler[] = [
   roomForms,
   streamForms,
   giveawayForms,
+  linkModals,
 ];
 
 // Each command's description in Spanish, Portuguese, German and French: Discord shows members
