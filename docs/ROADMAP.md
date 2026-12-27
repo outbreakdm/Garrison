@@ -353,7 +353,7 @@ then updates **Status** and the **Log** before stopping.
 | — | Ticket inbox and analytics (2026-11-28): inbox, hold, dashboard replies, ratings, analytics | **Deployed** 2026-11-28 (migration 0104 applied); the owner updates the Guild Install permissions to `1547114508022` |
 | — | Vote rewards (2026-11-28): /vote, Top.gg and DBL webhooks, coins per vote, 10 AI supplies a vote (100 a month a server), opt-in reminders, server count | **Deployed** 2026-11-29 (migration 0105 applied); the list keys come after the listings |
 | S1–S6 | Staff support tools (2026-12-02): error log with reference codes, server and user lookup, system health, kill switches, banner, alerts, blocklist, notes, privacy tools | **Deployed** 2026-12-03 (migrations 0106–0112 applied; run 47210463939) |
-| — | Dashboard revamp (2026-12-26): every page redone (`docs/REVAMP_V3.md`), plus Workflows (`docs/WORKFLOWS.md`) | **Deployed** 2026-12-26 (migration 0114 applied, run 52011698892); the Workflows canvas followed the same day (run 52015316266); the Verification canvas in run 52024454580; the Welcome canvas in run 52027511845; the landing page and plan fixes are **committed, not deployed** |
+| — | Dashboard revamp (2026-12-26): every page redone (`docs/REVAMP_V3.md`), plus Workflows (`docs/WORKFLOWS.md`) | **Deployed** 2026-12-26 (migration 0114 applied, run 52011698892); the Workflows canvas followed the same day (run 52015316266); the Verification canvas in run 52024454580; the Welcome canvas in run 52027511845; the landing page and plan fixes in run 52045817086 |
 | — | Security review (2026-11-23): who can reach each page, action and route, and whether plans can be skipped | **Done**: no gaps found; a test now guards every entry point (not deployed: test only) |
 
 ## How plans work
@@ -2273,8 +2273,8 @@ Decided (2026-11-12, owner):
   Four presets, the card editor and a live preview beside the canvas, and everything saves as one
   change with one Undo (`saveWelcome` replaces the three old actions). Turning a card off keeps its
   wording. Checked in a local browser: presets, saving, undo, a Free server, phone, light, view-only.
-- 2026-12-26: The landing page now looks like the dashboard (dashboard only, no migration; not
-  deployed): the same font, neutral colors, white buttons and dotted canvas; the hero is the Welcome
+- 2026-12-26: The landing page now looks like the dashboard (`3300347`, dashboard only, no
+  migration; deployed in run 52045817086 and seen live): the same font, neutral colors, white buttons and dotted canvas; the hero is the Welcome
   page drawn with its own components (`components/HeroApp.tsx`); Workflows leads the features; all 24
   modules in the menu's groups; pricing uses the Plan page's cards plus the full comparison. The
   "live preview" clip is gone (it showed the old Welcome popup).
