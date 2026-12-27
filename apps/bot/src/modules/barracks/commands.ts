@@ -103,7 +103,7 @@ export const link: Command = {
     await ensureGuild(ctx, interaction.guild);
 
     if (sub === "accounts") {
-      const url = dashboardUrl("/account");
+      const url = dashboardUrl("/account?tab=accounts");
       await interaction.reply(
         notice(
           url

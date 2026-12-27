@@ -35,7 +35,7 @@ export function Topbar({ username, theme, back, guild, guilds = [], railed }: To
       <a className="topbar__help" href={brand.supportUrl} title="Garrison support server">
         Help
       </a>
-      <a className="topbar__user" href="/account" title="Your game accounts">
+      <a className="topbar__user" href="/account" title="Your account">
         <MemberAvatar name={username} src={null} />
         <span className="topbar__name">{username}</span>
       </a>

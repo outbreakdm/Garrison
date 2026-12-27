@@ -240,7 +240,8 @@ export default async function RallyPage({
           <h1>Groups and raids</h1>
           <p>Post groups, schedule raids, and watch the rosters fill.</p>
           <HowItWorks>
-            Members without Manage Server join on the <a href={`/play/${guild.id}`}>player page</a>.
+            Members without dashboard access join on the{" "}
+            <a href={`/play/${guild.id}`}>player page</a>.
           </HowItWorks>
         </div>
         <HeadStatus

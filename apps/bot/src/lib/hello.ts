@@ -57,7 +57,7 @@ export function helloCard(guildId: string, appUrl: string | undefined): Card {
     tone: "volt",
     title: HELLO_TITLE,
     status: "Ready in about 5 minutes",
-    lead: "Anyone with Manage Server can set it up",
+    lead: "The owner and administrators can set it up",
     blocks: [
       {
         text: "Garrison keeps this server safe and gives your members more to do: moderation, anti-raid, leveling, events, an economy, and an AI that builds channels and roles for you. Everything a server needs to stay safe is free.",

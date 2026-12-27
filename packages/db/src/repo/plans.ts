@@ -129,6 +129,8 @@ export interface AgencyPlan {
   source: "stripe" | "comp";
   note: string | null;
   stripeCustomerId: string | null;
+  stripeSubscriptionId: string | null;
+  stripeStatus: string | null;
   currentPeriodEnd: Date | null;
   cancelAtPeriodEnd: boolean;
   /** The servers in its seats, oldest first. */
@@ -145,6 +147,8 @@ export async function listAgencyPlans(db: Db, ownerId: string): Promise<AgencyPl
       source: planBundles.source,
       note: planBundles.note,
       stripeCustomerId: planBundles.stripeCustomerId,
+      stripeSubscriptionId: planBundles.stripeSubscriptionId,
+      stripeStatus: planBundles.stripeStatus,
       currentPeriodEnd: planBundles.currentPeriodEnd,
       cancelAtPeriodEnd: planBundles.cancelAtPeriodEnd,
     })

@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useSearchParams } from "next/navigation";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 /**
  * Page tabs (docs/LAYOUT_PROPOSAL.md §2): a module page with several jobs shows one at a time.
@@ -74,9 +74,19 @@ export function PageTabs({ tabs, label }: { tabs: TabDef[]; label: string }) {
     window.addEventListener("hashchange", open);
     return () => window.removeEventListener("hashchange", open);
   }, [ids.join(",")]);
+  // On a phone the tabs scroll sideways: bring the open one into view, without moving the page.
+  const bar = useRef<HTMLElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the open tab changes
+  useEffect(() => {
+    const nav = bar.current;
+    const tab = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !tab || nav.scrollWidth <= nav.clientWidth) return;
+    const from = tab.getBoundingClientRect().left - nav.getBoundingClientRect().left;
+    nav.scrollLeft += from - (nav.clientWidth - tab.offsetWidth) / 2;
+  }, [current]);
 
   return (
-    <nav className="page-tabs" aria-label={label}>
+    <nav className="page-tabs" aria-label={label} ref={bar}>
       {tabs.map((t) =>
         t.href ? (
           <a

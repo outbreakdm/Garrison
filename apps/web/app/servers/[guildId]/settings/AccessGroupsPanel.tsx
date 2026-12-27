@@ -296,7 +296,7 @@ export function AccessGroupsPanel({
                         </fieldset>
                         <fieldset className="card-col">
                           <legend className="field-label">
-                            Trusted with (Manage Server only, unless you tick them)
+                            Trusted with (administrators only, unless you tick them)
                           </legend>
                           {Object.entries(ACCESS_SWITCHES).map(([key, s]) => (
                             <label className="check" key={key}>
@@ -322,7 +322,7 @@ export function AccessGroupsPanel({
       ) : (
         <SettingEmpty>
           Give mods and helpers just what they need, like “Giveaway hosts” with Edit on Giveaways
-          and nothing else. Access, member pages and the plan always stay with Manage Server.
+          and nothing else. Access, member pages and the plan always stay with administrators.
         </SettingEmpty>
       )}
     </section>

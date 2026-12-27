@@ -57,8 +57,8 @@ export async function requireSession(next = "/servers") {
 }
 
 /**
- * What this user may do on this server's dashboard right now: everything as a manager (Manage
- * Server, or the owner), else what their grants and access groups give them (src/access.ts
+ * What this user may do on this server's dashboard right now: everything as a manager (the
+ * owner, or Administrator), else what their grants and access groups give them (src/access.ts
  * resolveAccess), else null. Asked of Discord live, membership included; fails closed. Throws
  * when Discord can't answer right now, so a rate limit never reads as "not yours".
  */

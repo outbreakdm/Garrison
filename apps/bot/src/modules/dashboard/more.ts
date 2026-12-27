@@ -138,7 +138,7 @@ export async function doModAction(
   if (action === "timeout" && !p.data.durationSeconds) return fail("Pick how long to time out.");
   if (action === "timeout" && (p.data.durationSeconds ?? 0) > MAX_TIMEOUT_SECONDS)
     return fail("Timeouts can last 28 days at most.");
-  // Manage Server opens the dashboard; the action itself needs what its slash command needs.
+  // Administrator, or shared access, opens the dashboard; the action itself needs what its slash command needs.
   if (member.id !== guild.ownerId && !member.permissions.has(moderatorPermission[action]))
     return fail(`You need ${PERMISSION_NAME[action]} in Discord to do that.`);
   const target = await guild.client.users.fetch(userId).catch(() => null);

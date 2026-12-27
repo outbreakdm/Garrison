@@ -88,7 +88,7 @@ import {
 /**
  * Works through requests the dashboard queued. Nothing from the row is
  * trusted: the payload is parsed again here, the requester must still have
- * Manage Server, and every Discord object must belong to the request's server.
+ * Administrator (or access a manager shared), and every Discord object must belong to the request's server.
  * Outcomes are short messages written here, never raw errors.
  */
 
@@ -202,7 +202,7 @@ const SELF_SERVICE = new Set([
 ]);
 
 /**
- * May this member still make this request? The owner and anyone with Manage Server may make
+ * May this member still make this request? The owner and anyone with Administrator may make
  * any. Someone a manager gave Editor access on the dashboard (by name, or through a role
  * they have now) may make the rest, never one that acts on members or the server's
  * structure (MANAGER_REQUEST_KINDS). Re-checked here: the dashboard's word isn't enough.
@@ -215,7 +215,7 @@ async function requester(
 ): Promise<GuildMember | null> {
   const member = await guild.members.fetch(userId).catch(() => null);
   if (!member) return null;
-  if (guild.ownerId === member.id || member.permissions.has(PermissionFlagsBits.ManageGuild))
+  if (guild.ownerId === member.id || member.permissions.has(PermissionFlagsBits.Administrator))
     return member;
   // Grants and access groups, read again: Edit on the request's area, and for a manager-only
   // request the switch a manager trusted their group with.
@@ -590,8 +590,8 @@ export async function runDashboardAction(
   if (!member)
     return fail(
       MANAGER_REQUEST_KINDS.has(action.kind)
-        ? "You no longer have Manage Server in this server."
-        : "You no longer have Manage Server or editor access in this server.",
+        ? "That needs Administrator in this server."
+        : "You no longer have Administrator or editor access in this server.",
     );
   switch (action.kind) {
     case "create_raid":

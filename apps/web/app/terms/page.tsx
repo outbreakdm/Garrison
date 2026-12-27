@@ -61,8 +61,9 @@ const sections: LegalSection[] = [
       <p>
         You sign in with your Discord account. You’re responsible for what happens through it, so
         keep it secure. Tell us at <Mail subject="Account security" /> if you think someone else
-        used it with Garrison. What you can manage in the dashboard follows your permissions in each
-        Discord server; if those change, your access changes too.
+        used it with Garrison. You can run a server’s dashboard if you own that server or have
+        Discord’s Administrator permission in it, or if someone who does has shared access with you.
+        If that changes, your access changes too.
       </p>
     ),
   },
@@ -146,8 +147,8 @@ const sections: LegalSection[] = [
           replacing them.
         </p>
         <p>
-          AI use is limited by daily credits on each plan, shown in the dashboard. Credits don’t
-          roll over and have no cash value.
+          AI use is limited by the monthly supplies on each plan, shown in the dashboard. Monthly
+          supplies don’t roll over. Supplies have no cash value.
         </p>
       </>
     ),
@@ -172,9 +173,11 @@ const sections: LegalSection[] = [
             payment method is charged, until you cancel.
           </li>
           <li>
-            <strong>Cancelling.</strong> Cancel any time from Manage billing on your server’s Plan
-            page. Your plan stays on until the end of the period you’ve paid for, then the server
-            returns to Free. Nothing you set up is deleted; features beyond Free stop working.
+            <strong>Cancelling.</strong> Cancel any time under Billing on{" "}
+            <Link href="/account?tab=billing">your account</Link>, even if you no longer run the
+            server, or from Manage billing on the server’s Plan page. Your plan stays on until the
+            end of the period you’ve paid for, then the server returns to Free. Nothing you set up
+            is deleted; features beyond Free stop working.
           </li>
           <li>
             <strong>Price changes.</strong> If a price changes, we’ll tell you before your next
@@ -233,8 +236,9 @@ const sections: LegalSection[] = [
       <>
         <p>
           You can stop using Garrison at any time by removing it from your servers and cancelling
-          any plan. You can ask us to delete your data as described in our{" "}
-          <Link href="/privacy">Privacy Policy</Link>.
+          any plan. You can erase your data from <Link href="/account?tab=data">your account</Link>,
+          or ask us to, as described in our <Link href="/privacy">Privacy Policy</Link>. Erasing
+          your data doesn’t cancel a plan; cancel it first.
         </p>
         <p>
           We may suspend or end your access, or Garrison’s use in a server, if you break these

@@ -23,7 +23,7 @@ import { isSnowflake } from "@/lib/security";
 import { checkGuildAccess } from "@/lib/session";
 
 /**
- * Access groups, managed by managers only (Manage Server, checked live): make a group, choose
+ * Access groups, managed by managers only (owner or Administrator, checked live): make a group, choose
  * its areas and switches, add or remove its people and roles, delete it. Each change saves the
  * whole list through applySettingsChange, so it's in Settings history with Undo (managers only).
  */

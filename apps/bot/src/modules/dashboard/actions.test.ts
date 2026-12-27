@@ -32,7 +32,7 @@ const ADMIN2 = "980000000000000012";
 const OWNER = "980000000000000013";
 /** Has Manage Server and nothing else. */
 const MANAGER_ONLY = "980000000000000014";
-/** No Manage Server; holds the role a manager gave editor access on the dashboard. */
+/** Not an administrator; holds the role a manager gave editor access on the dashboard. */
 const EDITOR = "980000000000000015";
 const EDITORS_ROLE = "980000000000000016";
 
@@ -155,7 +155,7 @@ describe("dashboard actions, run by the bot", () => {
     await exec("INSERT INTO platform_staff (user_id) VALUES ('980000000000000099')");
     await as("garrison_bot");
     const staff = await run("980000000000000099", { kind: "staff_health", payload: {} });
-    expect(staff?.message ?? "").not.toMatch(/staff|Manage Server/);
+    expect(staff?.message ?? "").not.toMatch(/staff|Administrator/);
   });
 
   it("refuses a request in an area staff paused, and runs it again once resumed", async () => {
@@ -173,11 +173,11 @@ describe("dashboard actions, run by the bot", () => {
     }
   });
 
-  it("refuses someone who no longer has Manage Server", async () => {
+  it("refuses someone who no longer has Administrator", async () => {
     const before = sent.length;
     const row = await run(NOBODY, raid(CH, "Onyxia"));
     expect(row).toMatchObject({ status: "failed" });
-    expect(row?.message).toMatch(/Manage Server/);
+    expect(row?.message).toMatch(/Administrator/);
     expect(sent.length).toBe(before);
   });
 
@@ -387,7 +387,39 @@ describe("dashboard actions, run by the bot", () => {
     ).toMatchObject({ status: "failed" });
   });
 
+  it("doesn't take Manage Server alone for an administrator", async () => {
+    const before = sent.length;
+    const row = await run(MANAGER_ONLY, raid(CH, "Not an admin"));
+    expect(row).toMatchObject({
+      status: "failed",
+      message: expect.stringMatching(/Administrator/),
+    });
+    expect(sent.length).toBe(before);
+  });
+
   it("holds a moderator to the permission the action needs", async () => {
+    // Trusted with moderation through an access group, but can't kick in Discord.
+    const share = async (groups: unknown[]) => {
+      await as("garrison_web");
+      expect(
+        await applySettingsChange(ctx.db, {
+          guildId: G,
+          module: "access",
+          patch: { groups } as never,
+          userId: OWNER,
+          username: "owner",
+        }),
+      ).toMatchObject({ ok: true });
+    };
+    await share([
+      {
+        id: "mods01",
+        name: "Mods",
+        areas: { watch: "edit" },
+        switches: ["moderate"],
+        members: [{ kind: "user", id: MANAGER_ONLY, name: "mod" }],
+      },
+    ]);
     const row = await run(MANAGER_ONLY, {
       kind: "mod_action",
       payload: {
@@ -402,6 +434,7 @@ describe("dashboard actions, run by the bot", () => {
       status: "failed",
       message: "You need Kick Members in Discord to do that.",
     });
+    await share([]);
     const noLength = await run(ADMIN, {
       kind: "mod_action",
       payload: {
@@ -508,7 +541,7 @@ describe("dashboard actions from someone with editor access", () => {
     });
     expect(locked).toMatchObject({
       status: "failed",
-      message: expect.stringMatching(/Manage Server/),
+      message: expect.stringMatching(/Administrator/),
     });
     await as("garrison_web");
     await applySettingsChange(ctx.db, {

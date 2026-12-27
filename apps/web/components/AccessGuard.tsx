@@ -53,7 +53,7 @@ export function AccessGuard({
     };
     const why = !canEdit
       ? "You can view this page, not change it."
-      : "Needs Manage Server in Discord.";
+      : "Needs Administrator in Discord.";
 
     const lockAll = () => {
       for (const form of main.querySelectorAll("form")) {

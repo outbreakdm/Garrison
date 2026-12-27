@@ -3,7 +3,7 @@ import { getActiveGuild, getEconomy, getMemberPages, getRanksSettings } from "@g
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { getDb } from "./db";
-import { isGuildMember } from "./discord";
+import { isGuildMember, memberNow } from "./discord";
 import { isSnowflake } from "./security";
 import { getSession, requireSession } from "./session";
 
@@ -19,10 +19,11 @@ export const memberSpace = cache(async (guildId: string) => {
   const db = await getDb();
   const guild = await getActiveGuild(db, guildId);
   if (!guild || !(await isGuildMember(guild.id, session.userId))) notFound();
-  const [pages, ranks, economy] = await Promise.all([
+  const [pages, ranks, economy, now] = await Promise.all([
     getMemberPages(db, guild.id),
     getRanksSettings(db, guild.id),
     getEconomy(db, guild.id),
+    memberNow(guild.id, session.userId).catch(() => null),
   ]);
   return {
     session,
@@ -36,7 +37,7 @@ export const memberSpace = cache(async (guildId: string) => {
       record: pages.showRecord,
       wallet: economy.enabled,
     },
-    manager: session.manageableGuildIds.includes(guild.id),
+    manager: now?.manage ?? false,
   };
 });
 

@@ -202,14 +202,14 @@ export function AccessPanel({
         </SettingRows>
       ) : (
         <SettingEmpty>
-          Nobody else yet. Anyone with Manage Server already runs this dashboard; give others a way
-          in as a viewer or an editor.
+          Nobody else yet. The owner and administrators already run this dashboard; give others a
+          way in as a viewer or an editor.
         </SettingEmpty>
       )}
       <HowItWorks>
         Viewers see every page, logs, cases and tickets included, and change nothing. Editors change
         settings and post, including which roles Garrison hands out. Moderation, backups, the plan
-        and this list stay with Manage Server.
+        and this list stay with administrators.
       </HowItWorks>
     </section>
   );

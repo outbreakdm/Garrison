@@ -1,7 +1,6 @@
 /** Discord permission math, mirrored from Discord's rules. Pure, so it's testable. */
 
 export const ADMINISTRATOR = 1n << 3n;
-export const MANAGE_GUILD = 1n << 5n;
 
 export interface GuildSnapshot {
   ownerId: string;
@@ -22,8 +21,13 @@ export function memberPermissions(
   return perms;
 }
 
-/** Dashboard access rule: Manage Server or Administrator. */
-export const canManage = (perms: bigint) => (perms & (ADMINISTRATOR | MANAGE_GUILD)) !== 0n;
+/**
+ * Who runs a server's dashboard: its owner (memberPermissions gives them everything) and anyone
+ * with Administrator. Manage Server alone isn't enough (since 2026-12-26): a manager can still
+ * share the dashboard with them under Settings → Access. The bot holds dashboard requests to the
+ * same rule (apps/bot dashboard/actions.ts `requester`).
+ */
+export const canManage = (perms: bigint) => (perms & ADMINISTRATOR) !== 0n;
 
 /**
  * Permissions that let one account wreck a server (same set as the bot's

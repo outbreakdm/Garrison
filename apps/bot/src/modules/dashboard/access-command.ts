@@ -32,14 +32,14 @@ export const accessCommand: Command = {
     const member = interaction.member;
     if (
       interaction.guild.ownerId === member.id ||
-      member.permissions.has(PermissionFlagsBits.ManageGuild)
+      member.permissions.has(PermissionFlagsBits.Administrator)
     ) {
       await reply({
         tone: "go",
         status: "Full access",
         blocks: [
           {
-            text: "You have Manage Server, so the whole dashboard is yours, including who else gets in.",
+            text: "You own this server or have Administrator, so the whole dashboard is yours, including who else gets in.",
           },
         ],
         actions: open,
@@ -54,7 +54,7 @@ export const accessCommand: Command = {
         status: "No access",
         blocks: [
           {
-            text: "Someone with Manage Server can give it to you on the dashboard, under Settings → Access.",
+            text: "The owner or an administrator can give it to you on the dashboard, under Settings → Access.",
           },
         ],
       });

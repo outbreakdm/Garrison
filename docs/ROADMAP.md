@@ -2285,7 +2285,16 @@ Decided (2026-11-12, owner):
   Stripe's identity check and Public details (`docs/RELEASE.md`).
 - 2026-12-26: Polish sweep of every page (desktop and phone): the menu now brings the current page
   into view above Settings and Help, and ticket analytics' staff card has its padding.
-- 2026-12-26: The server list (`/servers`) redone (dashboard only, no migration; not deployed): your
+- 2026-12-26: The server list (`/servers`) redone (`151cffd`, dashboard only, no migration; deployed in
+  run 52059179660 and seen live): your
   servers are cards with the plan, messages this week, a 14-day trend and a lockdown warning
   (`listServerPulse`); shared servers, ones you're in and ones to add are slim rows; one search
   narrows the whole page (`components/ServerFilter.tsx`). "Upgrade to Pro" skips servers on Pro.
+- 2026-12-26: Who runs a server, and your own account (dashboard + bot, migration `0115`; not
+  deployed). Running a dashboard takes ownership or **Administrator**: Manage Server alone no longer
+  does, unless access is shared under Settings > Access. `/servers`, Account and the member pages ask
+  Discord what someone is now (`standingsIn`) instead of trusting the list from sign-in. Account has
+  Profile, Game accounts, Servers, Billing and Privacy: whoever pays can manage or cancel a plan even
+  after losing the server, free a seat, and see packs they bought; sign out one browser; turn off
+  vote reminders; forget a birthday; erase deletes links outright. Ended sign-ins are now pruned, as
+  the Privacy Policy says. Terms, Privacy and Refunds updated to match.

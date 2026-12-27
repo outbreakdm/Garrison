@@ -58,9 +58,9 @@ const sections: LegalSection[] = [
       <>
         <p>
           Renewal payments, monthly or yearly, aren’t refunded. To avoid the next charge, cancel
-          before your renewal date from Manage billing on your server’s{" "}
-          <Link href="/servers">Plan page</Link>. Your plan stays on until the end of the period
-          you’ve paid for.
+          before your renewal date under Billing on{" "}
+          <Link href="/account?tab=billing">your account</Link>. Your plan stays on until the end of
+          the period you’ve paid for.
         </p>
         <p>
           If you switch between monthly and yearly, Stripe adjusts the charge for the time left on

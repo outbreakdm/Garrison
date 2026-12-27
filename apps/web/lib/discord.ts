@@ -227,7 +227,9 @@ const accessReads = new Map<string, Shared<MemberNow | null>>();
 
 /** What Discord says about a member right now: whether they can manage, and their roles. */
 export interface MemberNow {
+  /** The owner, or Administrator: runs the dashboard. */
   manage: boolean;
+  owner: boolean;
   roleIds: string[];
   /** As this server shows them: nickname, else display name, else username. */
   name?: string;
@@ -256,7 +258,7 @@ function memberAvatar(guildId: string, userId: string, m: RawMemberNow) {
 
 /**
  * This user in this server, right now: asked of Discord with the bot token, not taken from
- * the login snapshot, so losing Manage Server (or a role someone gave access to, or leaving)
+ * the login snapshot, so losing Administrator (or a role someone gave access to, or leaving)
  * locks them out within READ_TTL_MS (30 s). Null when they aren't a member, and on any
  * error: it fails closed.
  */
@@ -277,6 +279,7 @@ export function memberNow(guildId: string, userId: string): Promise<MemberNow | 
       const roleIds = Array.isArray(member.roles) ? member.roles.map(String) : [];
       return {
         manage: canManage(memberPermissions(snapshot, userId, roleIds)),
+        owner: guild.owner_id === userId,
         roleIds,
         name: member.nick || member.user?.global_name || member.user?.username,
         avatar: memberAvatar(guildId, userId, member),
@@ -685,6 +688,28 @@ export async function isGuildMember(guildId: string, userId: string): Promise<bo
     return true;
   } catch {
     return false;
+  }
+}
+
+const userReads = new Map<string, Shared<RawUser>>();
+
+/**
+ * A person's own Discord profile (name, @username, picture), for their account page. Asked of
+ * Discord when the page opens, never stored. Null when Discord doesn't answer.
+ */
+export async function discordProfile(userId: string) {
+  if (!SNOWFLAKE.test(userId)) return null;
+  try {
+    const u = await shared(userReads, userId, () =>
+      discord<RawUser>(`/users/${userId}`, botAuth()),
+    );
+    return {
+      name: u.global_name || u.username,
+      username: u.username,
+      avatar: memberAvatar("", userId, { roles: [], user: u }),
+    };
+  } catch {
+    return null;
   }
 }
 

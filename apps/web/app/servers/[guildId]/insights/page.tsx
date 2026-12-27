@@ -98,7 +98,7 @@ export default async function InsightsPage({
           names, nothing they can change, and no way into the dashboard.
         </p>
         {role !== "manager" ? (
-          <p className="g-help">Only someone with Manage Server can share Insights.</p>
+          <p className="g-help">Only an administrator can share Insights.</p>
         ) : shareUrl ? (
           <>
             <div className="share-panel__link">

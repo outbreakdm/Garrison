@@ -88,13 +88,14 @@ describe("memberPermissions", () => {
       { id: "admins", permissions: (1n << 3n).toString() },
     ],
   };
-  it("grants access for Manage Server or Administrator", () => {
-    expect(canManage(memberPermissions(guild, "u", ["mods"]))).toBe(true);
+  it("grants access to the owner and Administrator", () => {
     expect(canManage(memberPermissions(guild, "u", ["admins"]))).toBe(true);
     expect(canManage(memberPermissions(guild, "owner", []))).toBe(true);
   });
   it("denies everyone else, including unknown roles", () => {
     expect(canManage(memberPermissions(guild, "u", []))).toBe(false);
+    // Manage Server alone doesn't run the dashboard: an administrator can share it.
+    expect(canManage(memberPermissions(guild, "u", ["mods"]))).toBe(false);
     expect(canManage(memberPermissions(guild, "u", ["deleted-role"]))).toBe(false);
   });
 });

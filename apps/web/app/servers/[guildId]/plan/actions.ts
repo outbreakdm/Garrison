@@ -19,7 +19,7 @@ import {
   type PaidTier,
   packCents,
   packsReady,
-  portalConfiguration,
+  portalUrl,
   priceId,
   stripe,
 } from "@/lib/billing";
@@ -221,19 +221,8 @@ export async function portalAction(form: FormData) {
         ? details.stripeCustomerId
         : null;
   if (!customer) redirect(`${back}?done=not_payer`);
-  let url: string | null = null;
-  try {
-    // This plan's own portal: it switches monthly and yearly within the plan only.
-    const configuration = await portalConfiguration(tier);
-    const portal = await stripe().billingPortal.sessions.create({
-      customer,
-      return_url: `${env().APP_URL}${back}`,
-      ...(configuration ? { configuration } : {}),
-    });
-    url = portal.url;
-  } catch (e) {
-    console.error("Stripe portal refused:", e instanceof Error ? e.message : e);
-  }
+  // This plan's own portal: it switches monthly and yearly within the plan only.
+  const url = await portalUrl({ customer, tier, returnUrl: `${env().APP_URL}${back}` });
   if (!url) redirect(`${back}?done=portal_failed`);
   redirect(url);
 }

@@ -30,8 +30,8 @@ export default async function LoginPage({
         <Logo />
         <h1>Sign in to your servers</h1>
         <p className="muted">
-          Garrison asks Discord for your name and server list, then forgets the Discord token.
-          You'll see servers where you have Manage Server.
+          Garrison asks Discord for your name and server list, then forgets the Discord token. You
+          can run servers you own or are an administrator of, and open any shared with you.
         </p>
         {error ? <div className="notice">{error}</div> : null}
         {erased ? (

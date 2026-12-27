@@ -153,7 +153,7 @@ function AccessNote({
       <span className="g-badge">{role === "viewer" ? "Viewer" : "Editor"}</span>
       {role === "viewer"
         ? "You can see everything on this server's dashboard. Changes are up to its managers and editors."
-        : "You can change settings and post. Moderation, backups, the plan and who has access stay with people who have Manage Server."}
+        : "You can change settings and post. Moderation, backups, the plan and who has access stay with its administrators."}
       {access?.groups.length ? ` Also in ${access.groups.join(", ")}.` : ""}
     </p>
   );

@@ -69,7 +69,7 @@ export async function GET(request: Request) {
       }));
       await syncLinksFromSource(await getDb(), me.id, "discord", discordConnectionProviders, links);
       const response = NextResponse.redirect(
-        new URL("/account?linked=discord", env().APP_URL),
+        new URL("/account?tab=accounts&linked=discord", env().APP_URL),
         303,
       );
       response.cookies.delete(OAUTH_COOKIE);

@@ -99,6 +99,49 @@ export function portalConfiguration(tier: PaidTier): Promise<string | undefined>
   return portalConfigs.then((found) => found[tier]);
 }
 
+/**
+ * Open Stripe's customer portal for a plan (card, invoices, monthly or yearly, cancel), or null
+ * when Stripe refuses. With `cancel`, it opens straight on canceling that subscription; if
+ * Stripe won't (already canceled, say), on the portal's front page instead. The caller must have
+ * checked that the signed-in person is the one who pays.
+ */
+export async function portalUrl(o: {
+  customer: string;
+  tier: PaidTier;
+  returnUrl: string;
+  cancel?: string | null;
+}): Promise<string | null> {
+  const open = async (cancel: string | null) => {
+    const configuration = await portalConfiguration(o.tier);
+    const portal = await stripe().billingPortal.sessions.create({
+      customer: o.customer,
+      return_url: o.returnUrl,
+      ...(configuration ? { configuration } : {}),
+      ...(cancel
+        ? {
+            flow_data: {
+              type: "subscription_cancel" as const,
+              subscription_cancel: { subscription: cancel },
+              after_completion: {
+                type: "redirect" as const,
+                redirect: { return_url: o.returnUrl },
+              },
+            },
+          }
+        : {}),
+    });
+    return portal.url;
+  };
+  for (const cancel of o.cancel ? [o.cancel, null] : [null]) {
+    try {
+      return await open(cancel);
+    } catch (e) {
+      console.error("Stripe portal refused:", e instanceof Error ? e.message : e);
+    }
+  }
+  return null;
+}
+
 /** Check a webhook's signature (Web Crypto, as Workers need) and parse the event. */
 export async function verifyEvent(body: string, signature: string | null): Promise<Stripe.Event> {
   const secret = read("STRIPE_WEBHOOK_SECRET");

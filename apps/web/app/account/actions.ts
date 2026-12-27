@@ -3,15 +3,20 @@
 import {
   cleanRankDetails,
   eraseMyData,
+  forgetBirthday,
   listAgencyPlans,
+  listPlansIPay,
+  releaseSeat,
   removeLink,
   saveRankDetails,
   setRosterShare,
+  setVoteReminders,
   signOutElsewhere,
+  signOutOne,
 } from "@garrison/db";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { billingReady, portalConfiguration, stripe } from "@/lib/billing";
+import { billingReady, portalUrl } from "@/lib/billing";
 import { getDb } from "@/lib/db";
 import { env } from "@/lib/env";
 import { rankDetailsForms } from "@/lib/rank-details";
@@ -33,9 +38,9 @@ async function me() {
 export async function removeAccountLink(form: FormData) {
   const session = await me();
   const id = String(form.get("linkId") ?? "");
-  if (!/^[0-9a-f-]{36}$/.test(id)) redirect("/account?error=invalid");
+  if (!/^[0-9a-f-]{36}$/.test(id)) redirect("/account?tab=accounts&error=invalid");
   const removed = await removeLink(await getDb(), session.userId, id);
-  redirect(removed ? "/account?removed=1" : "/account?error=invalid");
+  redirect(`/account?tab=accounts&${removed ? "removed=1" : "error=invalid"}`);
 }
 
 export async function stopSharing(form: FormData) {
@@ -73,8 +78,32 @@ export async function signOutOthers() {
   redirect("/account?tab=data&signedout=others");
 }
 
+/** End one other sign-in, named by its key (repo/account.ts signInKey). */
+export async function signOutBrowser(form: FormData) {
+  const session = await me();
+  const done = await signOutOne(await getDb(), session.userId, String(form.get("key") ?? ""));
+  redirect(`/account?tab=data&${done ? "signedout=one" : "error=invalid"}`);
+}
+
+/** Vote reminder DMs on or off: the same choice as the button on /vote. */
+export async function voteReminders(form: FormData) {
+  const session = await me();
+  const on = form.get("on") === "1";
+  const done = await setVoteReminders(await getDb(), session.userId, on);
+  redirect(`/account?${done ? `reminders=${on ? "on" : "off"}` : "error=invalid"}`);
+}
+
+/** Forget the birthday they saved in one server, as /birthday remove does. */
+export async function removeBirthday(form: FormData) {
+  const session = await me();
+  const guildId = String(form.get("guildId") ?? "");
+  const done =
+    isSnowflake(guildId) && (await forgetBirthday(await getDb(), session.userId, guildId));
+  redirect(`/account?${done ? "birthday=removed" : "error=invalid"}`);
+}
+
 /**
- * Erase what the person controls: links (wiped, not just hidden), shares, rank card details,
+ * Erase what the person controls: links (deleted, not just hidden), shares, rank card details,
  * and every sign-in, this one included. Asked twice on the page ("Erase…", then "Yes, erase
  * it"); the form also has to carry the word, so a stray POST can't do it.
  */
@@ -86,25 +115,40 @@ export async function eraseMine(form: FormData) {
   redirect("/login?done=erased");
 }
 
-/** Stripe's billing portal for an Agency plan this person pays for. */
-export async function agencyBilling() {
+const BILLING = "/account?tab=billing";
+
+/**
+ * Stripe's billing portal for a plan this person pays for: a server's Pro (guildId) or their
+ * Agency plan. `op=cancel` opens straight on canceling. Whoever pays can always get here, even
+ * after losing the server's dashboard or Garrison leaving it: the plan is found by its payer,
+ * never by access to the server.
+ */
+export async function manageBilling(form: FormData) {
   const session = await me();
-  if (!billingReady()) redirect("/account?tab=billing&error=billing");
-  const plan = (await listAgencyPlans(await getDb(), session.userId)).find(
-    (a) => a.source === "stripe" && a.stripeCustomerId,
-  );
-  if (!plan?.stripeCustomerId) redirect("/account?tab=billing&error=invalid");
-  let url: string | null = null;
-  try {
-    const configuration = await portalConfiguration("agency");
-    const portal = await stripe().billingPortal.sessions.create({
-      customer: plan.stripeCustomerId,
-      return_url: `${env().APP_URL}/account?tab=billing`,
-      ...(configuration ? { configuration } : {}),
-    });
-    url = portal.url;
-  } catch (e) {
-    console.error("Stripe portal refused:", e instanceof Error ? e.message : e);
-  }
-  redirect(url ?? "/account?tab=billing&error=billing");
+  if (!billingReady()) redirect(`${BILLING}&error=billing`);
+  const db = await getDb();
+  const guildId = String(form.get("guildId") ?? "");
+  const plan = guildId
+    ? (await listPlansIPay(db, session.userId)).find((p) => p.guildId === guildId)
+    : (await listAgencyPlans(db, session.userId)).find((a) => a.source === "stripe");
+  if (!plan?.stripeCustomerId) redirect(`${BILLING}&error=invalid`);
+  const url = await portalUrl({
+    customer: plan.stripeCustomerId,
+    tier: guildId ? "pro" : "agency",
+    returnUrl: `${env().APP_URL}${BILLING}`,
+    cancel: form.get("op") === "cancel" ? plan.stripeSubscriptionId : null,
+  });
+  redirect(url ?? `${BILLING}&error=billing`);
+}
+
+/**
+ * Free a seat of their own Agency plan, for a server they may no longer run. The database
+ * checks the plan is theirs.
+ */
+export async function freeSeat(form: FormData) {
+  const session = await me();
+  const guildId = String(form.get("guildId") ?? "");
+  if (!isSnowflake(guildId)) redirect(`${BILLING}&error=invalid`);
+  const done = await releaseSeat(await getDb(), session.userId, guildId);
+  redirect(`${BILLING}&${done === "free" ? "seat=free" : "error=invalid"}`);
 }

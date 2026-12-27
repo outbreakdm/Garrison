@@ -477,7 +477,7 @@ export default async function EconomyPage({
                   )}
                 </>
               ) : (
-                <p className="g-help">Only someone with Manage Server can give or take.</p>
+                <p className="g-help">Only an administrator can give or take.</p>
               )}
             </section>
           }

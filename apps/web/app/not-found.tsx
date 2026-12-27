@@ -10,7 +10,7 @@ export default function NotFound() {
         <Art slot="not-found" className="card-banner" decorative eager />
         <Logo />
         <h1>Nothing here</h1>
-        <p className="muted">This page doesn't exist, or you don't have Manage Server there.</p>
+        <p className="muted">This page doesn't exist, or you don't have access to it.</p>
         <a className="g-btn g-btn--secondary" href="/servers">
           Back to your servers
         </a>

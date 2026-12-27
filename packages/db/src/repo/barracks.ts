@@ -10,7 +10,8 @@ import {
 
 /**
  * A removed link keeps only its account ID and dates (re-linking brings it back): the name
- * and details shown on rosters and rank cards are wiped when it's removed.
+ * and details shown on rosters and rank cards are wiped when it's removed. The ID stays so linking again isn't a new link (workflows pay for
+ * those once); "Erase your data" deletes the row (account.ts eraseMyData).
  */
 const FORGET = () => ({ removedAt: new Date(), displayName: "", details: {} });
 

@@ -4748,7 +4748,7 @@ form[data-locked] .seg__opt:has(input:disabled) {
 .account [data-tab-panel].accounts-layout {
   display: grid;
 }
-.account-foot {
+.account .account-foot {
   max-width: none;
   margin: 0;
   padding: var(--space-3) var(--space-4);
@@ -4783,6 +4783,24 @@ form[data-locked] .seg__opt:has(input:disabled) {
 .acct-signin__dot.is-here {
   background: var(--go);
   box-shadow: none;
+}
+/* A plan's two billing buttons, a pack's row (no icon), and the plain facts under them. */
+.acct-billing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.game-row.acct-pack {
+  grid-template-columns: minmax(0, 1fr) auto;
+  font-variant-numeric: tabular-nums;
+}
+.acct-points {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 72ch;
+  margin: 0;
+  padding-left: 20px;
+  line-height: 21px;
 }
 .acct-kept {
   min-width: 560px;

@@ -16,7 +16,7 @@ import { checkGuildAccess } from "@/lib/session";
 
 /**
  * Who else may use this server's dashboard: give a person or a role Viewer or Editor access,
- * change it, or take it away. Managers only (Manage Server, checked live). Each change saves
+ * change it, or take it away. Managers only (owner or Administrator, checked live). Each change saves
  * the whole list through applySettingsChange, so it's in Settings history with Undo, and a
  * manager is the only one who can undo it (settings/actions undoChange).
  */

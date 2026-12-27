@@ -9,7 +9,10 @@ import { safeEqual } from "@/lib/security";
 import { getSession, OAUTH_COOKIE } from "@/lib/session";
 
 function back(result: string) {
-  const response = NextResponse.redirect(new URL(`/account?${result}`, env().APP_URL), 303);
+  const response = NextResponse.redirect(
+    new URL(`/account?tab=accounts&${result}`, env().APP_URL),
+    303,
+  );
   response.cookies.delete(OAUTH_COOKIE);
   return response;
 }

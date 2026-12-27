@@ -14,7 +14,7 @@ import { unpackPrompt } from "@/lib/build-prompt";
 import { getDb } from "@/lib/db";
 import { env } from "@/lib/env";
 import { BUILD_COOKIE, requireSession } from "@/lib/session";
-import { listSharedGuilds } from "@/lib/shared-servers";
+import { listSharedGuilds, type Standing, standingsIn } from "@/lib/shared-servers";
 import { currentTheme } from "@/lib/theme";
 
 export const metadata: Metadata = { title: "Servers" };
@@ -54,12 +54,15 @@ function GuildIcon({ guild }: { guild: ListedGuild }) {
 function ServerCard({
   guild,
   pulse,
+  standing,
   href,
   action,
   route,
 }: {
   guild: ListedGuild;
+  /** Missing when Discord couldn't confirm they run it just now. */
   pulse?: ServerPulse;
+  standing?: Standing;
   href: string;
   action?: string;
   /** The link is a route that redirects, not a page: a plain link. */
@@ -82,13 +85,22 @@ function ServerCard({
           {pulse?.lockedDown ? (
             <span className="srv-card__lock">Locked down</span>
           ) : (
-            <span className="srv-card__plan">{pulse?.plan === "pro" ? "Pro" : "Free plan"}</span>
+            <span className="srv-card__plan">
+              {[
+                standing === "owner" ? "Owner" : standing === "admin" ? "Administrator" : null,
+                pulse ? (pulse.plan === "pro" ? "Pro" : "Free plan") : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
           )}
         </span>
         {action ? null : <span className="cue" aria-hidden="true" />}
       </span>
       <span className="srv-card__pulse">
-        {week ? (
+        {!pulse ? (
+          <span>Discord isn't answering right now</span>
+        ) : week ? (
           <span>
             <strong>{week.toLocaleString("en-US")}</strong> {week === 1 ? "message" : "messages"}{" "}
             this week
@@ -96,7 +108,9 @@ function ServerCard({
         ) : (
           <span>No messages this week</span>
         )}
-        <Sparkline values={pulse?.messages ?? []} label="Messages over the last 14 days" />
+        {pulse ? (
+          <Sparkline values={pulse.messages} label="Messages over the last 14 days" />
+        ) : null}
       </span>
       {action ? (
         <span className="srv-card__go">
@@ -171,21 +185,30 @@ export default async function ServersPage({
   const known: ListedGuild[] = session.manageableGuilds.length
     ? session.manageableGuilds
     : withGarrison.map((g) => ({ id: g.id, name: g.name, icon: null }));
-  const installed = known.filter((g) => active.has(g.id));
+  // The list is from sign-in, up to a week old: who still runs what is asked of Discord now, so
+  // someone who lost Administrator doesn't see a server's plan and numbers here.
+  const standing = await standingsIn([...active], session.userId);
+  const stands = (id: string) => standing.get(id) ?? "unknown";
+  const installed = known.filter(
+    (g) => active.has(g.id) && ["owner", "admin", "unknown"].includes(stands(g.id)),
+  );
   const available = known.filter((g) => !active.has(g.id));
   const clientId = env().DISCORD_CLIENT_ID;
   const [pulses, shared, jar, joined] = await Promise.all([
     listServerPulse(
       db,
+      installed.filter((g) => stands(g.id) !== "unknown").map((g) => g.id),
+    ),
+    listSharedGuilds(
+      session,
       installed.map((g) => g.id),
     ),
-    listSharedGuilds(session),
     cookies(),
     // Every server with Garrison they're in (Discord's list at sign-in): their own space there.
     listActiveGuilds(db, session.memberGuildIds),
   ]);
-  const elsewhere = new Set([...known.map((g) => g.id), ...shared.map((g) => g.id)]);
-  const memberOf = joined.filter((g) => !elsewhere.has(g.id));
+  const elsewhere = new Set([...installed, ...shared].map((g) => g.id));
+  const memberOf = joined.filter((g) => !elsewhere.has(g.id) && standing.get(g.id) !== "gone");
   // "Build me a…" from the landing page: a server you can change hands it to its AI assistant.
   const idea = unpackPrompt(jar.get(BUILD_COOKIE)?.value);
   const canBuild = installed.length > 0 || shared.some((g) => g.level === "editor");
@@ -257,6 +280,7 @@ export default async function ServersPage({
                         <ServerCard
                           guild={g}
                           pulse={pulses.get(g.id)}
+                          standing={stands(g.id)}
                           {...(idea
                             ? { href: `/build?to=${g.id}`, action: "Build it here", route: true }
                             : upgrade && !(upgrade === "pro" && pulses.get(g.id)?.plan === "pro")
@@ -278,7 +302,7 @@ export default async function ServersPage({
                   >
                     {available.length
                       ? "Pick one under Add Garrison below. It asks only for the permissions it uses, never Administrator."
-                      : "You need Manage Server on a Discord server to add Garrison to it."}
+                      : "You need to own a Discord server, or have Administrator in it, to run Garrison there."}
                   </EmptyState>
                 )}
               </section>

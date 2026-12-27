@@ -1,10 +1,32 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Db } from "../client";
-import { linkedAccounts, rankProfiles, rosterShares, webSessions } from "../schema";
+import {
+  birthdays,
+  guildPlans,
+  linkedAccounts,
+  rankProfiles,
+  rosterShares,
+  supplyGrants,
+  voters,
+  webSessions,
+} from "../schema";
 import { createTestDb } from "../testing";
-import { eraseMyData, exportMyData, listMySignIns, signOutElsewhere } from "./account";
+import {
+  eraseMyData,
+  exportMyData,
+  forgetBirthday,
+  getMyPreferences,
+  listMySignIns,
+  listPacksIBought,
+  listPlansIPay,
+  setVoteReminders,
+  signInKey,
+  signOutElsewhere,
+  signOutOne,
+} from "./account";
 import { listLinks, removeLink, upsertLink } from "./barracks";
 import { upsertGuild } from "./guilds";
+import { pruneOperations } from "./metrics";
 
 let db: Db;
 let exec: (sql: string) => Promise<unknown>;
@@ -53,6 +75,78 @@ describe("Your account: a person's own data, as the dashboard's role", () => {
     expect(await listMySignIns(db, OTHER)).toHaveLength(2);
   });
 
+  it("signs out one browser by its key, never someone else's", async () => {
+    const hash = (n: string) => n.repeat(64);
+    await as("postgres");
+    await db.insert(webSessions).values([
+      { tokenHash: hash("a"), userId: ME, username: "u", expiresAt: later },
+      { tokenHash: hash("b"), userId: OTHER, username: "u", expiresAt: later },
+    ]);
+    await as("garrison_web");
+    expect(await signOutOne(db, ME, signInKey(hash("b")))).toBe(false);
+    expect(await signOutOne(db, ME, "%")).toBe(false);
+    expect(await signOutOne(db, ME, signInKey(hash("a")))).toBe(true);
+    await as("postgres");
+    const left = await db.select().from(webSessions);
+    expect(left.find((s) => s.tokenHash === hash("b"))?.revokedAt).toBeNull();
+    await exec(`DELETE FROM web_sessions WHERE token_hash IN ('${hash("a")}', '${hash("b")}')`);
+  });
+
+  it("keeps preferences and purchases to their owner", async () => {
+    await as("postgres");
+    for (const userId of [ME, OTHER]) {
+      await db.insert(birthdays).values({ guildId: "11", userId, month: 5, day: 9 });
+      await db.insert(voters).values({ userId, remind: true });
+      await db.insert(supplyGrants).values([
+        {
+          guildId: "11",
+          pack: "small",
+          supplies: 100,
+          amountCents: 499,
+          boughtBy: userId,
+          stripeSessionId: `cs-${userId}`,
+          expiresAt: later,
+        },
+        {
+          guildId: "11",
+          pack: "vote",
+          supplies: 5,
+          amountCents: 0,
+          boughtBy: userId,
+          stripeSessionId: `vote-${userId}`,
+          expiresAt: later,
+        },
+      ]);
+    }
+    // They pay for a server Garrison has left: they still see it, to cancel it.
+    await db.insert(guildPlans).values({
+      guildId: "11",
+      plan: "pro",
+      source: "stripe",
+      stripeCustomerId: "cus_1",
+      stripeSubscriptionId: "sub_1",
+      paidBy: ME,
+    });
+    await exec("UPDATE guilds SET left_at = now() WHERE id = '11'");
+    await as("garrison_web");
+    expect(await listPlansIPay(db, ME)).toMatchObject([
+      { guildId: "11", stripeCustomerId: "cus_1", stripeSubscriptionId: "sub_1" },
+    ]);
+    expect(await listPlansIPay(db, OTHER)).toEqual([]);
+    expect(await listPacksIBought(db, ME)).toMatchObject([{ supplies: 100, amountCents: 499 }]);
+    expect((await exportMyData(db, ME)).supplyPacksYouBought).toHaveLength(1);
+
+    expect(await setVoteReminders(db, ME, false)).toBe(true);
+    expect(await forgetBirthday(db, ME, "11")).toBe(true);
+    expect(await getMyPreferences(db, ME)).toEqual({ birthdays: [], voteReminders: false });
+    expect(await getMyPreferences(db, OTHER)).toMatchObject({
+      birthdays: [{ guildId: "11", month: 5, day: 9 }],
+      voteReminders: true,
+    });
+    await as("postgres");
+    await exec("UPDATE guilds SET left_at = NULL WHERE id = '11'");
+  });
+
   it("exports only this person's own rows", async () => {
     await as("garrison_web");
     const data = await exportMyData(db, ME);
@@ -83,13 +177,27 @@ describe("Your account: a person's own data, as the dashboard's role", () => {
     expect(await listLinks(db, ME)).toHaveLength(0);
     expect(await listMySignIns(db, ME)).toHaveLength(0);
     await as("postgres");
-    const mine = (await db.select().from(linkedAccounts)).filter((r) => r.userId === ME);
-    expect(mine[0]).toMatchObject({ displayName: "", details: {} });
+    // Gone, not hidden: a WoW or RuneScape account ID is the character's name.
+    const links = await db.select().from(linkedAccounts);
+    expect(links.filter((r) => r.userId === ME)).toEqual([]);
+    expect(links.filter((r) => r.userId === OTHER)).toHaveLength(1);
     const cards = await db.select().from(rankProfiles);
     expect(cards.find((c) => c.userId === ME)?.details).toEqual({});
     expect(cards.find((c) => c.userId === OTHER)?.details).toEqual({ main: "Mage" });
     const shares = await db.select().from(rosterShares);
     expect(shares.find((s) => s.userId === ME)?.removedAt).toBeInstanceOf(Date);
     expect(shares.find((s) => s.userId === OTHER)?.removedAt).toBeNull();
+  });
+
+  it("deletes sign-ins once they end, and keeps live ones", async () => {
+    await as("postgres");
+    await exec(
+      "UPDATE web_sessions SET expires_at = now() - interval '1 minute' WHERE token_hash = '" +
+        `${OTHER}-b'`,
+    );
+    await as("garrison_bot");
+    await pruneOperations(db);
+    await as("postgres");
+    expect((await db.select().from(webSessions)).map((s) => s.tokenHash)).toEqual([`${OTHER}-a`]);
   });
 });

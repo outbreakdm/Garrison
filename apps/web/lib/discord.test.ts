@@ -7,13 +7,13 @@ vi.mock("./env", () => ({
 
 const { DiscordError, memberNow, retryDelay } = await import("./discord");
 
-const MANAGE = String(1n << 5n);
+const ADMIN = String(1n << 3n);
 const guild = {
   id: "100000000000000000",
   owner_id: "999",
   roles: [
     { id: "100000000000000000", name: "@everyone", position: 0, permissions: "0" },
-    { id: "200000000000000000", name: "Mods", position: 1, permissions: MANAGE },
+    { id: "200000000000000000", name: "Admins", position: 1, permissions: ADMIN },
   ],
 };
 const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
@@ -63,6 +63,7 @@ describe("memberNow", () => {
     });
     await expect(memberNow(id, "1")).resolves.toEqual({
       manage: true,
+      owner: false,
       roleIds: ["200000000000000000"],
       avatar: null,
     });

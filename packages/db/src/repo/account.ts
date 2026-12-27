@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, isNull, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNull, like, ne, sql } from "drizzle-orm";
 import type { Db } from "../client";
 import {
   aiUsage,
@@ -16,6 +16,7 @@ import {
   rankProfiles,
   rosterShares,
   suggestions,
+  supplyGrants,
   voters,
   wallets,
   webSessions,
@@ -64,7 +65,90 @@ export async function signOutElsewhere(db: Db, userId: string, keepHash: string)
   return rows.length;
 }
 
-/** Pro plans this person pays for, one per server, for the Account page's Billing tab. */
+/** How a sign-in is named on the page: enough of its hash to find it, never the whole. */
+export const signInKey = (tokenHash: string) => tokenHash.slice(0, 16);
+
+/** Sign out one other browser of this person's, by its signInKey. False when it isn't theirs. */
+export async function signOutOne(db: Db, userId: string, key: string) {
+  if (!/^[0-9a-f]{16}$/.test(key)) return false;
+  const rows = await db
+    .update(webSessions)
+    .set({ revokedAt: new Date() })
+    .where(
+      and(
+        eq(webSessions.userId, userId),
+        like(webSessions.tokenHash, `${key}%`),
+        isNull(webSessions.revokedAt),
+      ),
+    )
+    .returning({ tokenHash: webSessions.tokenHash });
+  return rows.length > 0;
+}
+
+/** Their own choices kept outside any one page: birthdays they saved, and vote reminders. */
+export async function getMyPreferences(db: Db, userId: string) {
+  const [saved, [voter]] = await Promise.all([
+    db
+      .select({
+        guildId: birthdays.guildId,
+        guildName: guilds.name,
+        month: birthdays.month,
+        day: birthdays.day,
+      })
+      .from(birthdays)
+      .innerJoin(guilds, eq(guilds.id, birthdays.guildId))
+      .where(eq(birthdays.userId, userId))
+      .orderBy(asc(guilds.name)),
+    db.select({ remind: voters.remind }).from(voters).where(eq(voters.userId, userId)),
+  ]);
+  /** Null when they never voted or asked for reminders: there is nothing to turn off. */
+  return { birthdays: saved, voteReminders: voter?.remind ?? null };
+}
+
+/** Forget the birthday this person saved in one server. */
+export async function forgetBirthday(db: Db, userId: string, guildId: string) {
+  const rows = await db
+    .delete(birthdays)
+    .where(and(eq(birthdays.userId, userId), eq(birthdays.guildId, guildId)))
+    .returning({ guildId: birthdays.guildId });
+  return rows.length > 0;
+}
+
+/** Turn this person's vote reminder DMs on or off, once they have a voter row (from /vote). */
+export async function setVoteReminders(db: Db, userId: string, remind: boolean) {
+  const rows = await db
+    .update(voters)
+    .set({ remind, updatedAt: new Date() })
+    .where(eq(voters.userId, userId))
+    .returning({ userId: voters.userId });
+  return rows.length > 0;
+}
+
+/** Supply packs this person paid for, newest first. Votes and staff gifts aren't purchases. */
+export async function listPacksIBought(db: Db, userId: string) {
+  return db
+    .select({
+      id: supplyGrants.id,
+      guildId: supplyGrants.guildId,
+      guildName: guilds.name,
+      supplies: supplyGrants.supplies,
+      used: supplyGrants.used,
+      amountCents: supplyGrants.amountCents,
+      createdAt: supplyGrants.createdAt,
+      expiresAt: supplyGrants.expiresAt,
+      revokedAt: supplyGrants.revokedAt,
+    })
+    .from(supplyGrants)
+    .innerJoin(guilds, eq(guilds.id, supplyGrants.guildId))
+    .where(and(eq(supplyGrants.boughtBy, userId), gt(supplyGrants.amountCents, 0)))
+    .orderBy(desc(supplyGrants.createdAt))
+    .limit(50);
+}
+
+/**
+ * Pro plans this person pays for, one per server, for the Account page's Billing tab. Includes
+ * servers they no longer run and ones Garrison left: whoever pays can always cancel.
+ */
 export async function listPlansIPay(db: Db, userId: string) {
   return db
     .select({
@@ -73,6 +157,8 @@ export async function listPlansIPay(db: Db, userId: string) {
       status: guildPlans.stripeStatus,
       currentPeriodEnd: guildPlans.currentPeriodEnd,
       cancelAtPeriodEnd: guildPlans.cancelAtPeriodEnd,
+      stripeCustomerId: guildPlans.stripeCustomerId,
+      stripeSubscriptionId: guildPlans.stripeSubscriptionId,
     })
     .from(guildPlans)
     .innerJoin(guilds, eq(guilds.id, guildPlans.guildId))
@@ -110,6 +196,7 @@ export async function exportMyData(db: Db, userId: string) {
     birthdayRows,
     voteRows,
     voterRows,
+    packs,
   ] = await Promise.all([
     db
       .select({
@@ -291,6 +378,7 @@ export async function exportMyData(db: Db, userId: string) {
       .select({ reminders: voters.remind, lastVoteServer: voters.guildId })
       .from(voters)
       .where(eq(voters.userId, userId)),
+    listPacksIBought(db, userId),
   ]);
   return {
     signIns,
@@ -306,6 +394,7 @@ export async function exportMyData(db: Db, userId: string) {
     appeals: appealRows,
     proPlansYouPayFor: proPlans,
     agencyPlans,
+    supplyPacksYouBought: packs.map(({ id: _, ...p }) => p),
     aiAssistantUse: ai,
     birthdays: birthdayRows,
     votesForGarrison: voteRows,
@@ -314,17 +403,17 @@ export async function exportMyData(db: Db, userId: string) {
 }
 
 /**
- * "Erase what you control": every link removed and wiped (name and details), every server
- * stops seeing them, rank card details cleared everywhere, and every sign-in ended. Server
+ * "Erase what you control": every link deleted (removed ones too, account IDs included), every
+ * server stops seeing them, rank card details cleared everywhere, and every sign-in ended. Server
  * records (XP, cases, tickets) stay with each server. Returns what changed, for the message.
  */
 export async function eraseMyData(db: Db, userId: string) {
   const now = new Date();
-  const links = await db
-    .update(linkedAccounts)
-    .set({ removedAt: now, displayName: "", details: {} })
-    .where(eq(linkedAccounts.userId, userId))
-    .returning({ id: linkedAccounts.id, removedAt: linkedAccounts.removedAt });
+  // Through a function (migration 0115): this login can't delete links itself.
+  const erased = (await db.execute(
+    sql`SELECT public.account_erase_links(${userId}) AS n`,
+  )) as unknown as { n: number }[] | { rows: { n: number }[] };
+  const links = Number((Array.isArray(erased) ? erased : erased.rows)[0]?.n ?? 0);
   const shares = await db
     .update(rosterShares)
     .set({ removedAt: now })
@@ -352,7 +441,7 @@ export async function eraseMyData(db: Db, userId: string) {
     .set({ revokedAt: now })
     .where(and(eq(webSessions.userId, userId), isNull(webSessions.revokedAt)));
   return {
-    links: links.length,
+    links,
     shares: shares.length,
     cards: cards.length,
     birthdays: birthdaysGone.length,

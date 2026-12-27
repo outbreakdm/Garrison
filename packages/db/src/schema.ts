@@ -1712,7 +1712,7 @@ export interface AntiNukePayload {
 /**
  * Things the dashboard asks Garrison to do in Discord. The dashboard can only
  * add requests; the bot claims each one, checks it again (including that the
- * requester still has Manage Server), does it, and records the outcome. The
+ * requester is still allowed to), does it, and records the outcome. The
  * dashboard never talks to Discord on a user's behalf.
  */
 export const dashboardActions = pgTable(

@@ -120,7 +120,7 @@ export default async function YouPage({ params }: { params: Promise<{ guildId: s
         {style.fields.some((f) => f.from) || style.showLinked ? (
           <p className="g-help">
             Details from game accounts come from the ones you share with this server.{" "}
-            <Link href="/account">Change them on Account</Link>.
+            <Link href="/account?tab=accounts">Change them on Account</Link>.
           </p>
         ) : null}
       </section>
@@ -172,7 +172,8 @@ export default async function YouPage({ params }: { params: Promise<{ guildId: s
           <div className="empty-block">
             <p>
               This server doesn't see your game accounts. Link them on{" "}
-              <Link href="/account">Account</Link>, then run /link here in Discord to share them.
+              <Link href="/account?tab=accounts">Account</Link>, then run /link here in Discord to
+              share them.
             </p>
           </div>
         )}

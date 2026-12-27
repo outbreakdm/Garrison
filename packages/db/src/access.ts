@@ -1,6 +1,6 @@
 /**
- * Dashboard access for people without Manage Server. A server's managers (Manage Server or
- * owner, checked live with Discord) give a person or a role one of two levels:
+ * Dashboard access for people who aren't administrators. A server's managers (the owner or
+ * Administrator, checked live with Discord) give a person or a role one of two levels:
  *
  * - viewer: sees every page of this server's dashboard, changes nothing.
  * - editor: changes settings and posts (cards, messages, giveaways, tickets, raids, drafts

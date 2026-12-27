@@ -412,7 +412,7 @@ export const HELP = {
     path: "/insights",
     about:
       "How the server is doing: active members, messages, joins and leaves, who stays, the busiest hours and channels.",
-    steps: ["Open Insights. Someone with Manage Server can share it as a read-only link."],
+    steps: ["Open Insights. An administrator can share it as a read-only link."],
     modules: ["insights"],
     keywords: "insights analytics stats growth activity",
   },
@@ -446,7 +446,7 @@ export const HELP = {
     page: "Settings",
     path: "/settings?tab=access",
     about:
-      "Who besides people with Manage Server can open this dashboard: Viewers and Editors see or change every page; access groups open chosen pages (None, View or Edit each) and can be trusted with moderation, lockdown, backups, coins and more.",
+      "Who besides the owner and administrators can open this dashboard: Viewers and Editors see or change every page; access groups open chosen pages (None, View or Edit each) and can be trusted with moderation, lockdown, backups, coins and more.",
     steps: [
       "Settings → Access: add a person or a role as a Viewer or an Editor.",
       "Or under Access groups: make a group (like Giveaway hosts), pick what it can open, then add roles or people. Members check theirs with /access.",

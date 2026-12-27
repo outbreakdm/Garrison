@@ -39,9 +39,10 @@ const sections: LegalSection[] = [
         <p>
           You sign in with Discord. We ask Discord only for your basic profile and the list of
           servers you’re in (the <code>identify</code> and <code>guilds</code> scopes). We receive
-          your Discord user ID, username, display name and avatar, and which servers you’re in and
-          can manage. We do not receive your email address or your password, and we never see your
-          Discord login.
+          your Discord user ID, username, display name and avatar, which servers you’re in and which
+          you own or administer, and whether your account has two-factor authentication on
+          (Garrison’s own staff need it). We do not receive your email address or your password, and
+          we never see your Discord login.
         </p>
 
         <h3>When you’re a member of a server that uses Garrison</h3>
@@ -110,17 +111,17 @@ const sections: LegalSection[] = [
 
         <h3>Game accounts you choose to link</h3>
         <p>
-          On the Your accounts page you can link game accounts so a server can give you roles based
-          on them. This is optional and happens only when you start it. Depending on what you link,
-          we receive the connections you’ve added to your Discord profile (only when you ask us to
-          read them), your Battle.net BattleTag and World of Warcraft characters from the version
-          you pick, WoW Forever included (the <code>wow.profile</code> scope), or a RuneScape name
-          you type in, whose public hiscores we look up. For a Steam or Riot Games account linked
-          through Discord, we look up its Steam level and how many games it owns (only if your Steam
-          profile is public), or its League of Legends ranked tier, so servers can give roles from
-          them. A Twitch account linked through Discord lets a server give you its subscriber role
-          when you subscribe to its channel. You decide which servers can see each link, and you can
-          remove a link at any time.
+          On <Link href="/account?tab=accounts">your account</Link> you can link game accounts so a
+          server can give you roles based on them. This is optional and happens only when you start
+          it. Depending on what you link, we receive the connections you’ve added to your Discord
+          profile (only when you ask us to read them), your Battle.net BattleTag and World of
+          Warcraft characters from the version you pick, WoW Forever included (the{" "}
+          <code>wow.profile</code> scope), or a RuneScape name you type in, whose public hiscores we
+          look up. For a Steam or Riot Games account linked through Discord, we look up its Steam
+          level and how many games it owns (only if your Steam profile is public), or its League of
+          Legends ranked tier, so servers can give roles from them. A Twitch account linked through
+          Discord lets a server give you its subscriber role when you subscribe to its channel. You
+          decide which servers can see each link, and you can remove a link at any time.
         </p>
         <p>
           When a streamer connects their Twitch channel to a server, we keep the Twitch user IDs of
@@ -363,7 +364,10 @@ const sections: LegalSection[] = [
               </tr>
               <tr>
                 <td>Linked game accounts</td>
-                <td>Until you remove the link</td>
+                <td>
+                  Until you remove the link. We then keep only the account’s ID, so linking it again
+                  isn’t counted as new, until you erase your data.
+                </td>
               </tr>
               <tr>
                 <td>Applications and their answers</td>
@@ -375,7 +379,7 @@ const sections: LegalSection[] = [
               </tr>
               <tr>
                 <td>Your birthday</td>
-                <td>Until you remove it with /birthday remove, or erase your data</td>
+                <td>Until you remove it, on your account or with /birthday, or erase your data</td>
               </tr>
               <tr>
                 <td>Your votes for Garrison and your reminder choice</td>
@@ -413,8 +417,11 @@ const sections: LegalSection[] = [
           <li>stop using your data for a particular purpose.</li>
         </ul>
         <p>
-          You can remove linked game accounts and choose which servers see them yourself, on the{" "}
-          <Link href="/account">Your accounts</Link> page. For anything else, email{" "}
+          You can do much of this yourself, straight away, on{" "}
+          <Link href="/account?tab=data">your account</Link>: download a copy of your data, erase
+          it, remove linked game accounts, choose which servers see them, and sign out other
+          browsers. Erasing covers what’s yours; it doesn’t cancel a plan you pay for, and it
+          doesn’t remove records a server keeps about you. For those, or anything else, email{" "}
           <Mail subject="Privacy request" /> with your Discord username and what you’d like. To
           protect your data, we’ll confirm the request comes from the Discord account it’s about
           before acting on it. We answer within 30 days.
@@ -517,7 +524,7 @@ export default function PrivacyPage() {
         "We keep what each feature a server turns on needs, and nothing for advertising. We never sell data.",
         "Garrison reads messages to moderate and count activity, but only stores message text in tickets, modmail, suggestions, appeals, and the event log when a server chooses to keep edited and deleted messages.",
         "Payments go through Stripe; we never see your card.",
-        "You can ask us for a copy of your data, or to delete it, by email.",
+        "You can download a copy of your data or erase it yourself, on your account, or ask us by email.",
       ]}
       sections={sections}
     />
