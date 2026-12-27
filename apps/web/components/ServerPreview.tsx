@@ -5,6 +5,7 @@ import {
   type ServerPreview as Preview,
   type PreviewChannel,
 } from "@/lib/qm-preview";
+import { AddHere, KeepButton } from "./builder/PanelEdit";
 import { DragLists, RenameName } from "./WorkspaceEdit";
 
 /** A row's classes: new, moved (its new place) / was (its old place, shown in Now), deleted. */
@@ -19,23 +20,26 @@ const rowClass = (base: string, isNew: boolean, moved?: Moved, gone?: boolean) =
     .filter(Boolean)
     .join(" ");
 
-/** The tag on a row: New, Moved, Renamed or Deleted, for what the plan does to it. */
+/** The tag on a row: New, Moved, Renamed, Changed or Deleted, for what the plan does to it. */
 function Tag({
   isNew,
   moved,
   was,
   gone,
+  changed,
 }: {
   isNew: boolean;
   moved?: Moved;
   was?: string;
   gone?: boolean;
+  changed?: boolean;
 }) {
   if (isNew) return <span className="sp-new">New</span>;
   if (gone) return <span className="sp-new sp-new--gone sp-after">Deleted</span>;
   if (moved === "to") return <span className="sp-new sp-new--moved">Moved</span>;
   if (was && moved !== "from")
     return <span className="sp-new sp-new--moved sp-after">Renamed</span>;
+  if (changed) return <span className="sp-new sp-new--moved sp-after">Changed</span>;
   return null;
 }
 
@@ -134,6 +138,25 @@ function MoveButtons({ name }: { name: string }) {
   );
 }
 
+function Gear() {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      width="13"
+      height="13"
+      fill="none"
+      stroke="currentColor"
+      aria-hidden="true"
+    >
+      <path
+        d="M2.5 5h5M11 5h2.5M2.5 11H5M8.5 11h5M7.5 3.2v3.6M5 9.2v3.6"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 /** Rows that can be dragged and moved: in their new place, and not being deleted. */
 const handy = (edit: PreviewEdit | undefined, row: { moved?: Moved; gone?: boolean }) =>
   Boolean(edit) && row.moved !== "from" && !row.gone;
@@ -203,7 +226,8 @@ function Channel({
         <Name edit={edit} row={c} label={`Rename ${label}`} className="sp-row__name" />
         {c.details.length ? <span className="sp-row__detail">{c.details.join(" · ")}</span> : null}
       </span>
-      <Tag isNew={c.isNew} moved={c.moved} was={c.was} gone={c.gone} />
+      <Tag isNew={c.isNew} moved={c.moved} was={c.was} gone={c.gone} changed={c.changed} />
+      {edit && c.gone && c.moved !== "from" ? <KeepButton target={c.key} name={label} /> : null}
       {can && !loose ? <MoveButtons name={label} /> : null}
       {linked && c.moved !== "from" ? <Open id={c.key} name={c.name} /> : null}
     </li>
@@ -280,7 +304,20 @@ export function ServerPreview({
                       {cat.channels.filter((c) => !c.isNew && c.moved !== "to").length}
                     </span>
                   )}
+                  {edit && cat.gone ? <KeepButton target={cat.key} name={cat.name} /> : null}
                   {can ? <MoveButtons name={`the ${cat.name} category`} /> : null}
+                  {can ? <AddHere parent={target(cat.key)} name={cat.name} /> : null}
+                  {can ? (
+                    <a
+                      className="sp-tool"
+                      href={`#${detailId(cat.key)}`}
+                      aria-label={`Set up the ${cat.name} category`}
+                      title="Set up"
+                      draggable={false}
+                    >
+                      <Gear />
+                    </a>
+                  ) : null}
                 </summary>
                 {cat.channels.length || edit ? (
                   <ul className="sp-list" data-list="channels" data-parent={target(cat.key)}>
@@ -350,7 +387,16 @@ export function ServerPreview({
                     <span className="sp-row__detail">{r.details.join(" · ")}</span>
                   ) : null}
                 </span>
-                <Tag isNew={r.isNew} moved={r.moved} was={r.was} gone={r.gone} />
+                <Tag
+                  isNew={r.isNew}
+                  moved={r.moved}
+                  was={r.was}
+                  gone={r.gone}
+                  changed={r.changed}
+                />
+                {edit && r.gone && r.moved !== "from" ? (
+                  <KeepButton target={r.key} name={`@${r.name}`} />
+                ) : null}
                 {can ? <MoveButtons name={`@${r.name}`} /> : null}
                 {linked && r.moved !== "from" ? <Open id={r.key} name={r.name} /> : null}
               </li>
@@ -408,8 +454,7 @@ export function ServerPreview({
       )}
       {edit ? (
         <p className="sp__hint">
-          Use the pencil to rename, or drag to reorder. Changes wait in the draft until you apply
-          them; making them uses no supplies.
+          Pick a row to set it up, or drag to reorder. Changes you make by hand use no supplies.
         </p>
       ) : null}
     </section>

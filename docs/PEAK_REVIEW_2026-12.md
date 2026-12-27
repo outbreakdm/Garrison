@@ -8,8 +8,9 @@ made, never their brand, words, art or exact pages.
 Seen: Overview, Analytics, Realtime, AI builder (start screen), Bot Profile, Message Builder,
 Welcome, Verification, Roles, Invite Tracker, Source Tracker, XP, Polls, Giveaways, Tickets,
 AI moderation, Logs, Anti-Nuke. Not opened: Scheduled Messages, Voice Channels, Member lookup,
-Warnings, Anti-Raid, Suspicious accounts, Inactive Kick, Backups, Server settings. No AI message
-was sent, so the video's plan card and live build weren't seen working. Most charts were empty.
+Warnings, Anti-Raid, Suspicious accounts, Inactive Kick, Backups, Server settings. The AI
+builder's chat, draft card and panel were tried on a test server on 2026-12-26 (the draft was
+never applied, so its live build is still unseen). Most charts were empty.
 
 ## Patterns worth having
 

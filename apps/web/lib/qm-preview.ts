@@ -53,6 +53,8 @@ export interface PreviewChannel {
   was?: string;
   /** The plan deletes it. */
   gone?: boolean;
+  /** The plan changes something else about it: its topic, who sees it, its color. */
+  changed?: boolean;
 }
 export interface PreviewCategory {
   key: string;
@@ -80,6 +82,7 @@ export interface PreviewRole {
   moved?: Moved;
   was?: string;
   gone?: boolean;
+  changed?: boolean;
 }
 export interface ServerPreview {
   loose: PreviewChannel[];
@@ -205,6 +208,13 @@ export function previewServer(
       .filter((e) => e.kind === "edit_channel" && e.parent !== undefined)
       .map((e) => [e.id, e.parent ?? null]),
   );
+  const setUp = new Set(
+    edits
+      .filter((e) =>
+        Object.keys(e).some((k) => !["kind", "id", "was", "by", "name", "parent"].includes(k)),
+      )
+      .map((e) => e.id),
+  );
   /** A row as the edits leave it. */
   const edited = <T extends { key: string; name: string }>(row: T): T => {
     const name = renamed.get(row.key);
@@ -212,6 +222,7 @@ export function previewServer(
       ...row,
       ...(name && name !== row.name ? { name, was: row.name } : {}),
       ...(deleting.has(row.key) ? { gone: true } : {}),
+      ...(setUp.has(row.key) ? { changed: true } : {}),
     };
   };
   const roleName = new Map<string, string>([
@@ -398,7 +409,7 @@ export function previewServer(
           name: c.name,
           isNew: false,
           // Opened when the plan changes anything in it.
-          touched: added.length > 0 || list.some((x) => x.moved || x.was || x.gone),
+          touched: added.length > 0 || list.some((x) => x.moved || x.was || x.gone || x.changed),
           channels: inOrder(c.id, list),
         });
       }),

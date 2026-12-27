@@ -72,7 +72,10 @@ Each line below is: what to do → what should happen.
 ### 2. AI assistant
 
 - [ ] Ask "add a #clips channel and a Streamer role" → a reply and a plan to review.
-- [ ] **Show changes** → the plan lists both; **Build** → they appear in Discord.
+- [ ] **Review draft** → the panel shows both; **Apply** → they appear in Discord.
+- [ ] In **Your server**: add a channel, change its topic, delete another, then **Keep** it → the
+  counts follow each time, and nothing changes in Discord until **Apply**.
+- [ ] Features → switch one → it says "In draft" and is on only after **Apply**.
 - [ ] **Undo** → both are gone again.
 - [ ] Supplies on the page go down by about what the reply said it cost.
 - [ ] On a Free server, Smart is locked and says it comes with Pro.

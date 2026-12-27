@@ -53,10 +53,15 @@ export interface DraftsOf {
 
 /** A list's entries that cost a supply: all but hand changes (`by` "admin"). */
 const charged = (
-  column: typeof qmBuilds.edits | typeof qmBuilds.orders | typeof qmBuilds.created,
+  column:
+    | typeof qmBuilds.plan
+    | typeof qmBuilds.settings
+    | typeof qmBuilds.edits
+    | typeof qmBuilds.orders
+    | typeof qmBuilds.created,
 ) =>
   sql`(select count(*) from jsonb_array_elements(${column}) x where x->>'by' is distinct from 'admin')::int`;
-const allCharged = sql`jsonb_array_length(${qmBuilds.plan}) + jsonb_array_length(${qmBuilds.settings}) + jsonb_array_length(${qmBuilds.posts}) + jsonb_array_length(${qmBuilds.writes}) + ${charged(qmBuilds.orders)} + ${charged(qmBuilds.edits)}`;
+const allCharged = sql`${charged(qmBuilds.plan)} + ${charged(qmBuilds.settings)} + jsonb_array_length(${qmBuilds.posts}) + jsonb_array_length(${qmBuilds.writes}) + ${charged(qmBuilds.orders)} + ${charged(qmBuilds.edits)}`;
 
 /**
  * Changes a build counts against the pool: what it built (all of a built plan, what got
@@ -86,6 +91,8 @@ export const qmChargedChanges = (
 ) =>
   qmChangeCount({
     ...b,
+    plan: b.plan.filter((x) => x.by !== "admin"),
+    settings: (b.settings ?? []).filter((x) => x.by !== "admin"),
     orders: (b.orders ?? []).filter((x) => x.by !== "admin"),
     edits: (b.edits ?? []).filter((x) => x.by !== "admin"),
   });

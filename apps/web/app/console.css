@@ -398,51 +398,11 @@ a.g-btn--primary:hover {
 .qm-stack {
   max-width: none;
 }
-.qm-work {
-  display: grid;
-  gap: var(--space-4);
-  align-items: start;
-}
-.qm-chat {
-  border-color: var(--line);
-  background: var(--surface);
-}
-.qm-chat__head {
-  align-items: center;
-  margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) 0;
-  padding: 12px var(--space-4);
-  border-bottom: 1px solid var(--line);
-}
-.qm-chat__title {
-  font-size: 15px;
-  line-height: 22px;
-}
 /* The conversation is its own scrolling window at every size, opening at the newest message
    (ScrollToEnd), so the message box, quick replies and supplies stay in view below it. On
    narrower screens it takes the screen's height less the page head and the message box below
    it (about 420px), so the box stays in view; a short conversation stays short. */
-.qm-chat__log {
-  max-height: clamp(260px, calc(100dvh - 420px), 600px);
-  margin-right: calc(-1 * var(--space-2));
-  padding-right: var(--space-2);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--text-muted) 30%, transparent) transparent;
-}
 @media (min-width: 1100px) {
-  .qm-work {
-    grid-template-columns: minmax(0, 1fr) minmax(340px, 400px);
-  }
-  .qm-chat {
-    height: calc(100dvh - 224px);
-    min-height: 520px;
-  }
-  .qm-chat__log {
-    flex: 1 1 auto;
-    min-height: 0;
-    max-height: none;
-  }
   .qm-plan {
     position: sticky;
     top: 76px;
@@ -464,14 +424,6 @@ a.g-btn--primary:hover {
   gap: var(--space-3);
   padding: 12px 12px 12px var(--space-4);
   border-bottom: 1px solid var(--line);
-}
-.qm-plan__icon {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-md);
 }
 .qm-plan__heading {
   display: grid;
@@ -496,21 +448,6 @@ a.g-btn--primary:hover {
 .qm-plan__counts strong {
   color: var(--text);
   font-weight: 650;
-}
-.qm-plan__summary {
-  display: grid;
-  gap: var(--space-1);
-  padding: 12px var(--space-4);
-  border-bottom: 1px solid var(--line);
-}
-.qm-plan__what {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 20px;
-}
-.qm-plan__summary .g-help {
-  margin: 0;
 }
 .qm-plan__empty {
   margin: 0;
@@ -650,19 +587,6 @@ a.g-btn--primary:hover {
   padding: 8px 12px 8px var(--space-4);
   border-top: 1px solid var(--line);
 }
-.qm-plan__delta {
-  display: flex;
-  gap: var(--space-3);
-  color: var(--text-muted);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-.qm-plan__add {
-  color: var(--go);
-}
-.qm-plan__edit {
-  color: var(--caution);
-}
 /* Deletions in a plan: permanent, so they read as a warning. */
 .qm-plan__gone {
   color: var(--alert);
@@ -677,62 +601,7 @@ a.g-btn--primary:hover {
 }
 
 /* Messages: Garrison speaks in plain text beside its mark; your messages are the bubbles. */
-.qm-msg {
-  align-items: flex-start;
-}
-.qm-msg__mark {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  margin: 0;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--id, var(--accent)) 16%, var(--surface-raised));
-  transform: none;
-}
-.qm-msg__mark::after {
-  content: "";
-  width: 9px;
-  height: 9px;
-  border-radius: var(--radius-mark);
-  background: var(--id-text, var(--accent-strong));
-  transform: rotate(45deg);
-}
-.qm-msg--bot .qm-msg__bubble {
-  max-width: min(100%, 68ch);
-  padding: 3px 0 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  font-size: 14.5px;
-}
-.qm-msg--me .qm-msg__bubble {
-  padding: 8px 14px;
-  border-color: var(--line);
-  border-radius: var(--radius-lg) var(--radius-lg) var(--radius-mark);
-  background: var(--surface-raised);
-  font-size: 14.5px;
-}
-.qm-msg__plan {
-  border-color: var(--line);
-  background: var(--surface-raised);
-}
 /* The composer: one rounded box, the send button inside its corner. */
-.qm-chat__composer {
-  position: relative;
-  display: block;
-}
-.qm-chat__input {
-  min-height: 84px;
-  padding: 12px 104px 12px 14px;
-  border-radius: var(--radius-lg);
-  resize: none;
-}
-.qm-chat__composer > .g-btn {
-  position: absolute;
-  right: 10px;
-  bottom: 10px;
-}
 .qm-usage {
   padding-top: 0;
   border-top: 0;
@@ -1527,9 +1396,6 @@ a.g-btn--primary:hover {
 .qm-plan:has(input[name="qm-tab"][value="modules"]:checked) .qm-plan__changes {
   display: none;
 }
-.qm-tabs__label--feat {
-  color: var(--go);
-}
 .qm-feat {
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
@@ -1561,23 +1427,6 @@ a.g-btn--primary:hover {
 }
 .qm-feat[open] .qm-feat__cue {
   transform: rotate(135deg);
-}
-.qm-feat__icon {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--id, var(--accent)) 14%, var(--surface));
-}
-.qm-feat__icon::after {
-  content: "";
-  width: 7px;
-  height: 7px;
-  border-radius: var(--radius-mark);
-  background: var(--id-text, var(--accent-strong));
-  transform: rotate(45deg);
 }
 .qm-feat__name {
   flex: 1;
@@ -4434,11 +4283,6 @@ form[data-locked] .seg__opt:has(input:disabled) {
   align-items: center;
   gap: var(--space-2);
 }
-.qm-plan__saving {
-  flex: none;
-  color: var(--text-muted);
-  font-size: 12px;
-}
 @media (max-width: 480px) {
   .qm-plan__head {
     flex-wrap: wrap;
@@ -4475,59 +4319,6 @@ form[data-locked] .seg__opt:has(input:disabled) {
 }
 
 /* AI assistant: Fast or Smart for the next message, under the composer. */
-.qm-model {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  margin: var(--space-2) 0 0;
-  padding: 0;
-  border: 0;
-}
-.qm-model__switch {
-  display: flex;
-  padding: 2px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--bg);
-}
-.qm-model__opt {
-  position: relative;
-  cursor: pointer;
-}
-.qm-model__radio {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-.qm-model__name {
-  display: block;
-  padding: 2px var(--space-3);
-  border-radius: var(--radius-sm);
-  color: var(--text-muted);
-  font: 600 12px / 20px var(--font-display);
-}
-.qm-model__radio:checked + .qm-model__name {
-  background: var(--accent);
-  color: var(--accent-ink);
-}
-.qm-model__radio:focus-visible + .qm-model__name {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-.qm-model__opt.is-locked {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-.qm-model__price {
-  flex: 1;
-  min-width: 12rem;
-  margin: 0;
-  color: var(--text-muted);
-  font-size: 12px;
-  line-height: 17px;
-}
 .qm-model__ask {
   display: grid;
   flex-basis: 100%;
@@ -4547,61 +4338,8 @@ form[data-locked] .seg__opt:has(input:disabled) {
 }
 
 /* What the assistant is doing while it replies. */
-.qm-msg__step {
-  color: var(--text-muted);
-  font-size: 12px;
-}
 
 /* Past conversations, beside New conversation. */
-.qm-chat__head-do {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.qm-threads {
-  position: relative;
-}
-.qm-threads__toggle {
-  list-style: none;
-}
-.qm-threads__toggle::-webkit-details-marker {
-  display: none;
-}
-.qm-threads__list {
-  position: absolute;
-  z-index: 5;
-  top: calc(100% + 4px);
-  right: 0;
-  display: grid;
-  width: min(320px, 80vw);
-  max-height: 320px;
-  margin: 0;
-  padding: var(--space-1, 4px);
-  overflow-y: auto;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  box-shadow: var(--shadow-lift);
-  list-style: none;
-}
-.qm-threads__link {
-  display: grid;
-  gap: 2px;
-  padding: var(--space-2);
-  border-radius: var(--radius-sm);
-  color: var(--text);
-  font-size: 13px;
-  text-decoration: none;
-}
-.qm-threads__link:hover,
-.qm-threads__link:focus-visible {
-  background: var(--surface-raised);
-}
-.qm-threads__first {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
 /* Thumbs up or down on the assistant's replies. */
 .qm-rate {
@@ -4655,9 +4393,6 @@ form[data-locked] .seg__opt:has(input:disabled) {
 /* Help: every feature, from the same file the AI assistant answers from. */
 
 /* The assistant's replies keep their line breaks, for how-to steps. */
-.qm-msg__text {
-  white-space: pre-line;
-}
 
 /* Text a draft writes, shown in full before Apply. */
 .qm-writes {
@@ -5188,9 +4923,6 @@ form[data-locked] .seg__opt:has(input:disabled) {
   .sp-tool {
     width: 36px;
     height: 36px;
-  }
-  .qm-model__name {
-    padding-block: 8px;
   }
   .sp-cat > summary {
     min-height: 40px;
@@ -8089,29 +7821,6 @@ html:has(.palette[open]) {
 }
 
 /* The assistant before the first message: one question, and four ways to answer it. */
-.qm-start {
-  display: grid;
-  gap: 8px;
-  justify-items: center;
-  margin: auto;
-  padding: var(--space-6) var(--space-4) var(--space-4);
-  text-align: center;
-}
-.qm-start__title {
-  margin: 6px 0 0;
-  font-size: 20px;
-  font-weight: 650;
-  line-height: 26px;
-}
-.qm-start__about {
-  max-width: 46ch;
-  margin: 0;
-  color: var(--text-muted);
-}
-.qm-chat__choices--start {
-  justify-content: center;
-  padding-left: 0;
-}
 
 /* --- Revamp phase 8: what members and visitors see ------------------------------------------ */
 /* A row with its own buttons: a group to join, a raid to answer, a card to fill in. */
@@ -9548,4 +9257,1252 @@ button.flow-card__main {
   .srv-find {
     flex-basis: 100%;
   }
+}
+
+/* === The AI builder (2026-12-27) ===========================================================
+   One full-height work area: a bar, the conversation in a reading column, and the Your server
+   panel beside it. The panel opens by itself while a draft waits. Under 1000px it's a sheet
+   over the page that opens when asked for. */
+.main:has(> .page > .aib) {
+  gap: 0;
+  max-width: none;
+  padding: 0;
+}
+.main:has(> .page > .aib) > .access-note {
+  margin: var(--space-3) var(--space-4);
+}
+.aib {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 79px);
+  min-height: 480px;
+}
+.aib__bar {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 52px;
+  padding: 0 12px 0 20px;
+  border-bottom: 1px solid var(--line);
+}
+.aib__bar .page-tabs {
+  align-self: stretch;
+  margin: 0;
+  border: 0;
+}
+.aib__do:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.aib__bar > .aib__do[data-tab-panel]:not([hidden]) {
+  display: flex;
+  flex-flow: row nowrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.aib__page {
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-6) 32px var(--space-12);
+  overflow-y: auto;
+}
+.aib__page > * {
+  max-width: 1100px;
+  margin-inline: auto;
+}
+.aib__work:not([hidden]) {
+  position: relative;
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+}
+.aib-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.aib-icon:hover {
+  background: var(--surface-raised);
+  color: var(--text);
+}
+
+/* Menus: the chats, and the composer's AI mode. */
+.aib-menu {
+  position: relative;
+}
+.aib-menu > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.aib-menu > summary::-webkit-details-marker {
+  display: none;
+}
+.aib-menu__sheet {
+  position: absolute;
+  z-index: 20;
+  width: 320px;
+  max-width: calc(100vw - 32px);
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.35);
+  list-style: none;
+}
+.aib-chats__now {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 220px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: var(--radius-md);
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.aib-chats__now:hover,
+.aib-chats[open] > .aib-chats__now {
+  background: var(--surface-raised);
+  color: var(--text);
+}
+.aib-chats__now > span,
+.aib-chats__first {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.aib-chats__now > svg {
+  flex: none;
+}
+.aib-chats__list {
+  top: calc(100% + 6px);
+  right: 0;
+  max-height: min(420px, 60dvh);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.aib-chats__link {
+  display: grid;
+  gap: 1px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 18px;
+  text-decoration: none;
+}
+.aib-chats__link .muted {
+  font-size: 12px;
+}
+.aib-chats__link:hover,
+.aib-chats__link[aria-current] {
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+.aib-server {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.aib-server:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-raised);
+}
+.aib-server__name {
+  font-weight: 650;
+}
+.aib-server__counts {
+  color: var(--text-muted);
+}
+
+/* What a draft does, in counts: the word says it, the dot only repeats it. */
+.aib-delta {
+  display: inline-flex;
+  flex: none;
+  gap: 10px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.aib-delta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.aib-delta > span::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--go);
+}
+.aib-delta > .aib-delta__changed::before {
+  background: var(--caution);
+}
+.aib-delta > .aib-delta__gone::before {
+  background: var(--alert);
+}
+
+/* The conversation: one reading column, the message box always in view under it. */
+.aib-chat {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.aib-chat__scroll {
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-6) 24px var(--space-4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--text-muted) 30%, transparent) transparent;
+}
+.aib-log,
+.aib-chat__foot {
+  width: 100%;
+  max-width: 740px;
+  margin: 0 auto;
+}
+.aib-log {
+  display: grid;
+  gap: 28px;
+  padding: 0;
+  list-style: none;
+}
+.aib-chat__foot {
+  display: grid;
+  flex: none;
+  gap: 10px;
+  max-width: 788px;
+  padding: 0 24px 20px;
+}
+.aib-msg {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.aib-msg--me {
+  justify-self: end;
+  max-width: min(85%, 56ch);
+  padding: 10px 16px;
+  border-radius: var(--radius-lg) var(--radius-lg) var(--radius-mark);
+  background: var(--surface-raised);
+}
+.aib-msg--me > p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 23px;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.aib-reply {
+  display: grid;
+  gap: 10px;
+  max-width: 68ch;
+  font-size: 15px;
+  line-height: 25px;
+  overflow-wrap: anywhere;
+}
+.aib-reply p,
+.aib-reply ul,
+.aib-reply ol {
+  margin: 0;
+}
+.aib-reply ul,
+.aib-reply ol {
+  display: grid;
+  gap: 5px;
+  padding-left: 20px;
+}
+.aib-reply li::marker {
+  color: var(--text-muted);
+}
+.aib-reply__line {
+  display: block;
+}
+.aib-reply code {
+  padding: 1px 5px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  font-family: var(--font-code);
+  font-size: 0.88em;
+}
+.aib-chip {
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+  font-size: 0.94em;
+  font-weight: 600;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.aib-chip[data-state="new"] {
+  background: color-mix(in srgb, var(--go) 16%, transparent);
+  color: color-mix(in srgb, var(--go) 72%, var(--text));
+}
+.aib-chip[data-state="changed"] {
+  background: color-mix(in srgb, var(--caution) 16%, transparent);
+  color: color-mix(in srgb, var(--caution) 72%, var(--text));
+}
+.aib-chip[data-state="gone"] {
+  background: color-mix(in srgb, var(--alert) 15%, transparent);
+  color: color-mix(in srgb, var(--alert) 72%, var(--text));
+  text-decoration: line-through;
+}
+.aib-msg__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  margin: -6px 0 0 -6px;
+}
+.aib-msg__foot .qm-rate {
+  margin: 0;
+  padding: 0;
+}
+.aib-msg__cost {
+  margin-left: 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The draft a reply made. */
+.aib-card {
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.aib-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 12px 12px 12px 16px;
+}
+.aib-card__heading {
+  display: grid;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+.aib-card__heading > span {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.aib-card__head .g-btn {
+  flex: none;
+}
+.aib-card__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.aib-card__row {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 42px;
+  padding: 6px 16px;
+  border-top: 1px solid var(--line);
+  color: var(--text);
+  font-size: 13px;
+  text-decoration: none;
+}
+.aib-card__row:hover {
+  background: var(--surface-raised);
+}
+.aib-card__label {
+  font-weight: 650;
+}
+.aib-card__names {
+  overflow: hidden;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.aib-past {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.aib-past__title {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* Working: the gem turns while Garrison does. */
+.aib-working {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+.aib-working__mark {
+  width: 11px;
+  height: 11px;
+  border-radius: var(--radius-mark);
+  background: var(--accent-strong);
+  transform: rotate(45deg);
+  animation: aib-turn 1.6s var(--ease-in-out) infinite;
+}
+@keyframes aib-turn {
+  to {
+    transform: rotate(225deg);
+  }
+}
+.aib-working__step {
+  color: var(--text);
+}
+.aib-working__time {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The start: the question and the box in the middle of the page. */
+.aib-chat[data-empty] {
+  justify-content: center;
+  padding-bottom: 6dvh;
+  overflow-y: auto;
+}
+.aib-chat[data-empty] > .aib-chat__scroll {
+  flex: none;
+  overflow: visible;
+}
+.aib-chat[data-empty] > .aib-chat__foot {
+  gap: var(--space-4);
+}
+.aib-start {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
+}
+.aib-start__mark {
+  width: 22px;
+  height: 22px;
+  margin-bottom: 14px;
+  border-radius: 5px;
+  background: var(--accent-strong);
+  transform: rotate(45deg);
+}
+.aib-start__title {
+  margin: 0;
+  font-size: clamp(28px, 4vw, 40px);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.aib-start__about {
+  max-width: 46ch;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 15px;
+  line-height: 23px;
+  text-wrap: balance;
+}
+.aib-starters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.aib-starter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 14px;
+  line-height: 19px;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    color var(--t-fast) var(--ease-out),
+    background-color var(--t-fast) var(--ease-out);
+}
+.aib-starter > svg {
+  flex: none;
+}
+.aib-starter:not(:disabled):hover {
+  border-color: var(--line-strong);
+  background: var(--surface);
+  color: var(--text);
+}
+.aib-starter:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.aib-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* The message box, with the AI mode and Send inside it. */
+.aib-composer {
+  position: relative;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--surface);
+  transition: border-color var(--t-fast) var(--ease-out);
+}
+.aib-composer:focus-within {
+  border-color: color-mix(in srgb, var(--text) 38%, transparent);
+}
+.aib-composer__input {
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  max-height: 200px;
+  padding: 15px 16px 6px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  line-height: 23px;
+  field-sizing: content;
+  resize: none;
+  outline: none;
+}
+.aib-composer__input::placeholder {
+  color: var(--text-muted);
+}
+.aib-chat[data-empty] .aib-composer__input {
+  min-height: 84px;
+}
+.aib-composer__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 6px 8px 8px;
+}
+.aib-model {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.aib-composer__pick {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: var(--radius-md);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 650;
+}
+.aib-composer__pick:hover,
+.aib-menu[open] > .aib-composer__pick {
+  background: var(--surface-raised);
+}
+.aib-composer__left {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.aib-model__sheet {
+  bottom: calc(100% + 8px);
+  left: 0;
+}
+.aib-model__opt {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: 9px 32px 9px 10px;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+.aib-model__opt:hover {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+.aib-model__radio {
+  position: absolute;
+  top: 12px;
+  right: 10px;
+  margin: 0;
+  accent-color: var(--text);
+}
+.aib-model__name {
+  font-size: 14px;
+  font-weight: 650;
+}
+.aib-model__about {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 17px;
+}
+.aib-model__opt.is-locked {
+  opacity: 0.6;
+  cursor: default;
+}
+.aib-model__up {
+  display: block;
+  padding: 4px 10px 8px;
+  font-size: 13px;
+}
+.aib-model__sheet > .qm-usage {
+  margin-top: 6px;
+  padding: 12px 10px 8px;
+  border-top: 1px solid var(--line);
+}
+.aib-model > .qm-model__ask {
+  flex-basis: 100%;
+}
+.aib-send {
+  display: grid;
+  flex: none;
+  place-items: center;
+  align-self: flex-end;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--primary-ink);
+  cursor: pointer;
+  transition: opacity var(--t-fast) var(--ease-out);
+}
+.aib-send:disabled,
+.aib-composer:has(.aib-composer__input:placeholder-shown) .aib-send {
+  opacity: 0.35;
+}
+.aib-send:disabled {
+  cursor: default;
+}
+
+/* The panel */
+.aib .qm-plan {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-left: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--surface);
+}
+.qm-plan__in {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.qm-plan__in[inert] {
+  opacity: 0.45;
+}
+.qm-plan__lock {
+  margin: 0;
+  padding: 8px var(--space-4);
+  border-bottom: 1px solid var(--line);
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.aib .qm-plan__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.aib .qm-tabs {
+  flex: none;
+  gap: 2px;
+  padding: 8px 12px;
+}
+.aib .qm-tabs__label {
+  padding: 5px 10px;
+}
+.aib .qm-tabs input:checked + .qm-tabs__label {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  color: var(--text);
+}
+.aib .qm-plan__foot {
+  flex: none;
+  padding: 12px 12px 12px var(--space-4);
+  background: var(--surface);
+}
+.qm-plan__cost {
+  display: grid;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 17px;
+}
+.aib .qm-plan__actions {
+  width: auto;
+  margin: 0;
+}
+.aib .qm-plan__rules {
+  padding: 0;
+}
+.aib .sp__hint {
+  padding: 10px var(--space-4) 16px;
+  border: 0;
+}
+.aib .sp-row.is-off,
+.aib .sp-cat.is-off {
+  display: none;
+}
+
+/* Find and add, above the rows */
+.aib-tools {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.aib-tools__row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.aib-tools__find.g-input {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  min-height: 34px;
+  padding-block: 4px;
+  font-size: 13px;
+}
+.aib-tools__add {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.aib-tools__add:hover,
+.aib-tools__add[aria-expanded="true"] {
+  background: var(--surface-raised);
+  color: var(--text);
+}
+.qm-plan:has(input[name="qm-tab"][value="channels"]:checked) .aib-tools__add[data-what="role"],
+.qm-plan:has(input[name="qm-tab"][value="roles"]:checked) .aib-tools__add:not([data-what="role"]),
+.qm-plan:has(input[name="qm-tab"][value="modules"]:checked) .aib-tools,
+.qm-plan:has(input[name="qm-tab"][value="changes"]:checked) .aib-tools,
+.qm-plan:has(.qm-detail:target) .aib-tools,
+.qm-plan:has(.qm-detail:target) .qm-feats {
+  display: none;
+}
+.aib-add,
+.aib-form {
+  display: grid;
+  gap: 14px;
+}
+.aib-add {
+  padding: 14px 4px 4px;
+}
+.aib-form .g-input,
+.aib-add .g-input {
+  max-width: none;
+}
+.aib-form__pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.aib-form__block {
+  display: grid;
+  gap: var(--space-2);
+}
+.aib-form__do {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+.aib-form__delete {
+  margin-right: auto;
+  color: var(--alert);
+}
+.aib-form__roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 168px;
+  margin: 0;
+  padding: 2px;
+  overflow-y: auto;
+  border: 0;
+  scrollbar-width: thin;
+}
+.aib-form__roles label {
+  position: relative;
+  cursor: pointer;
+}
+.aib-form__roles input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.aib-form__roles span {
+  display: block;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+.aib-form__roles input:checked + span {
+  border-color: var(--text);
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  color: var(--text);
+  font-weight: 600;
+}
+.aib-form__roles input:focus-visible + span {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.aib-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.aib-check input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--text);
+}
+.aib-form__color {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.aib-form__color input[type="color"] {
+  width: 44px;
+  height: 28px;
+  padding: 2px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: none;
+  cursor: pointer;
+}
+.aib-form__perms {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px var(--space-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.aib-form__perms > legend {
+  padding: 0 0 6px;
+}
+.aib-form__perms .aib-check {
+  font-size: 13px;
+}
+.aib-form__perms > .g-help {
+  grid-column: 1 / -1;
+}
+.aib-form__ask,
+.aib-form__gone {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--alert) 12%, transparent);
+  font-size: 13px;
+  line-height: 19px;
+}
+.aib-form__ask > p,
+.aib-form__gone > p {
+  margin: 0;
+}
+.aib-form__ask > span {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+.aib-keep {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  min-height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.aib-keep:hover {
+  background: var(--surface-raised);
+}
+.aib-form__gone .aib-keep {
+  justify-self: start;
+}
+
+/* Features: an icon per feature, its switch at the end. */
+.qm-feats__title {
+  margin: 0;
+  padding: 14px var(--space-4) 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+.qm-feats__note {
+  margin: 0;
+  padding: 12px var(--space-4) 16px;
+}
+.qm-feat__tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  color: var(--text-muted);
+}
+.qm-feat[data-on] .qm-feat__tile {
+  color: var(--text);
+}
+form[data-busy] {
+  opacity: 0.55;
+}
+
+@media (min-width: 1000px) {
+  .aib[data-panel="auto"] > .aib__work:not([hidden]),
+  .aib[data-panel="open"] > .aib__work:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr) clamp(368px, 34vw, 480px);
+  }
+  .aib[data-panel="closed"] .qm-plan:not(:target):not(:has(.qm-detail:target)) {
+    position: absolute;
+    visibility: hidden;
+  }
+  .aib[data-panel="closed"] > .aib__work:has(> .qm-plan:target, .qm-detail:target) {
+    grid-template-columns: minmax(0, 1fr) clamp(368px, 34vw, 480px);
+  }
+}
+@media (max-width: 999px) {
+  .aib .qm-plan {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    border: 0;
+    visibility: hidden;
+  }
+  .aib[data-panel="open"] .qm-plan,
+  .aib .qm-plan:target,
+  .aib .qm-plan:has(.qm-detail:target) {
+    visibility: visible;
+  }
+  .aib[data-panel="open"] .qm-plan {
+    animation: aib-rise 220ms var(--ease-out);
+  }
+}
+@keyframes aib-rise {
+  from {
+    opacity: 0.6;
+    transform: translateY(16px);
+  }
+}
+@media (max-width: 720px) {
+  .aib {
+    height: calc(100dvh - 57px);
+    min-height: 0;
+  }
+  .aib__bar {
+    flex-wrap: wrap;
+    gap: 0;
+    padding: 0 var(--space-4);
+  }
+  .aib__bar .page-tabs {
+    flex-basis: 100%;
+    min-height: 42px;
+  }
+  .aib__bar > .aib__do[data-tab-panel]:not([hidden]) {
+    flex: 1 0 100%;
+    padding: 6px 0;
+    border-top: 1px solid var(--line);
+  }
+  .aib-chats {
+    min-width: 0;
+    margin-left: -10px;
+  }
+  .aib-chats__now {
+    max-width: 38vw;
+  }
+  .aib-chats__list {
+    right: auto;
+    left: 0;
+  }
+  .aib-server {
+    margin-left: auto;
+  }
+  .aib-server__counts,
+  .aib-server .aib-delta__changed {
+    display: none;
+  }
+  .aib__page {
+    padding: var(--space-4) var(--space-4) var(--space-8);
+  }
+  .aib-chat__scroll {
+    padding: var(--space-4);
+  }
+  .aib-chat__foot {
+    padding: 0 12px 12px;
+  }
+  .aib-chat[data-empty] {
+    padding-bottom: 0;
+  }
+  .aib-starters {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .aib-choices {
+    flex-wrap: nowrap;
+    margin: 0 -12px;
+    padding: 0 12px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .aib-choices > .chip {
+    flex: none;
+  }
+  .aib-card__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 var(--space-3);
+    padding: 8px 16px;
+  }
+  .aib-card__names {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .aib-icon,
+  .aib-send {
+    width: 40px;
+    height: 40px;
+  }
+  .aib .qm-tabs__label {
+    padding: 8px 10px;
+  }
+  .aib-composer__input,
+  .aib-form .g-input,
+  .aib-add .g-input {
+    font-size: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aib-working__mark,
+  .aib .qm-plan {
+    animation: none !important;
+  }
+}
+
+/* The panel's rows: names as they're written, one quiet tag that matches the counts above, and
+   the row's tools only when you're on it. */
+.aib__work[data-tab-panel]:not([hidden]) {
+  gap: 0;
+}
+.aib .sp__pane {
+  padding: 8px;
+}
+.aib .sp-list:empty {
+  min-height: 0;
+  padding: 0;
+}
+.aib .sp-cat > summary {
+  min-height: 34px;
+  padding: 4px 8px;
+  border-radius: var(--radius-md);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.aib .sp-cat__count {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.aib .sp-row,
+.aib .sp-row.is-new,
+.aib .sp-row.is-moved {
+  min-height: 34px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  box-shadow: none;
+}
+.aib .sp-cat .sp-row {
+  padding-left: 22px;
+}
+.aib .sp-row:hover,
+.aib .sp-row:focus-within,
+.aib .sp-cat > summary:hover {
+  background: var(--surface-raised);
+}
+.aib .sp-row__name {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+}
+.aib .sp-new {
+  margin-left: auto;
+  padding: 1px 7px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--go) 15%, transparent);
+  box-shadow: none;
+  color: color-mix(in srgb, var(--go) 72%, var(--text));
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0;
+  line-height: 18px;
+  text-transform: none;
+}
+.aib .sp-new--moved {
+  background: color-mix(in srgb, var(--caution) 15%, transparent);
+  color: color-mix(in srgb, var(--caution) 72%, var(--text));
+}
+.aib .sp-new--gone {
+  background: color-mix(in srgb, var(--alert) 14%, transparent);
+  color: color-mix(in srgb, var(--alert) 72%, var(--text));
+}
+@media (hover: hover) {
+  .aib .sp-tool {
+    width: 0;
+    overflow: hidden;
+  }
+  .aib .sp-row:hover .sp-tool,
+  .aib .sp-row:focus-within .sp-tool,
+  .aib .sp-cat > summary:hover .sp-tool,
+  .aib .sp-cat > summary:focus-within .sp-tool {
+    width: 22px;
+  }
+}
+/* The panel says it already, beside the button. */
+@media (min-width: 1000px) {
+  .aib[data-panel="auto"] .aib-server .aib-delta,
+  .aib[data-panel="open"] .aib-server .aib-delta {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  .aib {
+    height: calc(100dvh - 121px);
+  }
+  .aib-server {
+    white-space: nowrap;
+  }
+}
+.aib-new {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+}
+.aib .qm-plan__changes {
+  display: grid;
+  gap: var(--space-6);
+  padding: var(--space-4);
+}
+.aib .qm-plan__changes > * {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.aib .qm-plan__notice {
+  margin-bottom: 4px;
+}
+.aib-model__about {
+  display: block;
+}
+.aib-model__about::first-letter {
+  text-transform: uppercase;
+}
+@media (max-width: 1280px) {
+  .aib .qm-tabs__label {
+    padding-inline: 8px;
+  }
+}
+/* On touch a row opens its editor, which has the name: the pencil beside it is one too many. */
+@media (pointer: coarse) {
+  .aib .sp-tool[aria-label^="Rename"] {
+    display: none;
+  }
+}
+.aib__page > * {
+  width: 100%;
+}
+.main .aib-form select.g-input,
+.main .aib-add select.g-input {
+  max-width: none;
 }

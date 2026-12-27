@@ -3,10 +3,12 @@ import {
   afterRows,
   detailId,
   type PermRow,
+  type PreviewCategory,
   type PreviewChannel,
   type PreviewRole,
   type ServerPreview,
 } from "@/lib/qm-preview";
+import { ItemForm } from "./builder/PanelEdit";
 
 const hex = (c: number) => `#${c.toString(16).padStart(6, "0")}`;
 const plural = (n: number, one: string) => `${n} ${one}`;
@@ -87,10 +89,43 @@ function Shell({
   );
 }
 
-function ChannelDetail({ c, remove }: { c: PreviewChannel; remove: ReactNode }) {
+/** A category: its name and place, and its editor. */
+function CategoryDetail({ c }: { c: PreviewCategory }) {
+  const inside = afterRows(c.channels).filter((x) => !x.gone).length;
+  return (
+    <Shell id={detailId(c.key)} title="Category" remove={null}>
+      <div className="qm-detail__id">
+        <span>
+          <span className="qm-detail__name">
+            {c.name}
+            {c.isNew ? <span className="sp-new">New</span> : null}
+          </span>
+          <span className="qm-detail__kind">
+            {inside} {inside === 1 ? "channel" : "channels"}
+          </span>
+        </span>
+      </div>
+      <ItemForm item={c.key} id={detailId(c.key)} />
+    </Shell>
+  );
+}
+
+function ChannelDetail({
+  c,
+  remove,
+  editing,
+}: {
+  c: PreviewChannel;
+  remove: ReactNode;
+  editing: boolean;
+}) {
   const perms = c.perms ?? [];
   return (
-    <Shell id={detailId(c.key)} title="Channel details" remove={c.isNew ? remove : null}>
+    <Shell
+      id={detailId(c.key)}
+      title={c.kind === "voice" ? "Voice channel" : "Channel"}
+      remove={c.isNew && !editing ? remove : null}
+    >
       <div className="qm-detail__id">
         <span className="qm-detail__tile" aria-hidden="true">
           {c.kind === "voice" ? (
@@ -120,20 +155,21 @@ function ChannelDetail({ c, remove }: { c: PreviewChannel; remove: ReactNode }) 
           </span>
         </span>
       </div>
-      {c.topic ? (
+      {editing ? <ItemForm item={c.key} id={detailId(c.key)} /> : null}
+      {c.topic && !editing ? (
         <div className="qm-detail__block">
           <h3 className="g-label">Topic</h3>
           <p>{c.topic}</p>
         </div>
       ) : null}
-      {c.isNew && c.details.length ? (
+      {c.isNew && !editing && c.details.length ? (
         <div className="qm-detail__block">
           <h3 className="g-label">Set up</h3>
           <p>{c.details.filter((d) => d !== c.topic).join(" · ") || "Open to everyone"}</p>
         </div>
       ) : null}
       <div className="qm-detail__block">
-        <h3 className="g-label">Permissions</h3>
+        <h3 className="g-label">Every role here</h3>
         {perms.length ? (
           <div className="qm-perms">
             {perms.map((p) => (
@@ -150,9 +186,17 @@ function ChannelDetail({ c, remove }: { c: PreviewChannel; remove: ReactNode }) 
   );
 }
 
-function RoleDetail({ r, remove }: { r: PreviewRole; remove: ReactNode }) {
+function RoleDetail({
+  r,
+  remove,
+  editing,
+}: {
+  r: PreviewRole;
+  remove: ReactNode;
+  editing: boolean;
+}) {
   return (
-    <Shell id={detailId(r.key)} title="Role details" remove={r.isNew ? remove : null}>
+    <Shell id={detailId(r.key)} title="Role" remove={r.isNew && !editing ? remove : null}>
       <div className="qm-detail__id">
         <svg
           className="qm-detail__swatch"
@@ -173,11 +217,14 @@ function RoleDetail({ r, remove }: { r: PreviewRole; remove: ReactNode }) {
           </span>
         </span>
       </div>
+      {editing ? <ItemForm item={r.key} id={detailId(r.key)} /> : null}
       <div className="qm-detail__facts">
-        <div>
-          <h3 className="g-label">Color</h3>
-          <p className="qm-detail__mono">{r.color ? hex(r.color) : "Default"}</p>
-        </div>
+        {editing ? null : (
+          <div>
+            <h3 className="g-label">Color</h3>
+            <p className="qm-detail__mono">{r.color ? hex(r.color) : "Default"}</p>
+          </div>
+        )}
         <div>
           <h3 className="g-label">Power</h3>
           <p>
@@ -196,7 +243,7 @@ function RoleDetail({ r, remove }: { r: PreviewRole; remove: ReactNode }) {
           Who can see or post in a particular channel is shown on that channel.
         </p>
       </div>
-      {r.details.length ? <p className="g-help">{r.details.join(" · ")}</p> : null}
+      {r.details.length && !editing ? <p className="g-help">{r.details.join(" · ")}</p> : null}
     </Shell>
   );
 }
@@ -204,14 +251,17 @@ function RoleDetail({ r, remove }: { r: PreviewRole; remove: ReactNode }) {
 /**
  * Every channel and role in the plan panel, each a section the panel shows when its row is
  * picked (#qm-d-…). Works without scripts: the rows are links, the sections are :target.
- * `remove(ref)` is the form that takes a new item out of the draft.
+ * `remove(ref)` is the form that takes a new item out of the draft. With `editing`, each one
+ * has its editor (inside PanelEditing), which does that itself.
  */
 export function PlanDetails({
   preview,
   remove,
+  editing = false,
 }: {
   preview: ServerPreview;
   remove: (ref: string) => ReactNode;
+  editing?: boolean;
 }) {
   // A moved row's old place is only drawn in the preview's Now view; it has no details.
   const channels = [
@@ -220,11 +270,14 @@ export function PlanDetails({
   ];
   return (
     <>
+      {editing
+        ? afterRows(preview.categories).map((c) => <CategoryDetail c={c} key={c.key} />)
+        : null}
       {channels.map((c) => (
-        <ChannelDetail c={c} key={c.key} remove={c.ref ? remove(c.ref) : null} />
+        <ChannelDetail c={c} key={c.key} remove={c.ref ? remove(c.ref) : null} editing={editing} />
       ))}
       {afterRows(preview.roles).map((r) => (
-        <RoleDetail r={r} key={r.key} remove={r.ref ? remove(r.ref) : null} />
+        <RoleDetail r={r} key={r.key} remove={r.ref ? remove(r.ref) : null} editing={editing} />
       ))}
     </>
   );

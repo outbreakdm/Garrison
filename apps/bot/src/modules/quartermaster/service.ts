@@ -594,15 +594,36 @@ export async function storePlan(
   // A redraft keeps what the admin changed by hand in the draft it replaces.
   const kept = line.replacing
     ? keepHandChanges(
-        { edits: line.replacing.edits ?? [], orders: line.replacing.orders ?? [] },
-        { plan: checked.operations, edits: checked.edits ?? [], orders: checked.orders ?? [] },
+        {
+          plan: line.replacing.plan,
+          settings: line.replacing.settings ?? [],
+          edits: line.replacing.edits ?? [],
+          orders: line.replacing.orders ?? [],
+        },
+        {
+          plan: checked.operations,
+          settings: checked.settings ?? [],
+          edits: checked.edits ?? [],
+          orders: checked.orders ?? [],
+        },
       )
-    : { edits: checked.edits ?? [], orders: checked.orders ?? [] };
-  checked = { ...checked, ...kept };
+    : {
+        plan: checked.operations,
+        settings: checked.settings ?? [],
+        edits: checked.edits ?? [],
+        orders: checked.orders ?? [],
+      };
+  checked = {
+    ...checked,
+    operations: kept.plan,
+    settings: kept.settings,
+    edits: kept.edits,
+    orders: kept.orders,
+  };
   // Hand changes cost nothing.
   const changes = qmChargedChanges({
-    plan: checked.operations,
-    settings: checked.settings ?? [],
+    plan: kept.plan,
+    settings: kept.settings,
     posts: checked.posts ?? [],
     orders: kept.orders,
     edits: kept.edits,
@@ -701,7 +722,7 @@ export function settingsLookup(guild: Guild, ops: QmOperation[]): QmSettingsLook
  * The lookup, knowing this server's invite codes when the settings label invites (asked of
  * Discord only then). Without Manage Server Garrison can't list them, and the check says so.
  */
-async function withInvites(
+export async function withInvites(
   guild: Guild,
   lookup: QmSettingsLookup,
   settings: { module: string }[],
@@ -716,7 +737,7 @@ async function withInvites(
   return codes ? { ...lookup, invite: (code) => codes.has(code) } : lookup;
 }
 
-const proposalsOf = (changes: QmSettingChange[]): QmSettingProposal[] =>
+export const proposalsOf = (changes: QmSettingChange[]): QmSettingProposal[] =>
   changes.map((c) => ({ module: c.module, field: c.field, value: c.to }));
 
 /**
@@ -1109,6 +1130,7 @@ async function runBuild(ctx: BotContext, guild: Guild, build: QmBuild): Promise<
         });
         item = { kind: "channel", id: channel.id, name: channel.name };
       }
+      if (op.by) item.by = op.by;
       ids.set(op.ref, item.id);
       created.push(item);
       await recordQmCreated(ctx.db, build.id, item);
@@ -1657,6 +1679,9 @@ async function applyPlanSettings(
       ),
     }));
     const modules = [...new Set(changes.map((c) => c.module))];
+    const byHand = new Set(
+      (build.settings ?? []).filter((c) => c.by).map((c) => `${c.module}.${c.field}`),
+    );
     for (const module of modules) {
       const patch = Object.fromEntries(
         changes.filter((c) => c.module === module).map((c) => [c.field, c.to]),
@@ -1678,6 +1703,7 @@ async function applyPlanSettings(
           kind: "setting",
           id: result.change.id,
           name: `${module}.${field}`,
+          ...(byHand.has(`${module}.${field}`) ? { by: "admin" as const } : {}),
         };
         created.push(item);
         await recordQmCreated(ctx.db, build.id, item);

@@ -2305,3 +2305,10 @@ Decided (2026-11-12, owner):
   website too), and Show or Hide per server, which only Discord could turn on before. `/link` is one
   private panel. Rosters count characters instead of listing them. Fixed: OSRS combat levels were too
   low (Jagex spells it "Defence"); canceling Discord's or Battle.net's sign-in returns to the page.
+- 2026-12-26: The AI builder redone (dashboard + bot, no migration, no new commands; not
+  deployed), after trying PeakBot's on a test server. A centered start, a full-height chat, a
+  draft card with counts, and a Your server panel where channels, roles and features are added,
+  set up, deleted or kept by hand, free of supplies. Details in `AI_ASSISTANT.md` (The builder
+  page). Checked locally on desktop and phone, dark and light, with hand changes going through
+  the bot's own code against a stand-in server. Not checked: a real AI reply on the new page, and
+  applying a hand-made draft in a real Discord server.

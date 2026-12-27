@@ -36,7 +36,7 @@ export interface Trimmed {
 }
 
 /** Does a setting's new value point at one of these refs? */
-const mentions = (value: unknown, refs: Set<string>): boolean =>
+export const mentions = (value: unknown, refs: Set<string>): boolean =>
   typeof value === "string"
     ? refs.has(value)
     : Array.isArray(value)

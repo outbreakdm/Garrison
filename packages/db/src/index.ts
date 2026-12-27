@@ -146,6 +146,7 @@ export type {
   QmCreated,
   QmEdit,
   QmEditPayload,
+  QmHandFields,
   QmOperation,
   QmOrder,
   QmPost,

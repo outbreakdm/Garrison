@@ -2,8 +2,11 @@ import {
   AVAILABILITY_LABELS,
   aiTier,
   answerRaid,
+  checkQmSettings,
   createLfgPost,
   createQmPlan,
+  entitlements,
+  getGuildPlan,
   getLfgPost,
   getOpsEvent,
   getQmBuild,
@@ -14,6 +17,13 @@ import {
   listRosterCharacters,
   noteDashboardAction,
   postLineup,
+  QM_ROLE_PERMISSION_KEYS,
+  QM_ROLE_PERMISSIONS,
+  QM_SETTINGS,
+  QM_SETTINGS_MODULES,
+  type QmBuild,
+  type QmSettingChange,
+  type QmSettingsModule,
   qmChangeCount,
   renderWording,
   setLfgMessage,
@@ -31,9 +41,18 @@ import { safeText } from "../../lib/text.js";
 import { characterLabel } from "../ops/answers.js";
 import { announcePromotion, refreshOpsCard } from "../ops/service.js";
 import { chatTurn } from "../quartermaster/chat.js";
-import { applyHandChange } from "../quartermaster/hand.js";
-import { withoutItem } from "../quartermaster/remove.js";
-import { applyBuild, planBuild, REQUEST_MAX, snapshot } from "../quartermaster/service.js";
+import { applyHandChange, type HandNow, withModuleSettings } from "../quartermaster/hand.js";
+import { mentions, withoutItem } from "../quartermaster/remove.js";
+import {
+  applyBuild,
+  planBuild,
+  proposalsOf,
+  protectedChannelsFor,
+  REQUEST_MAX,
+  settingsLookup,
+  snapshot,
+  withInvites,
+} from "../quartermaster/service.js";
 import { lfgCard } from "../rally/card.js";
 import { notifyTemplateRole } from "../rally/commands.js";
 import { keepLfgPanelLast } from "../rally/panel.js";
@@ -624,12 +643,120 @@ const handChange = z.intersection(
       parent: snowflakeOrRef.nullable(),
       items: z.array(snowflakeOrRef).min(2).max(260),
     }),
+    z.object({
+      change: z.literal("create"),
+      kind: z.enum([
+        "create_category",
+        "create_text_channel",
+        "create_voice_channel",
+        "create_role",
+      ]),
+      name: z.string().min(1).max(100),
+      parent: snowflakeOrRef.nullable(),
+    }),
+    z.object({
+      change: z.literal("set"),
+      target: snowflakeOrRef,
+      fields: z.object({
+        name: z.string().min(1).max(100).optional(),
+        parent: snowflakeOrRef.nullable().optional(),
+        topic: z.string().max(1000).optional(),
+        slowmodeSeconds: z.number().int().optional(),
+        userLimit: z.number().int().optional(),
+        nsfw: z.boolean().optional(),
+        access: z
+          .object({
+            privateTo: z.array(snowflakeOrRef).max(25),
+            readOnly: z.boolean(),
+            posters: z.array(snowflakeOrRef).max(25),
+          })
+          .optional(),
+        color: z.number().int().optional(),
+        hoist: z.boolean().optional(),
+        mentionable: z.boolean().optional(),
+        permissions: z.array(z.string().max(40)).max(QM_ROLE_PERMISSION_KEYS.length).optional(),
+      }),
+    }),
+    z.object({ change: z.literal("delete"), target: snowflakeOrRef }),
+    z.object({ change: z.literal("keep"), target: snowflakeOrRef }),
+    z.object({
+      change: z.literal("settings"),
+      module: z.enum(QM_SETTINGS_MODULES as [QmSettingsModule, ...QmSettingsModule[]]),
+      values: z.record(z.string().max(40), z.unknown()),
+    }),
   ]),
 );
 
+/** The kinds of setting the panel's Features edit by hand; lists are set on their own pages. */
+const HAND_SETTING_KINDS = new Set([
+  "bool",
+  "enum",
+  "int",
+  "text",
+  "emoji",
+  "textChannel",
+  "category",
+]);
+
+/** An item as it's set in Discord now, so a change back to that leaves the draft. */
+function handNow(guild: Guild, id: string): HandNow {
+  const role = guild.roles.cache.get(id);
+  if (role)
+    return {
+      color: role.color,
+      hoist: role.hoist,
+      mentionable: role.mentionable,
+      permissions: QM_ROLE_PERMISSION_KEYS.filter((p) =>
+        role.permissions.has(QM_ROLE_PERMISSIONS[p].flag),
+      ),
+    };
+  const c = guild.channels.cache.get(id) as unknown as Record<string, unknown> | undefined;
+  if (!c) return {};
+  return {
+    topic: typeof c.topic === "string" ? c.topic : "",
+    slowmodeSeconds: typeof c.rateLimitPerUser === "number" ? c.rateLimitPerUser : 0,
+    userLimit: typeof c.userLimit === "number" ? c.userLimit : 0,
+    nsfw: c.nsfw === true,
+  };
+}
+
+/** One module's settings, set by hand into a draft: checked by the module's own rules. */
+async function handSettings(
+  ctx: BotContext,
+  guild: Guild,
+  build: QmBuild | null,
+  module: QmSettingsModule,
+  values: Record<string, unknown>,
+): Promise<{ ok: true; settings: QmSettingChange[] } | { ok: false; error: string }> {
+  const fields = QM_SETTINGS[module].fields as Record<string, { kind: string } | undefined>;
+  const touched = Object.keys(values);
+  if (!touched.length || touched.some((f) => !HAND_SETTING_KINDS.has(fields[f]?.kind ?? "")))
+    return { ok: false, error: "That one is set on the feature's own page." };
+  const settings = build?.settings ?? [];
+  const mine = settings.filter((c) => c.module === module && !touched.includes(c.field));
+  const checked = await checkQmSettings(
+    ctx.db,
+    guild.id,
+    [
+      ...proposalsOf(mine),
+      ...touched.map((field) => ({ module, field, value: values[field] ?? null })),
+    ],
+    await withInvites(guild, settingsLookup(guild, build?.plan ?? []), [{ module }]),
+    entitlements(await getGuildPlan(ctx.db, guild.id)),
+  );
+  if (!checked.ok) return { ok: false, error: checked.errors[0] ?? "That can't be set." };
+  // Nothing may point at what the draft deletes.
+  const gone = new Set(
+    (build?.edits ?? []).filter((e) => e.kind.startsWith("delete_")).map((e) => e.id),
+  );
+  if (checked.changes.some((c) => mentions(c.to, gone)))
+    return { ok: false, error: "The draft deletes that channel. Keep it first." };
+  return { ok: true, settings: withModuleSettings(settings, module, checked.changes, touched) };
+}
+
 /**
- * A hand change from the Your server panel (rename, move, order) into the person's waiting
- * draft, or a new draft when they have none. No AI runs and it costs no supplies. Stored as
+ * A hand change from the Your server panel (add, set up, move, order, delete, or a feature's
+ * settings) into the person's waiting draft, or a new draft when they have none. No AI runs and it costs no supplies. Stored as
  * the next version, like taking an item out; the old version is retired.
  */
 export async function doQmEdit(ctx: BotContext, guild: Guild, member: GuildMember, raw: unknown) {
@@ -647,13 +774,37 @@ export async function doQmEdit(ctx: BotContext, guild: Guild, member: GuildMembe
     if (build.requestedById !== member.id)
       return fail("Only the person who asked for this draft can change it.");
   }
-  const t = applyHandChange(
-    { plan: build?.plan ?? [], edits: build?.edits ?? [], orders: build?.orders ?? [] },
-    p.data,
-    snapshot(guild).server,
-  );
+  const change = p.data;
+  // A new item goes out of the draft with whatever only made sense with it.
+  if (change.change === "delete" && build?.plan.some((o) => o.ref === change.target))
+    return doQmRemove(ctx, guild, member, { id: build.id, ref: change.target });
+  const now = { plan: build?.plan ?? [], edits: build?.edits ?? [], orders: build?.orders ?? [] };
+  let settings = build?.settings ?? [];
+  let t: ReturnType<typeof applyHandChange>;
+  if (change.change === "settings") {
+    const s = await handSettings(ctx, guild, build ?? null, change.module, change.values);
+    if (!s.ok) return fail(s.error);
+    settings = s.settings;
+    t = { ok: true, message: `Set ${QM_SETTINGS[change.module].label} in the draft.`, ...now };
+  } else {
+    const server = snapshot(guild).server;
+    if (change.change === "delete") {
+      const id = new Set([change.target]);
+      if (
+        settings.some((c) => mentions(c.to, id)) ||
+        (build?.posts ?? []).some((x) => x.channel === change.target)
+      )
+        return fail("The draft uses that for a setting or a post. Take that out first.");
+      server.protectedChannels = await protectedChannelsFor(ctx, guild);
+    }
+    t = applyHandChange(
+      now,
+      change,
+      server,
+      change.change === "set" ? handNow(guild, change.target) : {},
+    );
+  }
   if (!t.ok) return fail(t.error);
-  const settings = build?.settings ?? [];
   const posts = build?.posts ?? [];
   const writes = build?.writes ?? [];
   if (

@@ -6,6 +6,7 @@ import {
   handChannelName,
   keepHandChanges,
   MAX_HAND_CHANGES,
+  withModuleSettings,
 } from "./hand.js";
 import type { ServerSnapshot } from "./plan.js";
 
@@ -289,5 +290,112 @@ describe("an AI redraft keeps hand changes", () => {
     const kept = keepHandChanges(withRef, next);
     expect(kept.edits).toEqual(next.edits);
     expect(kept.orders).toEqual([]);
+  });
+});
+
+describe("adding, setting up and deleting by hand", () => {
+  const plus = (d: HandDraft, c: Parameters<typeof applyHandChange>[1], now = {}) =>
+    ok(applyHandChange(d, c, server, now));
+
+  it("adds channels, categories and roles for free, and sets them up", () => {
+    let d = plus(none, { change: "create", kind: "create_category", name: "Raids", parent: null });
+    const cat = d.plan[0]?.ref as string;
+    d = plus(d, { change: "create", kind: "create_text_channel", name: "Sign Ups!", parent: cat });
+    d = plus(d, { change: "create", kind: "create_role", name: "Raider", parent: null });
+    const [, ch, role] = d.plan;
+    expect(ch).toMatchObject({ name: "sign-ups", parent: cat, by: "admin" });
+    d = plus(d, {
+      change: "set",
+      target: ch?.ref as string,
+      fields: {
+        name: "raid-signups",
+        topic: "Weekly raids",
+        slowmodeSeconds: 30,
+        access: { privateTo: [role?.ref as string], readOnly: false, posters: [MEMBERS] },
+      },
+    });
+    expect(d.plan[1]).toMatchObject({
+      name: "raid-signups",
+      topic: "Weekly raids",
+      slowmodeSeconds: 30,
+      privateTo: [role?.ref],
+      posters: [],
+    });
+    expect(qmChargedChanges({ ...d, settings: [], posts: [] })).toBe(0);
+  });
+
+  it("sets an existing item, and forgets a change set back to how it is now", () => {
+    const now = { topic: "Hello", slowmodeSeconds: 0 };
+    const d = plus(none, { change: "set", target: GENERAL, fields: { topic: "Raid chat" } }, now);
+    expect(d.edits).toEqual([
+      { kind: "edit_channel", id: GENERAL, was: "general", topic: "Raid chat", by: "admin" },
+    ]);
+    expect(
+      plus(d, { change: "set", target: GENERAL, fields: { topic: "Hello" } }, now).edits,
+    ).toEqual([]);
+  });
+
+  it("refuses what an item can't have, and staff roles", () => {
+    const set = (target: string, fields: object) =>
+      applyHandChange(none, { change: "set", target, fields }, server);
+    expect(set(LOBBY, { topic: "No" }).ok).toBe(false);
+    expect(set(GENERAL, { userLimit: 5 }).ok).toBe(false);
+    expect(set(GENERAL, { slowmodeSeconds: 99_999 }).ok).toBe(false);
+    expect(set(MODS, { color: 1 }).ok).toBe(false);
+    expect(
+      set(GENERAL, { access: { privateTo: ["999999999999999999"], readOnly: false, posters: [] } })
+        .ok,
+    ).toBe(false);
+  });
+
+  it("deletes with a way back, never what's protected or in use", () => {
+    const d = plus(none, { change: "delete", target: GENERAL });
+    expect(d.edits).toEqual([{ kind: "delete_channel", id: GENERAL, was: "general", by: "admin" }]);
+    expect(plus(d, { change: "keep", target: GENERAL }).edits).toEqual([]);
+    const held = { ...server, protectedChannels: { [GENERAL]: "Discord needs it." } };
+    expect(applyHandChange(none, { change: "delete", target: GENERAL }, held)).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("Discord needs it."),
+    });
+    expect(applyHandChange(none, { change: "delete", target: MODS }, server).ok).toBe(false);
+    // New clips goes in Games, so Games can't go.
+    expect(
+      applyHandChange(
+        { ...none, plan: [newChannel] },
+        { change: "delete", target: CAT_GAMES },
+        server,
+      ).ok,
+    ).toBe(false);
+  });
+
+  it("an AI redraft can take a hand deletion back, and leaves hand items free", () => {
+    const made = plus(none, {
+      change: "create",
+      kind: "create_role",
+      name: "Raider",
+      parent: null,
+    });
+    const before = plus(made, { change: "delete", target: GENERAL });
+    const setting = { module: "ranks" as const, field: "enabled", from: false, to: true };
+    const next = {
+      plan: before.plan.map(({ by: _, ...o }) => o),
+      edits: [],
+      orders: [],
+      settings: [setting],
+    };
+    const kept = keepHandChanges({ ...before, settings: [{ ...setting, by: "admin" }] }, next);
+    expect(kept.edits).toEqual([]);
+    expect(kept.plan[0]?.by).toBe("admin");
+    expect(kept.settings[0]?.by).toBe("admin");
+    expect(qmChargedChanges({ ...kept, posts: [] })).toBe(0);
+  });
+
+  it("marks only the settings set by hand as free", () => {
+    const ai = { module: "ranks" as const, field: "enabled", from: false, to: true };
+    const hand = { module: "ranks" as const, field: "voiceXp", from: false, to: true };
+    expect(withModuleSettings([ai], "ranks", [ai, hand], ["voiceXp"])).toEqual([
+      ai,
+      { ...hand, by: "admin" },
+    ]);
   });
 });

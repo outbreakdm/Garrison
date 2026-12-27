@@ -130,6 +130,7 @@ interface RawGuild {
     color?: number;
     managed?: boolean;
     mentionable?: boolean;
+    hoist?: boolean;
     permissions?: string;
   }[];
   emojis?: { id: string | null; name: string | null; animated?: boolean; available?: boolean }[];
@@ -142,6 +143,9 @@ interface RawChannel {
   position: number;
   parent_id?: string | null;
   topic?: string | null;
+  rate_limit_per_user?: number;
+  user_limit?: number;
+  nsfw?: boolean;
   /** type 0: a role (or @everyone, whose id is the guild's); 1: a member. */
   permission_overwrites?: { id: string; type?: number; allow?: string; deny: string }[];
   /** Forums: the tags a post can carry. */
@@ -787,6 +791,9 @@ export interface LayoutChannel {
   /** Hidden from @everyone. */
   locked: boolean;
   topic?: string | null;
+  slowmode?: number;
+  userLimit?: number;
+  nsfw?: boolean;
   /** Role overwrites (@everyone's id is the server's), as permission bit strings. */
   overwrites?: { id: string; allow: string; deny: string }[];
 }
@@ -803,6 +810,8 @@ export interface ServerLayout {
     /** Permission bits, as Discord sends them. */
     permissions?: string;
     position?: number;
+    hoist?: boolean;
+    mentionable?: boolean;
   }[];
 }
 
@@ -825,6 +834,9 @@ export async function getServerLayout(guildId: string): Promise<ServerLayout> {
       kind: c.type === 0 || c.type === 5 ? "text" : isVoice(c.type) ? "voice" : "other",
       locked,
       topic: c.topic ?? null,
+      slowmode: c.rate_limit_per_user ?? 0,
+      userLimit: c.user_limit ?? 0,
+      nsfw: c.nsfw === true,
       overwrites: (c.permission_overwrites ?? [])
         .filter((o) => (o.type ?? 0) === 0)
         .map((o) => ({ id: o.id, allow: o.allow ?? "0", deny: o.deny ?? "0" })),
@@ -854,6 +866,8 @@ export async function getServerLayout(guildId: string): Promise<ServerLayout> {
         managed: r.managed === true,
         permissions: r.permissions ?? "0",
         position: r.position,
+        hoist: r.hoist === true,
+        mentionable: r.mentionable === true,
       })),
   };
   return layout;

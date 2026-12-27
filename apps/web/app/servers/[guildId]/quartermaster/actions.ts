@@ -8,6 +8,7 @@ import {
   getGuildPlan,
   QM_SETTINGS,
   type QmEditPayload,
+  type QmHandFields,
   type QmSettingsModule,
   qmSettingLabel,
   queueDashboardAction,
@@ -136,8 +137,78 @@ const HAND_ERRORS: Record<string, string> = {
   cooldown: "Try again in a moment.",
 };
 
+const text = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : undefined);
+const flag = (v: unknown) => (typeof v === "boolean" ? v : undefined);
+const count = (v: unknown) => (Number.isInteger(v) ? (v as number) : undefined);
+const list = (v: unknown) =>
+  Array.isArray(v) && v.length <= 25 && v.every((x) => ITEM.test(String(x)))
+    ? v.map(String)
+    : undefined;
+
+/** The newer hand changes, cut down to what the bot takes; it checks each against the server. */
+function otherChange(change: QmEditPayload): QmEditPayload | null {
+  switch (change.change) {
+    case "create": {
+      const kinds = [
+        "create_category",
+        "create_text_channel",
+        "create_voice_channel",
+        "create_role",
+      ];
+      const name = String(change.name ?? "")
+        .trim()
+        .slice(0, 100);
+      if (!name || !kinds.includes(change.kind)) return null;
+      if (change.parent !== null && !ITEM.test(change.parent)) return null;
+      return { change: "create", kind: change.kind, name, parent: change.parent };
+    }
+    case "delete":
+    case "keep":
+      return ITEM.test(change.target) ? { change: change.change, target: change.target } : null;
+    case "set": {
+      const f = change.fields ?? {};
+      if (!ITEM.test(change.target)) return null;
+      const privateTo = list(f.access?.privateTo);
+      const posters = list(f.access?.posters);
+      const fields: QmHandFields = {
+        name: text(f.name, 100)?.trim() || undefined,
+        parent: f.parent === null || (f.parent && ITEM.test(f.parent)) ? f.parent : undefined,
+        topic: text(f.topic, 1000),
+        slowmodeSeconds: count(f.slowmodeSeconds),
+        userLimit: count(f.userLimit),
+        nsfw: flag(f.nsfw),
+        access:
+          privateTo && posters
+            ? { privateTo, readOnly: f.access?.readOnly === true, posters }
+            : undefined,
+        color: count(f.color),
+        hoist: flag(f.hoist),
+        mentionable: flag(f.mentionable),
+        permissions: list(f.permissions),
+      };
+      for (const k of Object.keys(fields) as (keyof QmHandFields)[])
+        if (fields[k] === undefined) delete fields[k];
+      return Object.keys(fields).length ? { change: "set", target: change.target, fields } : null;
+    }
+    case "settings": {
+      if (!Object.hasOwn(QM_SETTINGS, change.module)) return null;
+      const values = Object.entries(change.values ?? {});
+      const plain = (v: unknown) =>
+        v === null ||
+        typeof v === "boolean" ||
+        Number.isInteger(v) ||
+        (typeof v === "string" && v.length <= 2000);
+      if (!values.length || values.length > 10 || !values.every(([, v]) => plain(v))) return null;
+      return { change: "settings", module: change.module, values: Object.fromEntries(values) };
+    }
+    default:
+      return null;
+  }
+}
+
 /**
- * One hand change from the Your server panel: rename, move a channel, or a new order. Queued
+ * One hand change from the Your server panel: add, set up, rename, move, reorder or delete an
+ * item, keep one the draft deletes, or set a feature. Queued
  * for the bot, which puts it into this person's newest waiting draft (or starts one), checks
  * it against the server, and costs no supplies. Managers only, like applying a build.
  */
@@ -169,7 +240,11 @@ export async function handEdit(guildId: string, change: QmEditPayload): Promise<
     )
       return { ok: false, error: "That order isn't valid." };
     payload = { change: "order", scope: change.scope, parent: change.parent, items };
-  } else return { ok: false, error: "That change isn't valid." };
+  } else {
+    const more = otherChange(change);
+    if (!more) return { ok: false, error: "That change isn't valid." };
+    payload = more;
+  }
   const queued = await queueDashboardAction(
     await getDb(),
     access.guild.id,

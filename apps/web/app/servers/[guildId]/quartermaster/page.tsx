@@ -28,14 +28,18 @@ import {
 } from "@garrison/db";
 import type { Metadata } from "next";
 import { WaitingForBot } from "@/components/BotOffline";
+import { BuilderShell, PanelButton, PanelClose } from "@/components/builder/BuilderShell";
+import { ComposerInput, CopyReply, Elapsed } from "@/components/builder/Composer";
+import { type EditItems, PanelEditing, PanelTools } from "@/components/builder/PanelEdit";
+import { Delta, PlanCard, ReplyText } from "@/components/builder/Reply";
 import { ProTag } from "@/components/cards/CardEditor";
 import { EmptyState } from "@/components/EmptyState";
 import { FeaturesPanel } from "@/components/FeaturesPanel";
 import { formatTime } from "@/components/format";
-import { HowItWorks } from "@/components/HowItWorks";
 import { ListHead, PlusIcon } from "@/components/ListHead";
 import { ListRows, RowInside } from "@/components/ListRow";
 import { ModelPicker } from "@/components/ModelPicker";
+import { NavIcon } from "@/components/NavIcon";
 import { PageTabs, TabPanel } from "@/components/PageTabs";
 import { PlanDetails } from "@/components/PlanDetails";
 import { RecordFacts, RecordSheet } from "@/components/RecordSheet";
@@ -51,13 +55,16 @@ import { getServerLayout, guildOwnerId } from "@/lib/discord";
 import { readFlash } from "@/lib/flash";
 import { isDangerousRole } from "@/lib/permissions";
 import {
-  addedText,
-  afterRows,
-  orderLines,
-  postPreviews,
-  previewServer,
-  settingDiffs,
-} from "@/lib/qm-preview";
+  currentVersion,
+  draftValues,
+  featureOrder,
+  itemValues,
+  namedItems,
+  planGroups,
+  starters,
+  tookText,
+} from "@/lib/qm-builder";
+import { afterRows, orderLines, postPreviews, previewServer, settingDiffs } from "@/lib/qm-preview";
 import { requireGuildAccess } from "@/lib/session";
 import { requestAction } from "../requests";
 import { removeTemplate } from "./actions";
@@ -80,23 +87,6 @@ const OUTCOME: Record<QmBuild["status"], string> = {
   failed: "Stopped partway",
   rolled_back: "Undone",
 };
-
-/** First messages to tap when a conversation is empty. */
-const STARTERS = [
-  "Set up moderation",
-  "Welcome new members",
-  "Set up a section for a game we play",
-  "What's missing on my server?",
-];
-
-/** What the assistant does, under "How this works". */
-const CAN_DO = [
-  "Design channels, categories, roles, forums and announcement channels.",
-  "Fix permissions, rename, reorder and tidy what you have.",
-  "Set up anti-raid, verification, automod, warnings, welcome, leveling and more.",
-  "Write rules, announcements and welcome cards, and post them.",
-  "Tell you how the server is doing, and how any Garrison feature works.",
-];
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -143,7 +133,7 @@ export default async function QuartermasterPage({
     readFlash(),
     aiAllowance(db, guild.id, session.userId),
     fresh || asked ? null : latestQmThread(db, guild.id, session.userId),
-    listQmThreads(db, guild.id, session.userId, 8),
+    listQmThreads(db, guild.id, session.userId, 30),
   ]);
   const threadId = fresh ? null : (asked ?? latest);
   const [messages, featureValues] = await Promise.all([
@@ -158,14 +148,6 @@ export default async function QuartermasterPage({
   const tab = query.tab === "modules" ? "modules" : "channels";
   // "Build me a…" from the landing page lands here written in, for you to send.
   const prefill = cleanPrompt(query.prompt).slice(0, REQUEST_MAX);
-  const featureChannels = {
-    text: layout
-      ? [...layout.loose, ...layout.categories.flatMap((c) => c.channels)]
-          .filter((c) => c.kind === "text")
-          .map((c) => ({ id: c.id, name: c.name }))
-      : [],
-    categories: layout ? layout.categories.map((c) => ({ id: c.id, name: c.name })) : [],
-  };
   const ent = entitlements(guildPlan);
   const isOwner = ownerId === session.userId;
   const now = Date.now();
@@ -253,6 +235,25 @@ export default async function QuartermasterPage({
       })
     : [];
   // Hand changes: managers, on their own draft (or none yet), while nothing is being built.
+  // A draft's new channels can be picked for a feature too, by their ref.
+  const making = (kind: "create_text_channel" | "create_category") =>
+    (plan?.plan ?? [])
+      .filter((o) => o.kind === kind)
+      .map((o) => ({ id: o.ref, name: `${o.name} (new)` }));
+  const featureChannels = {
+    text: [
+      ...(layout
+        ? [...layout.loose, ...layout.categories.flatMap((c) => c.channels)]
+            .filter((c) => c.kind === "text")
+            .map((c) => ({ id: c.id, name: c.name }))
+        : []),
+      ...making("create_text_channel"),
+    ],
+    categories: [
+      ...(layout ? layout.categories.map((c) => ({ id: c.id, name: c.name })) : []),
+      ...making("create_category"),
+    ],
+  };
   const canEdit = role === "manager" && (!plan || mine) && !applying && Boolean(layout);
   const edit: PreviewEdit | undefined =
     canEdit && layout
@@ -270,6 +271,44 @@ export default async function QuartermasterPage({
           ),
         }
       : undefined;
+  // What each item is set to, for the panel's editors.
+  const goneIds = new Set(
+    (plan?.edits ?? []).filter((e) => e.kind.startsWith("delete_")).map((e) => e.id),
+  );
+  const editItems: EditItems | null =
+    edit && layout
+      ? {
+          guildId: guild.id,
+          items: itemValues(layout, guild.id, plan, edit.locked),
+          categories: [
+            ...layout.categories
+              .filter((c) => !goneIds.has(c.id))
+              .map((c) => ({ id: c.id, name: c.name })),
+            ...making("create_category"),
+          ],
+          roles: [
+            ...layout.roles
+              .filter((r) => !r.managed && !goneIds.has(r.id))
+              .map((r) => ({ id: r.id, name: r.name })),
+            ...(plan?.plan ?? [])
+              .filter((o) => o.kind === "create_role")
+              .map((o) => ({ id: o.ref, name: `${o.name} (new)` })),
+          ],
+        }
+      : null;
+  const groups = plan ? planGroups(plan) : [];
+  const total = groups.reduce(
+    (n, g) => ({
+      added: n.added + g.added,
+      changed: n.changed + g.changed,
+      deleted: n.deleted + g.deleted,
+    }),
+    { added: 0, changed: 0, deleted: 0 },
+  );
+  const inTab = (id: string) => {
+    const g = groups.find((x) => x.tab === id);
+    return g ? g.added + g.changed + g.deleted : 0;
+  };
   // Taking one item out of the draft: the bot stores the rest as the next version.
   const removeForm = (what: Record<string, string>, label = "Remove from plan") =>
     plan && mine ? (
@@ -336,19 +375,6 @@ export default async function QuartermasterPage({
   // What the draft costs: hand changes are free.
   const charged = plan ? qmChargedChanges(plan) : 0;
   const built = plan?.created.length ?? 0;
-  // What applying does, in one sentence: "Adds 2 channels, changes 1 setting and posts 1 item."
-  const doing = [
-    plan?.plan.length && preview ? `adds ${addedText(preview.added)}` : null,
-    diffs.length ? `changes ${plural(diffs.length, "setting")}` : null,
-    posts.length ? `posts ${plural(posts.length, "saved item")}` : null,
-    writes.length ? `writes ${plural(writes.length, "text", "texts")}` : null,
-    orders.length ? `puts ${plural(orders.length, "list")} in a new order` : null,
-    edits.length - deleting ? `changes ${plural(edits.length - deleting, "existing item")}` : null,
-    deleting ? `deletes ${plural(deleting, "item")}` : null,
-  ].filter((x): x is string => Boolean(x));
-  const sentence = doing.length
-    ? `${doing.slice(0, -1).join(", ")}${doing.length > 1 ? " and " : ""}${doing.at(-1)}`
-    : "";
   // The server as it would be: what the plan panel's head counts.
   const counts = preview
     ? {
@@ -380,7 +406,8 @@ export default async function QuartermasterPage({
     .reverse();
   const thinking = myChat.length > 0;
   // A reply that looks at settings first can take a minute or two; say so after one.
-  const slow = myChat.some((a) => now - a.createdAt.getTime() > 60_000);
+  const sentAt = Math.min(...myChat.map((a) => a.createdAt.getTime()));
+  const slow = thinking && now - sentAt > 60_000;
   const lastBot = [...messages].reverse().find((m) => m.role === "assistant");
   // What the assistant is doing while it replies, as the bot writes it on the request.
   const step = myChat.find((a) => a.status === "running")?.message ?? null;
@@ -398,11 +425,10 @@ export default async function QuartermasterPage({
       hold: qmHoldSupplies(QM_MODELS.smart.id, 3),
     },
   };
-  const pastThreads = threads.filter((t) => t.threadId !== threadId);
   const choices = thinking
     ? []
     : messages.length === 0
-      ? STARTERS
+      ? []
       : messages.at(-1)?.role === "assistant"
         ? (lastBot?.choices ?? [])
         : [];
@@ -428,117 +454,255 @@ export default async function QuartermasterPage({
     timeZone: "UTC",
   });
   const canMessage = suppliesLeft >= QM_MIN_MESSAGE_SUPPLIES;
-  const blocked = thinking ? "Sending…" : canMessage ? null : "Out of supplies";
+  const blocked = thinking ? "Garrison is replying" : canMessage ? null : "Out of supplies";
+  const empty = messages.length === 0 && !queued.length && !thinking;
+  // The panel opens by itself while it has something to say.
+  const autoOpen = Boolean(plan || outcome || requestError || tab === "modules");
+  const here = threads.find((t) => t.threadId === threadId);
+
+  const composer = (
+    <form
+      id="qm-composer"
+      action={requestAction}
+      className="aib-composer"
+      key={`${threadId ?? "new"}:${messages.length}`}
+    >
+      {chatHidden}
+      <label className="sr-only" htmlFor="qm-message">
+        Message the AI assistant
+      </label>
+      <ComposerInput
+        max={REQUEST_MAX}
+        prefill={prefill || undefined}
+        placeholder={
+          messages.length
+            ? "Answer, or ask for changes"
+            : "We play Valorant and Apex, about 200 members, mostly ranked"
+        }
+      />
+      <div className="aib-composer__foot">
+        <ModelPicker
+          form="qm-composer"
+          initial={initialModel}
+          smartAllowed={smartAllowed}
+          fast={prices.fast}
+          smart={prices.smart}
+          suppliesLeft={suppliesLeft}
+          upgradeHref={`/servers/${guild.id}/plan`}
+        >
+          <div className="qm-usage">
+            <progress
+              className="qm-usage__bar"
+              max={pool}
+              value={poolLeft}
+              aria-label={`${num(poolLeft)} of ${num(pool)} supplies left this month`}
+            />
+            <p className="qm-usage__text">
+              <span>
+                <strong>{num(poolLeft)}</strong> of {num(pool)} supplies left this month
+                {packLeft ? `, and ${num(packLeft)} extra from packs and votes` : ""}
+              </span>
+              <span className="muted">
+                Renews {renews}. Applying uses 1 for each change the AI made
+                {perPerson ? "; shared across your Free servers" : ""}
+                {shared ? "; shared by your Agency servers" : ""}.
+              </span>
+            </p>
+          </div>
+        </ModelPicker>
+        <button
+          type="submit"
+          className="aib-send"
+          disabled={blocked !== null}
+          aria-label={blocked ?? "Send"}
+          title={blocked ?? "Send"}
+        >
+          <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor">
+            <title>{blocked ?? "Send"}</title>
+            <path
+              d="M8 13V3.5M3.8 7.7 8 3.5l4.2 4.2"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </button>
+      </div>
+    </form>
+  );
+  const tools = preview ? <PanelTools version={`${plan?.id ?? "none"}:${saving}`} /> : null;
+  const tree = preview ? (
+    <ServerPreview name={guild.name} preview={preview} planned={Boolean(plan)} linked edit={edit} />
+  ) : (
+    <p className="qm-plan__empty">Garrison can't read this server's channels right now.</p>
+  );
+  const details = preview ? (
+    <PlanDetails
+      preview={preview}
+      remove={(ref) => removeForm({ ref })}
+      editing={Boolean(editItems)}
+    />
+  ) : null;
+
+  // The message whose card is the waiting draft: the one that wrote it, or the last one whose
+  // draft became it through changes made by hand.
+  const draftAt = plan
+    ? messages.findLast(
+        (m) =>
+          m.buildId !== null &&
+          currentVersion(
+            builds.find((b) => b.id === m.buildId),
+            builds,
+          ) === plan.id,
+      )?.id
+    : undefined;
 
   return (
-    <>
-      <div className="page-head">
-        <div>
-          <h1>AI assistant</h1>
-          <p>Say what you need in plain words; Garrison drafts it, and you apply or undo it.</p>
-          <HowItWorks>{CAN_DO.join(" ")}</HowItWorks>
-        </div>
-      </div>
-
-      <PageTabs
-        label="AI assistant"
-        tabs={[
-          { id: "chat", label: "Chat" },
-          { id: "history", label: "History", count: history.length },
-          { id: "templates", label: "Server templates", count: templates.length },
-        ]}
-      />
-      <TabPanel id="chat" tabs={AI_TABS}>
-        <div className="qm-stack">
-          <div className="qm-work">
-            <section className="g-card qm-chat" id="describe" aria-labelledby="qm-chat-title">
-              <div className="qm-chat__head">
-                <h2 className="qm-chat__title" id="qm-chat-title">
-                  Chat
-                </h2>
-                <span className="qm-chat__head-do">
-                  {pastThreads.length ? (
-                    <details className="qm-threads">
-                      <summary className="g-btn g-btn--ghost g-btn--sm qm-threads__toggle">
-                        Past conversations
-                      </summary>
-                      <ul className="qm-threads__list">
-                        {pastThreads.map((t) => (
-                          <li key={t.threadId}>
-                            <a className="qm-threads__link" href={`?thread=${t.threadId}#describe`}>
-                              <span className="qm-threads__first">{t.first || "Conversation"}</span>
-                              <span className="muted">
-                                {formatTime(t.lastAt)}
-                                {t.drafts ? ` · ${plural(t.drafts, "draft")}` : ""}
-                              </span>
-                            </a>
-                          </li>
-                        ))}
-                      </ul>
-                    </details>
-                  ) : null}
-                  {messages.length ? (
-                    <a className="g-btn g-btn--ghost g-btn--sm" href="?fresh=1#describe">
-                      New conversation
+    <BuilderShell auto={autoOpen}>
+      <header className="aib__bar">
+        <h1 className="sr-only">AI assistant</h1>
+        <PageTabs
+          label="AI assistant"
+          tabs={[
+            { id: "chat", label: "Chat" },
+            { id: "history", label: "History", count: history.length },
+            { id: "templates", label: "Templates", count: templates.length },
+          ]}
+        />
+        <TabPanel id="chat" tabs={AI_TABS} className="aib__do">
+          {threads.length ? (
+            <details className="aib-menu aib-chats" data-menu>
+              <summary className="aib-chats__now">
+                <span>{here?.first || (threadId ? "This chat" : "New chat")}</span>
+                <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor">
+                  <title>Your chats</title>
+                  <path d="m4 6 4 4 4-4" strokeWidth="1.6" strokeLinecap="round" />
+                </svg>
+              </summary>
+              <ul className="aib-menu__sheet aib-chats__list">
+                {threads.map((t) => (
+                  <li key={t.threadId}>
+                    <a
+                      className="aib-chats__link"
+                      href={`?thread=${t.threadId}#describe`}
+                      aria-current={t.threadId === threadId ? "true" : undefined}
+                    >
+                      <span className="aib-chats__first">{t.first || "Conversation"}</span>
+                      <span className="muted">
+                        {formatTime(t.lastAt)}
+                        {t.drafts ? ` · ${plural(t.drafts, "draft")}` : ""}
+                      </span>
                     </a>
-                  ) : null}
-                </span>
-              </div>
-              <ol className="qm-chat__log" aria-live="polite" aria-label="Conversation">
-                {messages.length === 0 && !queued.length ? (
-                  <li className="qm-start">
-                    <span className="qm-msg__mark" aria-hidden="true" />
-                    <p className="qm-start__title">What should we build?</p>
-                    <p className="qm-start__about">
-                      Say it in plain words, or start from one of these. It's drafted beside the
-                      chat, and nothing changes in Discord until you apply it.
-                    </p>
                   </li>
-                ) : null}
-                {messages.map((m) => {
+                ))}
+              </ul>
+            </details>
+          ) : null}
+          {messages.length ? (
+            <a className="aib-icon" href="?fresh=1#describe" title="New chat">
+              <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor">
+                <title>New chat</title>
+                <path
+                  d="M8 3H3.5v9.5H13V8M7 9l.4-2 5-5 1.6 1.6-5 5Z"
+                  strokeWidth="1.4"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </a>
+          ) : null}
+          <PanelButton>
+            <span className="aib-server__name">Your server</span>
+            {plan ? (
+              <Delta {...total} />
+            ) : counts ? (
+              <span className="aib-server__counts">
+                {plural(counts.channels, "channel")}, {plural(counts.roles, "role")}
+              </span>
+            ) : null}
+          </PanelButton>
+        </TabPanel>
+      </header>
+      <TabPanel id="chat" tabs={AI_TABS} className="aib__work">
+        <section
+          className="aib-chat"
+          id="describe"
+          aria-label="Chat"
+          data-empty={empty || undefined}
+        >
+          <div className="aib-chat__scroll">
+            {empty ? (
+              <div className="aib-start">
+                <span className="aib-start__mark" aria-hidden="true" />
+                <h2 className="aib-start__title">What should we build?</h2>
+                <p className="aib-start__about">
+                  Say it in plain words. You'll see a draft first, and nothing changes in Discord
+                  until you apply it.
+                </p>
+              </div>
+            ) : (
+              <ol className="aib-log" aria-live="polite" aria-label="Conversation">
+                {messages.map((m, i) => {
+                  if (m.role === "user")
+                    return (
+                      <li key={m.id} className="aib-msg aib-msg--me">
+                        <p>{m.text}</p>
+                      </li>
+                    );
                   const drafted = m.buildId ? builds.find((b) => b.id === m.buildId) : undefined;
                   const replaced =
                     drafted?.status === "cancelled" && drafted.error?.startsWith("Replaced by");
+                  const live = drafted !== undefined && m.id === draftAt;
+                  // Changed by hand since: the card is about the draft as it stands now.
+                  const shown = live && plan ? plan : drafted;
+                  const before = messages[i - 1];
+                  const took =
+                    before?.role === "user"
+                      ? tookText(m.createdAt.getTime() - before.createdAt.getTime())
+                      : null;
+                  const n = shown ? plural(qmChangeCount(shown), "change") : "";
                   return (
-                    <li
-                      key={m.id}
-                      className={`qm-msg ${m.role === "user" ? "qm-msg--me" : "qm-msg--bot"}`}
-                    >
-                      {m.role === "user" ? null : (
-                        <span className="qm-msg__mark" aria-hidden="true" />
-                      )}
-                      <div className="qm-msg__bubble">
-                        <p className="qm-msg__text">{m.text}</p>
-                        {m.role === "assistant" && m.supplies != null ? (
-                          <span className="qm-msg__cost">
-                            {engineLabel(isSmart(m.model) ? "smart" : "fast")} ·{" "}
-                            {m.supplies
-                              ? `Used ${plural(m.supplies, "supply", "supplies")}`
-                              : "Free"}
+                    <li key={m.id} className="aib-msg">
+                      <ReplyText text={m.text} items={namedItems(layout, drafted)} />
+                      {drafted && shown ? (
+                        <PlanCard
+                          title={shown.summary}
+                          groups={live ? groups : []}
+                          live={live}
+                          status={
+                            live
+                              ? `${n}, ${applying ? "being applied" : "not applied yet"}`
+                              : `${n} · ${
+                                  replaced
+                                    ? "Updated later"
+                                    : discardingIds.has(drafted.id)
+                                      ? "Discarding…"
+                                      : OUTCOME[drafted.status]
+                                }`
+                          }
+                          href={
+                            drafted.status === "applied" || drafted.status === "failed"
+                              ? "?tab=history"
+                              : undefined
+                          }
+                        />
+                      ) : null}
+                      <div className="aib-msg__foot">
+                        <CopyReply text={m.text} />
+                        <ReplyFeedback
+                          guildId={guild.id}
+                          messageId={m.id}
+                          initial={m.feedback === 1 || m.feedback === -1 ? m.feedback : null}
+                        />
+                        {m.supplies != null ? (
+                          <span className="aib-msg__cost">
+                            {[
+                              engineLabel(isSmart(m.model) ? "smart" : "fast"),
+                              took,
+                              m.supplies ? plural(m.supplies, "supply", "supplies") : "free",
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
                           </span>
-                        ) : null}
-                        {m.role === "assistant" ? (
-                          <ReplyFeedback
-                            guildId={guild.id}
-                            messageId={m.id}
-                            initial={m.feedback === 1 || m.feedback === -1 ? m.feedback : null}
-                          />
-                        ) : null}
-                        {drafted ? (
-                          drafted === plan ? (
-                            <a className="qm-msg__plan" href="#qm-plan">
-                              {plural(qmChangeCount(drafted), "change")} · Show changes
-                            </a>
-                          ) : (
-                            <span className="qm-msg__plan qm-msg__plan--past">
-                              {plural(qmChangeCount(drafted), "change")} ·{" "}
-                              {replaced
-                                ? "Updated later"
-                                : discardingIds.has(drafted.id)
-                                  ? "Discarding…"
-                                  : OUTCOME[drafted.status]}
-                            </span>
-                          )
                         ) : null}
                       </div>
                     </li>
@@ -546,182 +710,370 @@ export default async function QuartermasterPage({
                 })}
                 {queued.map((text, i) => (
                   // biome-ignore lint/suspicious/noArrayIndexKey: queued messages have no id yet
-                  <li key={`q${i}`} className="qm-msg qm-msg--me qm-msg--queued">
-                    <div className="qm-msg__bubble">
-                      <p>{text}</p>
-                    </div>
+                  <li key={`q${i}`} className="aib-msg aib-msg--me">
+                    <p>{text}</p>
                   </li>
                 ))}
                 {thinking ? (
-                  <li className="qm-msg qm-msg--bot" role="status">
-                    <span className="qm-msg__mark" aria-hidden="true" />
-                    <div className="qm-msg__bubble qm-msg__typing">
-                      <span className="qm-typing" aria-hidden="true">
-                        <i />
-                        <i />
-                        <i />
+                  <li className="aib-msg aib-working" role="status">
+                    <span className="aib-working__mark" aria-hidden="true" />
+                    <span className="aib-working__step">{step ?? "Reading your message"}</span>
+                    <Elapsed since={sentAt} />
+                    {slow ? (
+                      <span className="aib-msg__cost">
+                        Replies that look at your settings take longer.
                       </span>
-                      <span className="sr-only">Garrison is replying</span>
-                      {step ? <span className="qm-msg__step">{step}</span> : null}
-                      {slow ? (
-                        <span className="qm-msg__cost">
-                          Still working on it. Replies that look at your settings take longer.
-                        </span>
-                      ) : null}
-                    </div>
+                    ) : null}
                   </li>
                 ) : null}
               </ol>
-              {/* Until the 10-minute request expiry, so a slow reply still shows up by itself. */}
-              {thinking ? <WaitingForBot every={2000} forMs={10 * 60_000} /> : null}
-              <ScrollToEnd marker={`${messages.length}:${queued.length}:${thinking}`} />
-              {choices.length ? (
-                <form
-                  action={requestAction}
-                  className={`qm-chat__choices${messages.length ? "" : " qm-chat__choices--start"}`}
-                >
-                  {chatHidden}
-                  <input type="hidden" name="model" value={initialModel} data-model-sync />
-                  {choices.map((c) => (
-                    <button
-                      key={c}
-                      type="submit"
-                      name="message"
-                      value={c}
-                      className="chip"
-                      disabled={blocked !== null}
-                    >
-                      {c}
-                    </button>
-                  ))}
-                </form>
-              ) : null}
-              {/* Running low is when more AI is worth offering: a pack, or Pro for a Free server. */}
-              {runningLow ? (
-                <div className="qm-offer" role="note">
-                  <p className="qm-offer__text">
-                    <strong>
-                      {canMessage
-                        ? "Almost out of supplies this month"
-                        : "Out of supplies this month"}
-                    </strong>
-                    <span>
-                      {smartAllowed
-                        ? `They renew ${renews}. A pack adds ${num(SUPPLY_PACKS.small.supplies)} for ${formatPrice(SUPPLY_PACKS.small.price)}, used once the month's run out and kept a year.`
-                        : `They renew ${renews}. Pro gives this server ${num(AI_SUPPLIES_PER_MONTH.pro)} a month and Smart mode for ${formatPrice(PRICING.pro.monthly)}, or a pack adds ${num(SUPPLY_PACKS.small.supplies)} for ${formatPrice(SUPPLY_PACKS.small.price)}.`}
-                    </span>
-                  </p>
-                  <div className="qm-offer__do">
-                    {smartAllowed ? null : (
-                      <a
-                        className="g-btn g-btn--primary g-btn--sm"
-                        href={`/servers/${guild.id}/plan#plans`}
-                      >
-                        See Pro
-                      </a>
-                    )}
-                    <a
-                      className={`g-btn ${smartAllowed ? "g-btn--primary" : "g-btn--secondary"} g-btn--sm`}
-                      href={`/servers/${guild.id}/plan#supplies`}
-                    >
-                      Buy supplies
-                    </a>
-                  </div>
-                </div>
-              ) : null}
-              <form
-                id="qm-composer"
-                action={requestAction}
-                className="qm-chat__composer"
-                key={`${threadId ?? "new"}:${messages.length}`}
-              >
+            )}
+          </div>
+          <ScrollToEnd marker={`${messages.length}:${queued.length}:${thinking}`} />
+          <div className="aib-chat__foot">
+            {/* Until the 10-minute request expiry, so a slow reply still shows up by itself. */}
+            {thinking ? <WaitingForBot every={2000} forMs={10 * 60_000} /> : null}
+            {choices.length ? (
+              <form action={requestAction} className="aib-choices">
                 {chatHidden}
-                <label className="sr-only" htmlFor="qm-message">
-                  Message the AI assistant
-                </label>
-                <textarea
-                  className="g-input qm-chat__input"
-                  id="qm-message"
-                  name="message"
-                  rows={2}
-                  maxLength={REQUEST_MAX}
-                  required
-                  defaultValue={prefill || undefined}
-                  placeholder={
-                    messages.length
-                      ? "Answer, or ask for changes"
-                      : "We play Valorant and Apex, about 200 members, mostly ranked"
-                  }
-                />
-                <button type="submit" className="g-btn g-btn--primary" disabled={blocked !== null}>
-                  {blocked ?? "Send"}
-                </button>
+                <input type="hidden" name="model" value={initialModel} data-model-sync />
+                {choices.map((c) => (
+                  <button
+                    key={c}
+                    type="submit"
+                    name="message"
+                    value={c}
+                    className="chip"
+                    disabled={blocked !== null}
+                  >
+                    {c}
+                  </button>
+                ))}
               </form>
-              <ModelPicker
-                form="qm-composer"
-                initial={initialModel}
-                smartAllowed={smartAllowed}
-                fast={prices.fast}
-                smart={prices.smart}
-                suppliesLeft={suppliesLeft}
-                upgradeHref={`/servers/${guild.id}/plan`}
-              />
-              <div className="qm-usage">
-                <progress
-                  className="qm-usage__bar"
-                  max={pool}
-                  value={poolLeft}
-                  aria-label={`${num(poolLeft)} of ${num(pool)} supplies left this month`}
-                />
-                <p className="qm-usage__text">
+            ) : null}
+            {/* Running low is when more AI is worth offering: a pack, or Pro for a Free server. */}
+            {runningLow ? (
+              <div className="qm-offer" role="note">
+                <p className="qm-offer__text">
+                  <strong>
+                    {canMessage
+                      ? "Almost out of supplies this month"
+                      : "Out of supplies this month"}
+                  </strong>
                   <span>
-                    <strong>{num(poolLeft)}</strong> of {num(pool)} supplies left this month
-                    {packLeft ? ` · ${num(packLeft)} extra from packs and votes` : ""}
-                  </span>
-                  <span className="muted">
-                    1 a change made by the AI
-                    {perPerson ? " · shared across your Free servers" : ""}
-                    {shared ? " · shared by your Agency servers" : ""} · renews {renews}
+                    {smartAllowed
+                      ? `They renew ${renews}. A pack adds ${num(SUPPLY_PACKS.small.supplies)} for ${formatPrice(SUPPLY_PACKS.small.price)}, used once the month's run out and kept a year.`
+                      : `They renew ${renews}. Pro gives this server ${num(AI_SUPPLIES_PER_MONTH.pro)} a month and Smart mode for ${formatPrice(PRICING.pro.monthly)}, or a pack adds ${num(SUPPLY_PACKS.small.supplies)} for ${formatPrice(SUPPLY_PACKS.small.price)}.`}
                   </span>
                 </p>
-              </div>
-            </section>
-
-            <aside className="g-card qm-plan" id="qm-plan" aria-labelledby="qm-plan-title">
-              <header className="qm-plan__head">
-                <span className="panel__icon qm-plan__icon" aria-hidden="true">
-                  <svg
-                    viewBox="0 0 16 16"
-                    width="16"
-                    height="16"
-                    fill="none"
-                    stroke="currentColor"
-                    aria-hidden="true"
+                <div className="qm-offer__do">
+                  {smartAllowed ? null : (
+                    <a
+                      className="g-btn g-btn--primary g-btn--sm"
+                      href={`/servers/${guild.id}/plan#plans`}
+                    >
+                      See Pro
+                    </a>
+                  )}
+                  <a
+                    className={`g-btn ${smartAllowed ? "g-btn--primary" : "g-btn--secondary"} g-btn--sm`}
+                    href={`/servers/${guild.id}/plan#supplies`}
                   >
-                    <path d="M3 2.5h7l3 3v8H3z" strokeWidth="1.4" strokeLinejoin="round" />
-                    <path d="M5.5 8h5M5.5 10.5h3.5" strokeWidth="1.4" strokeLinecap="round" />
-                  </svg>
+                    Buy supplies
+                  </a>
+                </div>
+              </div>
+            ) : null}
+            {composer}
+            {empty ? (
+              <form action={requestAction} className="aib-starters">
+                {chatHidden}
+                <input type="hidden" name="model" value={initialModel} data-model-sync />
+                {starters(featureValues).map((x) => (
+                  <button
+                    key={x.text}
+                    type="submit"
+                    name="message"
+                    value={x.text}
+                    className="aib-starter"
+                    disabled={blocked !== null}
+                  >
+                    <NavIcon name={x.icon} />
+                    {x.text}
+                  </button>
+                ))}
+              </form>
+            ) : null}
+          </div>
+        </section>
+
+        <aside className="qm-plan" id="qm-plan" aria-labelledby="qm-plan-title">
+          <header className="qm-plan__head">
+            <div className="qm-plan__heading">
+              <h2 className="qm-plan__title" id="qm-plan-title">
+                {plan ? plan.summary : "Your server"}
+              </h2>
+              {saving || discarding ? (
+                <span className="qm-plan__counts" role="status">
+                  {saving ? "Saving your changes…" : "Discarding the draft…"}
                 </span>
-                <div className="qm-plan__heading">
-                  <h2 className="qm-plan__title" id="qm-plan-title">
-                    Your server
-                  </h2>
-                  {saving ? (
-                    <span className="qm-plan__counts" role="status">
-                      Saving your changes…
+              ) : plan ? (
+                <Delta {...total} />
+              ) : counts ? (
+                <span className="qm-plan__counts">
+                  <strong>{counts.channels}</strong> channels, <strong>{counts.roles}</strong>{" "}
+                  roles, <strong>{counts.categories}</strong> categories
+                </span>
+              ) : null}
+            </div>
+            <PanelClose />
+          </header>
+          {saving || applying || discarding ? (
+            <WaitingForBot every={1500} forMs={5 * 60_000} />
+          ) : null}
+          {requestError ? (
+            <div className="notice qm-plan__status" role="alert">
+              {requestError}
+            </div>
+          ) : outcome ? (
+            <div
+              className={`notice qm-plan__status${outcome.status === "done" ? " notice--ok" : ""}`}
+              role={outcome.status === "done" ? "status" : "alert"}
+            >
+              {outcome.message ?? (outcome.status === "done" ? "Done." : "That didn't work.")}
+            </div>
+          ) : null}
+          {plan && mine && conflicts.length ? (
+            <div className="notice qm-plan__status qm-conflicts" role="alert">
+              <p className="qm-conflicts__lead">
+                Some of this draft changed in Discord while it waited:
+              </p>
+              <ul className="qm-conflicts__list">
+                {conflicts.map((c) => (
+                  <li className="qm-conflicts__row" key={c.id}>
+                    <span>{c.text}</span>
+                    <span className="qm-conflicts__do">
+                      {c.keep ? (
+                        <HandButton
+                          guildId={guild.id}
+                          change={{ change: "rename", target: c.id, name: c.keep }}
+                        >
+                          Keep
+                        </HandButton>
+                      ) : null}
+                      <form action={requestAction}>
+                        <input type="hidden" name="guildId" value={guild.id} />
+                        <input type="hidden" name="page" value="quartermaster" />
+                        <input type="hidden" name="kind" value="qm_remove" />
+                        <input type="hidden" name="id" value={plan.id} />
+                        <input type="hidden" name="edit" value={c.id} />
+                        <button type="submit" className="g-btn g-btn--ghost g-btn--sm">
+                          Drop
+                        </button>
+                      </form>
                     </span>
-                  ) : discarding ? (
-                    <span className="qm-plan__counts" role="status">
-                      Discarding the draft…
-                    </span>
-                  ) : counts ? (
-                    <span className="qm-plan__counts">
-                      <strong>{counts.channels}</strong> channels · <strong>{counts.roles}</strong>{" "}
-                      roles · <strong>{counts.categories}</strong> categories
-                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          {thinking ? <p className="qm-plan__lock">Locked while Garrison replies</p> : null}
+          <div className="qm-plan__in" inert={thinking}>
+            <fieldset className="qm-tabs">
+              <legend className="sr-only">Show</legend>
+              {(
+                [
+                  ["channels", "Channels"],
+                  ["roles", "Roles"],
+                  ["modules", "Features"],
+                  ...(plan ? [["changes", "Changes"]] : []),
+                ] as [string, string][]
+              ).map(([id, label]) => (
+                <label key={id}>
+                  <input type="radio" name="qm-tab" value={id} defaultChecked={tab === id} />
+                  <span className="qm-tabs__label">
+                    {label}
+                    {id !== "changes" && inTab(id) ? (
+                      <span className="qm-tabs__count">{inTab(id)}</span>
+                    ) : null}
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+            <div className="qm-plan__body" id="change-list">
+              {tab === "modules" && flash ? (
+                <div
+                  className={`notice qm-plan__notice${flash.ok ? " notice--ok" : ""}`}
+                  role={flash.ok ? "status" : "alert"}
+                >
+                  {flash.ok ?? flash.error}
+                </div>
+              ) : null}
+              <FeaturesPanel
+                guildId={guild.id}
+                values={draftValues(featureValues, plan?.settings ?? [])}
+                channels={featureChannels}
+                stage={canEdit}
+                {...featureOrder(plan?.settings ?? [])}
+              />
+              {editItems ? (
+                <PanelEditing value={editItems}>
+                  {tools}
+                  {tree}
+                  {details}
+                </PanelEditing>
+              ) : (
+                <>
+                  {tools}
+                  {tree}
+                  {details}
+                </>
+              )}
+              {plan ? (
+                <div className="qm-plan__changes">
+                  {plan.plan.length ? (
+                    <div className="qm-settings">
+                      <h3 className="g-label">New</h3>
+                      <p className="aib-new">
+                        {plan.plan.map((o) => (
+                          <span className="aib-chip" data-state="new" key={o.ref}>
+                            {o.kind === "create_role"
+                              ? `@${o.name}`
+                              : o.kind === "create_text_channel"
+                                ? `#${o.name}`
+                                : o.name}
+                          </span>
+                        ))}
+                      </p>
+                    </div>
+                  ) : null}
+                  {diffs.length ? (
+                    <div className="qm-settings">
+                      <h3 className="g-label">Settings</h3>
+                      <dl className="qm-settings__list">
+                        {diffs.map((d) => (
+                          <div key={d.key}>
+                            <dt>{d.label}</dt>
+                            <dd>
+                              {d.from ? (
+                                <>
+                                  <span className="qm-settings__from">{d.from}</span>
+                                  <span aria-hidden="true"> → </span>
+                                  <span className="sr-only"> becomes </span>
+                                </>
+                              ) : null}
+                              <strong>{d.to}</strong>
+                            </dd>
+                            {removeForm({ setting: d.key }, "Remove")}
+                          </div>
+                        ))}
+                      </dl>
+                    </div>
+                  ) : null}
+                  {edits.length ? (
+                    <div className="qm-settings">
+                      <h3 className="g-label">Changes to what exists</h3>
+                      <dl className="qm-settings__list">
+                        {edits.map((e) => (
+                          <div key={`${e.gone ? "-" : "~"}${e.what}`}>
+                            <dt>{e.what}</dt>
+                            <dd>
+                              {e.gone ? (
+                                <span className="notice" role="alert">
+                                  {e.how || "Deleted"}
+                                </span>
+                              ) : (
+                                e.how
+                              )}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                      <p className="g-help">
+                        {deleting
+                          ? `Undo puts every change back, but not ${deleting === 1 ? "the deletion" : `the ${deleting} deletions`}: what's deleted is gone for good.`
+                          : "Undo puts every change back as it was."}
+                      </p>
+                    </div>
+                  ) : null}
+                  {orders.length ? (
+                    <div className="qm-settings">
+                      <h3 className="g-label">New order</h3>
+                      <dl className="qm-settings__list">
+                        {orders.map((o, i) => (
+                          <div key={o.key}>
+                            <dt>{o.where}</dt>
+                            <dd>
+                              <ol className="qm-order">
+                                {o.names.map((n, j) => (
+                                  // biome-ignore lint/suspicious/noArrayIndexKey: names can repeat; the place is the identity
+                                  <li key={j}>{n}</li>
+                                ))}
+                              </ol>
+                            </dd>
+                            {removeForm({ order: String(i) }, "Remove")}
+                          </div>
+                        ))}
+                      </dl>
+                      <p className="g-help">
+                        Top to bottom. Only what's listed moves, among the places it holds now.
+                      </p>
+                    </div>
+                  ) : null}
+                  {writes.length ? (
+                    <WritePreview
+                      writes={writes}
+                      names={mentionNames}
+                      remove={(i) => removeForm({ write: String(i) }, "Remove")}
+                    />
+                  ) : null}
+                  {posts.length ? (
+                    <div className="qm-settings">
+                      <h3 className="g-label">Posts</h3>
+                      <dl className="qm-settings__list">
+                        {posts.map((x, i) => (
+                          <div key={x.what}>
+                            <dt>{x.what}</dt>
+                            <dd>
+                              in <strong>{x.where}</strong>
+                            </dd>
+                            {removeForm({ post: String(i) }, "Remove")}
+                          </div>
+                        ))}
+                      </dl>
+                    </div>
+                  ) : null}
+                  <p className="qm-plan__rules">
+                    Undo removes what a draft made and puts names, settings, access and the order
+                    back. Posts stay, and deletions can't be undone. Staff and bot roles never
+                    change.
+                  </p>
+                  {plan?.notes ? (
+                    <div className="qm-notes">
+                      <h3 className="g-label">Next, Garrison suggests</h3>
+                      <p>{plan.notes}</p>
+                    </div>
                   ) : null}
                 </div>
-                {plan && mine ? (
+              ) : null}
+            </div>
+            {plan ? (
+              <footer className="qm-plan__foot">
+                <p className="qm-plan__cost">
+                  {mine ? (
+                    <>
+                      {charged ? `Uses ${plural(charged, "supply", "supplies")}` : "Free to apply"}
+                      {deleting ? (
+                        <span className="qm-plan__gone">
+                          {plural(deleting, "deletion")} can't be undone
+                        </span>
+                      ) : null}
+                    </>
+                  ) : (
+                    `Only ${plan.requestedByTag} can apply it`
+                  )}
+                </p>
+                {mine ? (
                   <div className="qm-plan__actions">
                     {applying ? null : (
                       <form action={requestAction}>
@@ -729,7 +1081,7 @@ export default async function QuartermasterPage({
                         <input type="hidden" name="page" value="quartermaster" />
                         <input type="hidden" name="kind" value="qm_cancel" />
                         <input type="hidden" name="id" value={plan.id} />
-                        <button type="submit" className="g-btn g-btn--ghost g-btn--sm">
+                        <button type="submit" className="g-btn g-btn--ghost">
                           Discard
                         </button>
                       </form>
@@ -752,287 +1104,18 @@ export default async function QuartermasterPage({
                         }
                       >
                         {applying
-                          ? `Building ${Math.min(built, changes)} of ${changes}…`
+                          ? `Applying ${Math.min(built, changes)} of ${changes}…`
                           : `Apply ${plural(changes, "change")}`}
                       </button>
                     </form>
                   </div>
                 ) : null}
-              </header>
-              {saving || applying || discarding ? (
-                <WaitingForBot every={1500} forMs={5 * 60_000} />
-              ) : null}
-              {requestError ? (
-                <div className="notice qm-plan__status" role="alert">
-                  {requestError}
-                </div>
-              ) : outcome ? (
-                <div
-                  className={`notice qm-plan__status${outcome.status === "done" ? " notice--ok" : ""}`}
-                  role={outcome.status === "done" ? "status" : "alert"}
-                >
-                  {outcome.message ?? (outcome.status === "done" ? "Done." : "That didn't work.")}
-                </div>
-              ) : null}
-              {plan && mine && conflicts.length ? (
-                <div className="notice qm-plan__status qm-conflicts" role="alert">
-                  <p className="qm-conflicts__lead">
-                    Some of this draft changed in Discord while it waited:
-                  </p>
-                  <ul className="qm-conflicts__list">
-                    {conflicts.map((c) => (
-                      <li className="qm-conflicts__row" key={c.id}>
-                        <span>{c.text}</span>
-                        <span className="qm-conflicts__do">
-                          {c.keep ? (
-                            <HandButton
-                              guildId={guild.id}
-                              change={{ change: "rename", target: c.id, name: c.keep }}
-                            >
-                              Keep
-                            </HandButton>
-                          ) : null}
-                          <form action={requestAction}>
-                            <input type="hidden" name="guildId" value={guild.id} />
-                            <input type="hidden" name="page" value="quartermaster" />
-                            <input type="hidden" name="kind" value="qm_remove" />
-                            <input type="hidden" name="id" value={plan.id} />
-                            <input type="hidden" name="edit" value={c.id} />
-                            <button type="submit" className="g-btn g-btn--ghost g-btn--sm">
-                              Drop
-                            </button>
-                          </form>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-              {plan ? (
-                <div className="qm-plan__summary">
-                  <p className="qm-plan__what">{plan.summary}</p>
-                  <p className="g-help">
-                    {sentence ? `${sentence.charAt(0).toUpperCase()}${sentence.slice(1)}. ` : ""}
-                    Uses {plural(charged, "supply", "supplies")}
-                    {charged < changes ? ` (${plural(changes - charged, "hand change")} free)` : ""}
-                    , held until it's applied or discarded. Every message adds to this draft.
-                    {mine ? "" : ` Only ${plan.requestedByTag} can apply it.`}
-                  </p>
-                </div>
-              ) : (
-                <p className="qm-plan__empty">
-                  {canEdit
-                    ? "Nothing waiting. Rename or drag anything below, or ask in the chat: every change shows up here, marked, before anything happens in Discord."
-                    : "Nothing waiting. As Garrison drafts changes in the chat, they show up here, marked, before anything happens in Discord."}
-                </p>
-              )}
-              <fieldset className="qm-tabs">
-                <legend className="sr-only">Show</legend>
-                <label>
-                  <input
-                    type="radio"
-                    name="qm-tab"
-                    value="channels"
-                    defaultChecked={tab === "channels"}
-                  />
-                  <span className="qm-tabs__label">Channels</span>
-                </label>
-                <label>
-                  <input type="radio" name="qm-tab" value="roles" />
-                  <span className="qm-tabs__label">Roles</span>
-                </label>
-                {extras ? (
-                  <label>
-                    <input type="radio" name="qm-tab" value="changes" />
-                    <span className="qm-tabs__label">
-                      Settings <span className="qm-tabs__count">{extras}</span>
-                    </span>
-                  </label>
-                ) : null}
-                <label>
-                  <input
-                    type="radio"
-                    name="qm-tab"
-                    value="modules"
-                    defaultChecked={tab === "modules"}
-                  />
-                  <span className="qm-tabs__label qm-tabs__label--feat">Features</span>
-                </label>
-              </fieldset>
-              <div className="qm-plan__body" id="change-list">
-                {tab === "modules" && flash ? (
-                  <div
-                    className={`notice qm-plan__notice${flash.ok ? " notice--ok" : ""}`}
-                    role={flash.ok ? "status" : "alert"}
-                  >
-                    {flash.ok ?? flash.error}
-                  </div>
-                ) : null}
-                <FeaturesPanel
-                  guildId={guild.id}
-                  values={featureValues}
-                  channels={featureChannels}
-                />
-                {preview ? (
-                  <ServerPreview
-                    name={guild.name}
-                    preview={preview}
-                    planned={Boolean(plan)}
-                    linked
-                    edit={edit}
-                  />
-                ) : (
-                  <p className="qm-plan__empty">
-                    Garrison can't read this server's channels right now.
-                  </p>
-                )}
-                {extras ? (
-                  <div className="qm-plan__changes">
-                    {diffs.length ? (
-                      <div className="qm-settings">
-                        <h3 className="g-label">Settings</h3>
-                        <dl className="qm-settings__list">
-                          {diffs.map((d) => (
-                            <div key={d.key}>
-                              <dt>{d.label}</dt>
-                              <dd>
-                                {d.from ? (
-                                  <>
-                                    <span className="qm-settings__from">{d.from}</span>
-                                    <span aria-hidden="true"> → </span>
-                                    <span className="sr-only"> becomes </span>
-                                  </>
-                                ) : null}
-                                <strong>{d.to}</strong>
-                              </dd>
-                              {removeForm({ setting: d.key }, "Remove")}
-                            </div>
-                          ))}
-                        </dl>
-                      </div>
-                    ) : null}
-                    {edits.length ? (
-                      <div className="qm-settings">
-                        <h3 className="g-label">Changes to what exists</h3>
-                        <dl className="qm-settings__list">
-                          {edits.map((e) => (
-                            <div key={`${e.gone ? "-" : "~"}${e.what}`}>
-                              <dt>{e.what}</dt>
-                              <dd>
-                                {e.gone ? (
-                                  <span className="notice" role="alert">
-                                    {e.how || "Deleted"}
-                                  </span>
-                                ) : (
-                                  e.how
-                                )}
-                              </dd>
-                            </div>
-                          ))}
-                        </dl>
-                        <p className="g-help">
-                          {deleting
-                            ? `Undo puts every change back, but not ${deleting === 1 ? "the deletion" : `the ${deleting} deletions`}: what's deleted is gone for good.`
-                            : "Undo puts every change back as it was."}
-                        </p>
-                      </div>
-                    ) : null}
-                    {orders.length ? (
-                      <div className="qm-settings">
-                        <h3 className="g-label">New order</h3>
-                        <dl className="qm-settings__list">
-                          {orders.map((o, i) => (
-                            <div key={o.key}>
-                              <dt>{o.where}</dt>
-                              <dd>
-                                <ol className="qm-order">
-                                  {o.names.map((n, j) => (
-                                    // biome-ignore lint/suspicious/noArrayIndexKey: names can repeat; the place is the identity
-                                    <li key={j}>{n}</li>
-                                  ))}
-                                </ol>
-                              </dd>
-                              {removeForm({ order: String(i) }, "Remove")}
-                            </div>
-                          ))}
-                        </dl>
-                        <p className="g-help">
-                          Top to bottom. Only what's listed moves, among the places it holds now.
-                        </p>
-                      </div>
-                    ) : null}
-                    {writes.length ? (
-                      <WritePreview
-                        writes={writes}
-                        names={mentionNames}
-                        remove={(i) => removeForm({ write: String(i) }, "Remove")}
-                      />
-                    ) : null}
-                    {posts.length ? (
-                      <div className="qm-settings">
-                        <h3 className="g-label">Posts</h3>
-                        <dl className="qm-settings__list">
-                          {posts.map((x, i) => (
-                            <div key={x.what}>
-                              <dt>{x.what}</dt>
-                              <dd>
-                                in <strong>{x.where}</strong>
-                              </dd>
-                              {removeForm({ post: String(i) }, "Remove")}
-                            </div>
-                          ))}
-                        </dl>
-                      </div>
-                    ) : null}
-                    {plan?.notes ? (
-                      <div className="qm-notes">
-                        <h3 className="g-label">Next, Garrison suggests</h3>
-                        <p>{plan.notes}</p>
-                      </div>
-                    ) : null}
-                  </div>
-                ) : null}
-                {preview ? (
-                  <PlanDetails preview={preview} remove={(ref) => removeForm({ ref })} />
-                ) : null}
-              </div>
-              {plan ? (
-                <footer className="qm-plan__foot">
-                  <span className="qm-plan__delta">
-                    {preview ? (
-                      <span className="qm-plan__add">
-                        +{preview.added.categories + preview.added.channels + preview.added.roles}{" "}
-                        new
-                      </span>
-                    ) : null}
-                    {diffs.length ? (
-                      <span className="qm-plan__edit">~{diffs.length} settings</span>
-                    ) : null}
-                    {posts.length ? <span>{plural(posts.length, "post")}</span> : null}
-                    {orders.length ? (
-                      <span className="qm-plan__edit">
-                        ↕{preview?.moved ?? orders.length} moved
-                      </span>
-                    ) : null}
-                    {edits.length - deleting ? (
-                      <span className="qm-plan__edit">~{edits.length - deleting} changed</span>
-                    ) : null}
-                    {deleting ? <span className="qm-plan__gone">−{deleting} deleted</span> : null}
-                  </span>
-                </footer>
-              ) : null}
-              {plan ? (
-                <p className="qm-plan__rules">
-                  Nothing happens in Discord until you apply. Changes made by hand cost no supplies.
-                  Undo removes what was made and puts names, settings, access and the order back;
-                  posts stay, and deletions can't be undone. Staff and bot roles never change.
-                </p>
-              ) : null}
-            </aside>
+              </footer>
+            ) : null}
           </div>
-        </div>
+        </aside>
       </TabPanel>
-      <TabPanel id="history" tabs={AI_TABS}>
+      <TabPanel id="history" tabs={AI_TABS} className="aib__page">
         <div className="qm-stack">
           <RequestsPanel
             guildId={guild.id}
@@ -1121,7 +1204,7 @@ export default async function QuartermasterPage({
           )}
         </div>
       </TabPanel>
-      <TabPanel id="templates" tabs={AI_TABS}>
+      <TabPanel id="templates" tabs={AI_TABS} className="aib__page">
         <section className="card-col" id="templates" aria-labelledby="templates-title">
           <ListHead
             title="Server templates"
@@ -1266,6 +1349,6 @@ export default async function QuartermasterPage({
           ) : null}
         </section>
       </TabPanel>
-    </>
+    </BuilderShell>
   );
 }

@@ -1,11 +1,11 @@
 "use client";
 
 import { AI_MODES } from "@garrison/db/cards";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 /**
- * The AI's mode, Fast or Smart, for the AI assistant's next message, in the composer. Shows what a message
- * costs on each and about how many are left, and the first time Smart is sent from this
+ * The AI's mode, Fast or Smart, for the AI assistant's next message: a menu in the composer. It
+ * says what a message costs on each and about how many are left, and the first time Smart is sent from this
  * browser asks once, since one Smart message can hold up to a few hundred supplies. Smart is
  * Pro and Agency; on Free it's shown locked with Upgrade. The choice is a radio named
  * "model" in the composer's form, and is copied into the quick replies' form too
@@ -46,8 +46,9 @@ export function ModelPicker({
   smart,
   suppliesLeft,
   upgradeHref,
+  children,
 }: {
-  /** The composer form's id: the switch sits outside it, under the message box. */
+  /** The composer form's id. */
   form: string;
   initial: "fast" | "smart";
   smartAllowed: boolean;
@@ -55,10 +56,12 @@ export function ModelPicker({
   smart: ModelPrice;
   suppliesLeft: number;
   upgradeHref: string;
+  /** What's left this month, under the choice. */
+  children?: ReactNode;
 }) {
   const [model, setModel] = useState<"fast" | "smart">(smartAllowed ? initial : "fast");
   const [asking, setAsking] = useState(false);
-  const root = useRef<HTMLFieldSetElement>(null);
+  const menu = useRef<HTMLDetailsElement>(null);
   const price = model === "smart" ? smart : fast;
   const left = Math.floor(suppliesLeft / price.typical);
 
@@ -81,47 +84,54 @@ export function ModelPicker({
     return () => composer.removeEventListener("submit", onSubmit);
   }, [form, model, smart.hold]);
 
+  const option = (id: "fast" | "smart", p: ModelPrice, locked = false) => (
+    <label className={`aib-model__opt${locked ? " is-locked" : ""}`}>
+      <input
+        className="aib-model__radio"
+        type="radio"
+        name="model"
+        form={form}
+        value={id}
+        checked={model === id}
+        disabled={locked}
+        onChange={() => {
+          setModel(id);
+          if (menu.current) menu.current.open = false;
+        }}
+      />
+      <span className="aib-model__name">{AI_MODES[id].label}</span>
+      <span className="aib-model__about">
+        {AI_MODES[id].about}. About {p.typical} {p.typical === 1 ? "supply" : "supplies"} a message,
+        up to {p.hold}.
+      </span>
+    </label>
+  );
+
   return (
-    <fieldset className="qm-model" ref={root}>
+    <fieldset className="aib-model">
       <legend className="sr-only">AI mode for this message</legend>
-      <div className="qm-model__switch">
-        <label className="qm-model__opt">
-          <input
-            className="qm-model__radio"
-            type="radio"
-            name="model"
-            form={form}
-            value="fast"
-            checked={model === "fast"}
-            onChange={() => setModel("fast")}
-          />
-          <span className="qm-model__name">Fast</span>
-        </label>
-        <label className={`qm-model__opt${smartAllowed ? "" : " is-locked"}`}>
-          <input
-            className="qm-model__radio"
-            type="radio"
-            name="model"
-            form={form}
-            value="smart"
-            checked={model === "smart"}
-            disabled={!smartAllowed}
-            onChange={() => setModel("smart")}
-          />
-          <span className="qm-model__name">Smart</span>
-        </label>
-      </div>
-      <p className="qm-model__price">
-        {AI_MODES[model].label}: {AI_MODES[model].about}. About {price.typical}{" "}
-        {price.typical === 1 ? "supply" : "supplies"} a message, up to {price.hold} · about{" "}
-        {left.toLocaleString("en-US")} {left === 1 ? "message" : "messages"} left
-        {smartAllowed ? null : (
-          <>
-            {" · "}
-            <a href={upgradeHref}>Smart is on Pro</a>
-          </>
-        )}
-      </p>
+      <details className="aib-menu" data-menu ref={menu}>
+        <summary className="aib-composer__pick">
+          {AI_MODES[model].label}
+          <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor">
+            <title>Choose the AI mode</title>
+            <path d="m4 6 4 4 4-4" strokeWidth="1.6" strokeLinecap="round" />
+          </svg>
+        </summary>
+        <div className="aib-menu__sheet aib-model__sheet">
+          {option("fast", fast)}
+          {option("smart", smart, !smartAllowed)}
+          {smartAllowed ? null : (
+            <a className="aib-model__up" href={upgradeHref}>
+              Smart is on Pro
+            </a>
+          )}
+          {children}
+        </div>
+      </details>
+      <span className="aib-composer__left">
+        About {left.toLocaleString("en-US")} {left === 1 ? "message" : "messages"} left
+      </span>
       {asking ? (
         <div className="qm-model__ask" role="alertdialog" aria-label="Send with Smart?">
           <p className="qm-model__ask-text">

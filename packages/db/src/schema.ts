@@ -949,6 +949,8 @@ export interface QmOperation {
    * Absent: a plain text channel.
    */
   textKind?: "announcement" | "forum";
+  /** "admin": added by hand in the Your server panel. It costs no supplies, like QmEdit's. */
+  by?: "admin";
 }
 
 /**
@@ -1023,6 +1025,8 @@ export interface QmSettingChange {
   field: string;
   from: unknown;
   to: unknown;
+  /** "admin": set by hand in the panel's Features. It costs no supplies, like QmEdit's. */
+  by?: "admin";
 }
 
 /**
@@ -1499,14 +1503,28 @@ export const dashboardActionKind = pgEnum("dashboard_action_kind", [
   "staff_leave",
 ]);
 
-/**
- * Take one item out of a waiting AI assistant draft: a channel, category or role it makes
- * (by ref), a setting it changes ("module.field") or a post (by its place in the list).
- */
+/** What the item editor in the Your server panel can set. What's left out stays as it is. */
+export interface QmHandFields {
+  name?: string;
+  /** Channels: a category's id or ref, or null for none. */
+  parent?: string | null;
+  topic?: string;
+  slowmodeSeconds?: number;
+  userLimit?: number;
+  nsfw?: boolean;
+  access?: { privateTo: string[]; readOnly: boolean; posters: string[] };
+  color?: number;
+  hoist?: boolean;
+  mentionable?: boolean;
+  /** Roles: the member permissions it should have (QM_ROLE_PERMISSIONS), in full. */
+  permissions?: string[];
+}
+
 /**
  * One hand change in the AI assistant's Your server panel, into the person's waiting draft
  * (`id`), or a new draft when they have none. `target` is an existing item's id or the ref of
- * one the draft makes.
+ * one the draft makes. `delete` takes a new item out of the draft; `keep` forgets every change
+ * the draft makes to an existing one, its deletion included.
  */
 export type QmEditPayload = { id?: string } & (
   | { change: "rename"; target: string; name: string }
@@ -1517,7 +1535,17 @@ export type QmEditPayload = { id?: string } & (
       parent: string | null;
       items: string[];
     }
+  | { change: "create"; kind: QmOperation["kind"]; name: string; parent: string | null }
+  | { change: "set"; target: string; fields: QmHandFields }
+  | { change: "delete"; target: string }
+  | { change: "keep"; target: string }
+  | { change: "settings"; module: SettingsModule; values: Record<string, unknown> }
 );
+
+/**
+ * Take one item out of a waiting AI assistant draft: a channel, category or role it makes
+ * (by ref), a setting it changes ("module.field") or a post (by its place in the list).
+ */
 
 export interface QmRemovePayload {
   id: string;

@@ -493,3 +493,17 @@ The owner scheduled progress, price before sending, past conversations (phase 3)
 - **Per-item revert** in the workspace: drop one pending change without asking the assistant.
 - **Who may apply.** A setting for whether dashboard members without Manage Server can apply a
   build or only draft one.
+
+## The builder page (2026-12-26)
+
+The assistant's page is one full-height work area: the conversation in the middle, **Your
+server** beside it (a full-screen sheet on phones). The page's parts are in
+`apps/web/components/builder/`, its logic in `apps/web/lib/qm-builder.ts`.
+
+- A reply that drafts something carries a card: channels, roles and features, each with how many
+  are new, changed or deleted. After changes by hand the card is about the draft as it is now.
+- By hand, in the panel: add channels, categories and roles, edit their settings, delete them,
+  put a change back with **Keep**, and switch features. All of it goes into the same draft
+  (`qm_edit`), nothing changes in Discord until Apply, and hand changes use no supplies
+  (`by: "admin"`). This covers "Per-item revert" above.
+- The panel is locked while the assistant replies, so the two never write the draft at once.
