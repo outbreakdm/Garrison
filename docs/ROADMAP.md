@@ -2285,3 +2285,7 @@ Decided (2026-11-12, owner):
   Stripe's identity check and Public details (`docs/RELEASE.md`).
 - 2026-12-26: Polish sweep of every page (desktop and phone): the menu now brings the current page
   into view above Settings and Help, and ticket analytics' staff card has its padding.
+- 2026-12-26: The server list (`/servers`) redone (dashboard only, no migration; not deployed): your
+  servers are cards with the plan, messages this week, a 14-day trend and a lockdown warning
+  (`listServerPulse`); shared servers, ones you're in and ones to add are slim rows; one search
+  narrows the whole page (`components/ServerFilter.tsx`). "Upgrade to Pro" skips servers on Pro.

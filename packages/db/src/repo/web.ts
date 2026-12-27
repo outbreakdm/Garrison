@@ -1,8 +1,11 @@
 import { and, count, desc, eq, gt, gte, inArray, isNull, sql } from "drizzle-orm";
 import type { Db } from "../client";
+import type { GuildPlan } from "../plans";
 import {
   type CaseAction,
   gatehouseSettings,
+  guildActivityDaily,
+  guildPlans,
   guilds,
   lfgPosts,
   lockdowns,
@@ -71,6 +74,57 @@ export async function listActiveGuilds(db: Db, ids: string[]) {
     .from(guilds)
     .where(and(inArray(guilds.id, ids), isNull(guilds.leftAt)))
     .orderBy(guilds.name);
+}
+
+export interface ServerPulse {
+  plan: GuildPlan;
+  /** Messages on each of the last 14 UTC days, oldest first, today last. */
+  messages: number[];
+  lockedDown: boolean;
+}
+
+/** What the server list says about each server someone runs, in three reads however many. */
+export async function listServerPulse(
+  db: Db,
+  ids: string[],
+  now = new Date(),
+): Promise<Map<string, ServerPulse>> {
+  if (!ids.length) return new Map();
+  const days = Array.from({ length: 14 }, (_, i) =>
+    new Date(now.getTime() - (13 - i) * 86_400_000).toISOString().slice(0, 10),
+  );
+  const [plans, counts, locked] = await Promise.all([
+    db
+      .select({ guildId: guildPlans.guildId, plan: guildPlans.plan })
+      .from(guildPlans)
+      .where(inArray(guildPlans.guildId, ids)),
+    db
+      .select()
+      .from(guildActivityDaily)
+      .where(
+        and(
+          inArray(guildActivityDaily.guildId, ids),
+          gte(guildActivityDaily.day, days[0] as string),
+        ),
+      ),
+    db
+      .select({ guildId: lockdowns.guildId })
+      .from(lockdowns)
+      .where(and(inArray(lockdowns.guildId, ids), isNull(lockdowns.endedAt))),
+  ]);
+  const plan = new Map(plans.map((r) => [r.guildId, r.plan]));
+  const sent = new Map(counts.map((r) => [`${r.guildId} ${r.day}`, r.messages]));
+  const locks = new Set(locked.map((r) => r.guildId));
+  return new Map(
+    ids.map((id) => [
+      id,
+      {
+        plan: plan.get(id) ?? "free",
+        messages: days.map((d) => sent.get(`${id} ${d}`) ?? 0),
+        lockedDown: locks.has(id),
+      },
+    ]),
+  );
 }
 
 export async function getActiveGuild(db: Db, id: string) {

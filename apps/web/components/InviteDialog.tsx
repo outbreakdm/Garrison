@@ -15,10 +15,11 @@ export function InviteDialog({ guildName, href }: { guildName: string; href: str
     <>
       <button
         type="button"
-        className="g-btn g-btn--primary"
+        className="g-btn g-btn--secondary g-btn--sm"
+        aria-label={`Add Garrison to ${guildName}`}
         onClick={() => dialog.current?.showModal()}
       >
-        Add Garrison
+        Add
       </button>
       <dialog
         ref={dialog}

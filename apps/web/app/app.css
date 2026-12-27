@@ -1961,120 +1961,6 @@ a:hover .cue {
   font-size: 15px;
   line-height: 24px;
 }
-.server-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-  gap: var(--space-4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.server-tile {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  height: 100%;
-  min-height: 176px;
-  padding: 20px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  box-shadow: var(--card-shadow);
-  color: var(--text);
-  text-decoration: none;
-  transition:
-    border-color 0.2s var(--ease-out),
-    box-shadow 0.25s var(--ease-out),
-    transform 0.25s var(--ease-out);
-}
-a.server-tile:hover,
-a.server-tile:focus-visible {
-  border-color: var(--accent-strong);
-  box-shadow: var(--card-shadow-lift);
-  color: var(--text);
-  transform: translateY(calc(-1 * var(--m-lift)));
-}
-a.server-tile:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-.server-tile__top {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-width: 0;
-}
-.server-tile__id {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-.server-tile__name {
-  min-width: 0;
-  overflow: hidden;
-  font: 700 19px / 26px var(--font-display);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.server-tile__state {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--text-muted);
-  font-size: 13px;
-}
-.server-tile__state::before {
-  content: "";
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--go);
-}
-.server-tile__foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin-top: auto;
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--line);
-  font-size: 14px;
-  font-weight: 600;
-}
-a.server-tile .server-tile__foot {
-  color: var(--accent-strong);
-}
-.server-tile--add {
-  border-style: dashed;
-  background: transparent;
-  box-shadow: none;
-}
-.server-tile--add .server-tile__state::before {
-  height: 2px;
-  border-radius: var(--radius-mark);
-  background: var(--text-muted);
-}
-.server-tile--add .server-tile__foot {
-  border-top-style: dashed;
-}
-.guild-icon--lg {
-  width: 52px;
-  height: 52px;
-  border-radius: var(--radius-lg);
-  font-family: var(--font-display);
-  font-size: 18px;
-}
-.guild-icon--text.guild-icon--lg {
-  background: color-mix(in srgb, var(--accent) 14%, var(--surface-raised));
-  color: var(--accent-strong);
-}
-.server-tile--add .guild-icon--text.guild-icon--lg {
-  background: var(--surface-raised);
-  color: var(--text-muted);
-}
-
 .picker__foot {
   padding-top: var(--space-6);
   border-top: 1px solid var(--line);
@@ -2085,9 +1971,6 @@ a.server-tile .server-tile__foot {
   .picker {
     gap: var(--space-8);
     padding: var(--space-8) var(--space-4) var(--space-12);
-  }
-  .server-tile {
-    min-height: 0;
   }
 }
 .landing__main {
@@ -2689,10 +2572,6 @@ form[data-pending] [aria-busy="true"]::after {
 
 .page-title {
   width: fit-content;
-  max-width: 100%;
-}
-.server-tile__name {
-  justify-self: start;
   max-width: 100%;
 }
 ::view-transition-old(root),

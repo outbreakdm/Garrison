@@ -2762,9 +2762,6 @@ form[data-locked] .seg__opt:has(input:disabled) {
   color: var(--text-muted);
   overflow-wrap: anywhere;
 }
-.server-tile--build {
-  border-color: color-mix(in srgb, var(--accent-strong) 35%, var(--line));
-}
 @media (max-width: 720px) {
   .build-note {
     grid-template-columns: minmax(0, 1fr);
@@ -9282,5 +9279,182 @@ button.flow-card__main {
   }
   .flowpage--tab .flow-bar__titles {
     grid-column: auto;
+  }
+}
+
+/* --- The server list (2026-12-26): cards with a pulse for the ones you run, rows for the rest --- */
+.srv {
+  gap: var(--space-8);
+}
+.srv .build-note {
+  margin-top: 0;
+}
+.srv-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.srv-head p {
+  margin-top: var(--space-2);
+}
+.srv-find {
+  position: relative;
+  flex: 0 1 300px;
+}
+.srv-find svg {
+  position: absolute;
+  top: calc(50% - 8px);
+  left: 12px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+.srv-find .g-input {
+  width: 100%;
+  padding-left: 36px;
+}
+.srv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.srv-card {
+  display: grid;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+  color: var(--text);
+  text-decoration: none;
+  transition:
+    border-color var(--t-mid) var(--ease-out),
+    background-color var(--t-mid) var(--ease-out);
+}
+.srv-card:hover {
+  border-color: color-mix(in srgb, var(--text) 26%, var(--line));
+  background: color-mix(in srgb, var(--text) 2%, var(--surface));
+  color: var(--text);
+}
+.srv-card:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.srv-card__top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+}
+.srv-card__top .cue,
+.srv-rows .cue {
+  color: var(--text-muted);
+}
+.srv-card__id {
+  display: grid;
+  flex: 1;
+  justify-items: start;
+  min-width: 0;
+}
+.srv-card__name {
+  max-width: 100%;
+  overflow: hidden;
+  font: 650 16px / 22px var(--font-display);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.srv-card__plan,
+.srv-card__lock {
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+.srv-card__lock {
+  color: var(--alert);
+  font-weight: 600;
+}
+.srv-card__pulse {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: 56px;
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--line);
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+.srv-card__pulse strong {
+  color: var(--text);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.srv-card__pulse .spark {
+  flex: 0 1 112px;
+  width: 112px;
+  margin: 0;
+}
+.srv-card__go {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px var(--space-4);
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  font-weight: 600;
+}
+.srv-card--pick {
+  border-color: color-mix(in srgb, var(--accent-strong) 35%, var(--line));
+}
+/* One panel, its rows side by side while there's room. The 1px gap is the line between them. */
+.srv-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  list-style: none;
+}
+.srv-rows > .rec-row {
+  min-width: 0;
+  border: 0;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.srv-rows .rec-row__in {
+  height: 100%;
+  min-height: 60px;
+  border-radius: 0;
+}
+.srv-rows .rec-row__meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.srv-rows .guild-icon {
+  width: 32px;
+  height: 32px;
+  font-size: 12px;
+}
+.srv-none {
+  margin: 0;
+  color: var(--text-muted);
+}
+.srv-none:empty {
+  display: none;
+}
+@media (max-width: 720px) {
+  .srv-find {
+    flex-basis: 100%;
   }
 }
