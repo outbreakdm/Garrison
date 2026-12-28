@@ -40,13 +40,13 @@ export const BUILD_IDEAS: { name: string; prompt: string; channels: string[] }[]
     channels: ["ranked-lfg", "scrims", "Stack 1"],
   },
   {
-    name: "Study group",
-    prompt: "A study group with subject channels, a homework help forum and quiet voice rooms",
-    channels: ["maths", "homework-help", "Focus room"],
+    name: "Clan hub",
+    prompt: "A multi-game clan with LFG, raid signups, officer chat and a rules channel",
+    channels: ["looking-for-group", "raid-signups", "officer-chat"],
   },
   {
     name: "Creator community",
-    prompt: "A streamer's community with go-live alerts, clips, fan art and a members area",
+    prompt: "A gaming streamer's community with go-live alerts, clips, fan art and a members area",
     channels: ["live-now", "clips", "fan-art"],
   },
   {
@@ -55,9 +55,9 @@ export const BUILD_IDEAS: { name: string; prompt: string; channels: string[] }[]
     channels: ["server-status", "showcase", "trading"],
   },
   {
-    name: "Book club",
-    prompt: "A book club with a monthly pick, spoiler channels per book and a reading voice room",
-    channels: ["monthly-pick", "spoilers", "Reading room"],
+    name: "RuneScape clan",
+    prompt: "A RuneScape clan with PvM signups, a loot channel, clan chat and game account linking",
+    channels: ["pvm-signups", "loot", "clan-chat"],
   },
   {
     name: "Esports org",
@@ -65,8 +65,8 @@ export const BUILD_IDEAS: { name: string; prompt: string; channels: string[] }[]
     channels: ["announcements", "tryouts", "staff-planning"],
   },
   {
-    name: "Dev community",
-    prompt: "A developer community with help channels, show and tell, job posts and code reviews",
-    channels: ["help", "show-and-tell", "jobs"],
+    name: "LFG hub",
+    prompt: "An LFG hub with ranked and casual groups, squad voice rooms and game account linking",
+    channels: ["ranked-lfg", "casual-lfg", "Squad 1"],
   },
 ];
