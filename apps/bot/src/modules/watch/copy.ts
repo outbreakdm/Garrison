@@ -25,15 +25,15 @@ export function hierarchyError(problem: HierarchyProblem, action: MemberAction, 
     case "self":
       return `You can't ${v.base} yourself.`;
     case "bot":
-      return `I can't ${v.base} myself. Remove Garrison from the server instead.`;
+      return `Garrison can't ${v.base} itself. Remove Garrison from the server instead.`;
     case "owner":
       return `Nobody can ${v.base} the server owner.`;
     case "actor_below":
       return `You can't ${v.base} ${target}: their highest role is level with or above yours.`;
     case "bot_below":
-      return `I can't ${v.base} ${target}: their highest role sits above mine. Drag Garrison above it in Server Settings → Roles.`;
+      return `Garrison can't ${v.base} ${target}: their highest role sits above Garrison's. Drag Garrison above it in Server Settings → Roles.`;
     case "bot_missing_permission":
-      return `I can't ${v.base} members: I'm missing ${v.permission}. Give Garrison that permission in Server Settings → Roles.`;
+      return `Garrison can't ${v.base} members: it's missing ${v.permission}. Give Garrison that permission in Server Settings → Roles.`;
   }
 }
 

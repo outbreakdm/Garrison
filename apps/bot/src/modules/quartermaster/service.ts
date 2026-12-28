@@ -67,6 +67,7 @@ import {
 } from "discord.js";
 import type { BotContext } from "../../commands/types.js";
 import { ensureGuild } from "../../lib/guild-registry.js";
+import { slash } from "../../lib/slash.js";
 import { DANGEROUS_PERMISSIONS } from "../gatehouse/nuke.js";
 import { invalidateLedgerSettings } from "../ledger/service.js";
 import { invalidateRanksSettings } from "../ranks/service.js";
@@ -925,7 +926,7 @@ export async function planBuild(
       ctx.logger.info("AI assistant plan rejected", { guildId: guild.id, errors: checked.errors });
       return {
         ok: false,
-        error: `I couldn't make a safe plan from that:\n${checked.errors
+        error: `Garrison couldn't make a safe plan from that:\n${checked.errors
           .slice(0, 5)
           .map((e) => `- ${e}`)
           .join("\n")}`,
@@ -1032,8 +1033,7 @@ async function runBuild(ctx: BotContext, guild: Guild, build: QmBuild): Promise<
   ) {
     return {
       ok: false,
-      error:
-        "I'm missing Manage Channels or Manage Roles, so I can't build. Run /health for a fix link.",
+      error: `Garrison is missing Manage Channels or Manage Roles, so it can't build. Run ${slash("health")} for a fix link.`,
     };
   }
   const settings = build.settings ?? [];

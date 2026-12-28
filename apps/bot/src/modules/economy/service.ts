@@ -250,7 +250,10 @@ export async function buy(
     if (item.roleId && member.roles.cache.has(item.roleId) && !item.hours)
       return { ok: false, message: `You already have <@&${item.roleId}>.` };
     if (item.hours && !ent["economy.extras"])
-      return { ok: false, message: "Roles for a time are paused: the server is back on Free." };
+      return {
+        ok: false,
+        message: "Timed roles from the shop are paused while this server is on Free.",
+      };
   } else if (!config.staffChannelId) {
     return { ok: false, message: "Staff haven't picked where purchases go yet." };
   }
@@ -310,7 +313,11 @@ export async function decidePurchase(
   done: boolean,
   actor: { id: string; name: string },
 ): Promise<Outcome> {
-  if (!/^[0-9a-f-]{36}$/i.test(id)) return { ok: false, message: "That purchase isn't here." };
+  if (!/^[0-9a-f-]{36}$/i.test(id))
+    return {
+      ok: false,
+      message: "That purchase isn't waiting anymore. Refresh the staff channel.",
+    };
   const row = done
     ? await completePurchase(ctx.db, guild.id, id, actor.name)
     : await refundPurchase(ctx.db, guild.id, id, actor);

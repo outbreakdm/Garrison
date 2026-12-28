@@ -333,6 +333,7 @@ export const HELP = {
       "/raid create",
       "/raid list",
       "/raid timezone",
+      "/raid cancel",
     ],
     modules: ["rally", "ops"],
     keywords: "lfg looking for group squad raid roster signups events calendar attendance",

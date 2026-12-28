@@ -6,9 +6,9 @@ import {
   setBirthday,
   validBirthday,
 } from "@garrison/db";
-import { guildCommand } from "../../commands/builders.js";
+import { ephemeral, guildCommand } from "../../commands/builders.js";
 import type { Command } from "../../commands/types.js";
-import { cardReply } from "../../lib/card.js";
+import { cardMessage } from "../../lib/card.js";
 import { slash } from "../../lib/slash.js";
 
 /**
@@ -55,12 +55,13 @@ export const birthday: Command = {
   async execute(interaction, ctx) {
     const sub = interaction.options.getSubcommand();
     const guildId = interaction.guildId;
+    await interaction.deferReply(ephemeral);
     if (sub === "set") {
       const month = interaction.options.getInteger("month", true);
       const day = interaction.options.getInteger("day", true);
       if (!validBirthday(month, day)) {
-        await interaction.reply(
-          cardReply({
+        await interaction.editReply(
+          cardMessage({
             tone: "caution",
             title: "Not a date",
             blocks: [{ text: `${MONTHS[month - 1]} has no day ${day}.` }],
@@ -70,8 +71,8 @@ export const birthday: Command = {
       }
       await setBirthday(ctx.db, { guildId, userId: interaction.user.id, month, day });
       const settings = await getFunSettings(ctx.db, guildId);
-      await interaction.reply(
-        cardReply({
+      await interaction.editReply(
+        cardMessage({
           tone: "go",
           title: "Birthday saved",
           blocks: [
@@ -87,8 +88,8 @@ export const birthday: Command = {
     }
     if (sub === "remove") {
       const gone = await removeBirthday(ctx.db, guildId, interaction.user.id);
-      await interaction.reply(
-        cardReply({
+      await interaction.editReply(
+        cardMessage({
           tone: "volt",
           title: gone ? "Birthday forgotten" : "Nothing saved",
           blocks: [
@@ -114,8 +115,8 @@ export const birthday: Command = {
       })
       .slice(0, 10);
     const mine = await getBirthday(ctx.db, guildId, interaction.user.id);
-    await interaction.reply(
-      cardReply({
+    await interaction.editReply(
+      cardMessage({
         tone: "volt",
         title: "Birthdays coming up",
         blocks: [

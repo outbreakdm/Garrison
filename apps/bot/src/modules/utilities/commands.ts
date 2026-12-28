@@ -11,9 +11,9 @@ import {
   timedRoleLimit,
 } from "@garrison/db";
 import { type GuildMember, PermissionFlagsBits, type Role } from "discord.js";
-import { guildCommand } from "../../commands/builders.js";
+import { ephemeral, guildCommand } from "../../commands/builders.js";
 import type { Command } from "../../commands/types.js";
-import { type Card, cardReply, ts } from "../../lib/card.js";
+import { type Card, cardMessage, ts } from "../../lib/card.js";
 import { slash } from "../../lib/slash.js";
 import { grantableRoles } from "../applications/service.js";
 
@@ -82,12 +82,13 @@ export const temprole: Command = {
     const sub = interaction.options.getSubcommand();
     const guild = interaction.guild;
     if (sub === "list") {
+      await interaction.deferReply(ephemeral);
       const user = interaction.options.getUser("member");
       const rows = await listTimedRoles(ctx.db, guild.id, user?.id, 25);
-      await interaction.reply(
-        cardReply({
+      await interaction.editReply(
+        cardMessage({
           tone: "volt",
-          title: user ? `Timed roles for ${user.username}` : "Timed roles",
+          title: user ? `Timed roles for ${user.displayName}` : "Timed roles",
           blocks: [
             {
               text: rows.length
@@ -102,12 +103,15 @@ export const temprole: Command = {
       );
       return;
     }
+    await interaction.deferReply(ephemeral);
     const user = interaction.options.getUser("member", true);
     const role = interaction.options.getRole("role", true);
     const target = await guild.members.fetch(user.id).catch(() => null);
     const real = guild.roles.cache.get(role.id);
     if (!real) {
-      await interaction.reply(cardReply(note("Role not found", "Pick a role from this server.")));
+      await interaction.editReply(
+        cardMessage(note("Role not found", "Pick a role from this server.")),
+      );
       return;
     }
     const problem = roleProblem(
@@ -117,15 +121,18 @@ export const temprole: Command = {
       grantableRoles(guild, [real.id]).length === 1,
     );
     if (problem) {
-      await interaction.reply(cardReply(note("Can't use that role", problem)));
+      await interaction.editReply(cardMessage(note("Can't use that role", problem)));
       return;
     }
     if (sub === "remove") {
       const row = await getTimedRole(ctx.db, guild.id, user.id, real.id);
       if (!row) {
-        await interaction.reply(
-          cardReply(
-            note("Not a timed role", `${user.username} doesn't have ${real.name} as a timed role.`),
+        await interaction.editReply(
+          cardMessage(
+            note(
+              "Not a timed role",
+              `${user.displayName} doesn't have ${real.name} as a timed role.`,
+            ),
           ),
         );
         return;
@@ -136,8 +143,8 @@ export const temprole: Command = {
           `Garrison: timed role taken off by ${interaction.user.username}`,
         );
       await removeTimedRole(ctx.db, row.id);
-      await interaction.reply(
-        cardReply({
+      await interaction.editReply(
+        cardMessage({
           tone: "go",
           title: "Taken off",
           blocks: [{ text: `<@${user.id}> no longer has <@&${real.id}>.` }],
@@ -147,15 +154,15 @@ export const temprole: Command = {
       return;
     }
     if (!target || user.bot) {
-      await interaction.reply(
-        cardReply(note("Not a member", "Give timed roles to members of this server, not bots.")),
+      await interaction.editReply(
+        cardMessage(note("Not a member", "Give timed roles to members of this server, not bots.")),
       );
       return;
     }
     const ms = parseDuration(interaction.options.getString("for", true));
     if (!ms) {
-      await interaction.reply(
-        cardReply(
+      await interaction.editReply(
+        cardMessage(
           note(
             "How long?",
             `Write a time like 30m, 2h, 3d, 1w or 1d 12h: a minute to ${TIMED_ROLE_MAX_DAYS} days.`,
@@ -168,8 +175,8 @@ export const temprole: Command = {
     if (!had) {
       const limit = timedRoleLimit(entitlements(await getGuildPlan(ctx.db, guild.id)));
       if ((await countTimedRoles(ctx.db, guild.id)) >= limit) {
-        await interaction.reply(
-          cardReply(
+        await interaction.editReply(
+          cardMessage(
             note(
               "Too many timed roles",
               `This server has ${limit} timed roles running, its plan's most. Garrison Pro runs 1,000.`,
@@ -188,8 +195,8 @@ export const temprole: Command = {
       expiresAt,
       givenBy: interaction.user.id,
     });
-    await interaction.reply(
-      cardReply({
+    await interaction.editReply(
+      cardMessage({
         tone: "go",
         title: had ? "Timed role moved" : "Timed role given",
         blocks: [

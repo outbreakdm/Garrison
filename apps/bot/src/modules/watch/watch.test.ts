@@ -86,7 +86,7 @@ describe("copy", () => {
   });
   it("explains refusals with the fix", () => {
     expect(hierarchyError("bot_below", "timeout", "@Kel")).toBe(
-      "I can't time out @Kel: their highest role sits above mine. Drag Garrison above it in Server Settings → Roles.",
+      "Garrison can't time out @Kel: their highest role sits above Garrison's. Drag Garrison above it in Server Settings → Roles.",
     );
   });
 });

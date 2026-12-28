@@ -1,6 +1,6 @@
 import { brand, inviteUrl } from "@garrison/brand";
 import { newRefCode, pausedText } from "@garrison/db";
-import { type Interaction, MessageFlags } from "discord.js";
+import type { Interaction } from "discord.js";
 import { buttons, commandsByName, modals, selects } from "./commands/index.js";
 import type { BotContext } from "./commands/types.js";
 import { notice } from "./lib/card.js";
@@ -12,7 +12,7 @@ import { VOTE_PREFIX } from "./modules/votes/service.js";
 // Angle brackets stop Discord unfurling the invite into a large card. The reference finds this
 // exact error in the staff error log (/staff/errors).
 export const failureText = (ref: string) =>
-  `Something went wrong on my side. Try again in a moment.\n-# Keeps happening? Tell us in the support server with reference \`${ref}\`: <${brand.supportUrl}>`;
+  `Something went wrong on Garrison's side. Try again in a moment.\n-# Keeps happening? Tell us in the support server with reference \`${ref}\`: <${brand.supportUrl}>`;
 
 export async function handleInteraction(interaction: Interaction, ctx: BotContext) {
   if (interaction.isAutocomplete()) {
@@ -36,9 +36,7 @@ export async function handleInteraction(interaction: Interaction, ctx: BotContex
 
   // Someone Garrison staff blocked (/staff/controls): a short refusal, nothing else.
   if (ctx.controls?.userBlocked(interaction.user.id)) {
-    await interaction
-      .reply({ content: "You can't use Garrison.", flags: MessageFlags.Ephemeral })
-      .catch(() => {});
+    await interaction.reply(notice("You can't use Garrison.", "alert")).catch(() => {});
     return;
   }
   // An area staff paused, for every server or this one: say so instead of running it.
@@ -49,9 +47,7 @@ export async function handleInteraction(interaction: Interaction, ctx: BotContex
       : { customId: interaction.customId },
   );
   if (paused) {
-    await interaction
-      .reply({ content: pausedText(paused), flags: MessageFlags.Ephemeral })
-      .catch(() => {});
+    await interaction.reply(notice(pausedText(paused), "caution")).catch(() => {});
     return;
   }
 
@@ -88,7 +84,7 @@ export async function handleInteraction(interaction: Interaction, ctx: BotContex
       const content = interaction.guildId
         ? `Garrison isn't in this server yet, so its commands can't work here. Someone with Manage Server can add it: <${inviteUrl(interaction.applicationId, interaction.guildId)}>`
         : "Garrison commands work inside a server.";
-      await interaction.reply({ content, flags: MessageFlags.Ephemeral });
+      await interaction.reply(notice(content, "intel"));
     }
     return;
   }

@@ -145,7 +145,7 @@ async function roomFor(
 ) {
   const channel = channelId ? guild.channels.cache.get(channelId) : undefined;
   if (!channel || channel.type !== ChannelType.GuildVoice)
-    return { ok: false as const, why: "This room is gone." };
+    return { ok: false as const, why: "This voice room is gone. Join New room to make another." };
   const room = await getVoiceRoom(ctx.db, channel.id);
   if (!room) return { ok: false as const, why: "This isn't a Garrison voice room anymore." };
   if (room.ownerId !== userId)
@@ -166,7 +166,7 @@ export const roomButtons: ButtonHandler = {
     const [, action, channelId] = interaction.customId.split(":");
     const found = await roomFor(ctx, interaction.guild, channelId, interaction.user.id);
     if (!found.ok) {
-      await interaction.reply({ content: found.why, ...ephemeral, allowedMentions: { parse: [] } });
+      await interaction.reply(notice(found.why, "alert"));
       return;
     }
     const { channel, room } = found;
@@ -194,6 +194,7 @@ export const roomButtons: ButtonHandler = {
       return;
     }
     if (action === "lock" || action === "hide") {
+      await interaction.deferUpdate();
       const state = roomState(channel);
       const on = action === "lock" ? !state.locked : !state.hidden;
       const bit = action === "lock" ? "Connect" : "ViewChannel";
@@ -209,10 +210,10 @@ export const roomButtons: ButtonHandler = {
           { reason: `Voice room ${on ? action : `un${action}`}ed by its owner` },
         );
       } catch {
-        await interaction.reply(notice(REFUSED, "alert"));
+        await interaction.followUp(notice(REFUSED, "alert"));
         return;
       }
-      await interaction.update(cardEdit(interaction.message, roomPanel(channel, room.ownerId)));
+      await interaction.editReply(cardEdit(interaction.message, roomPanel(channel, room.ownerId)));
       return;
     }
     if (action === "kick" || action === "hand") {
@@ -247,11 +248,12 @@ export const roomPicks: SelectHandler = {
   prefix: ROOM_PICK_PREFIX,
   async execute(interaction, ctx) {
     const [, action, channelId] = interaction.customId.split(":");
+    await interaction.deferUpdate();
     const found = await roomFor(ctx, interaction.guild, channelId, interaction.user.id);
     const done = (text: string) =>
-      interaction.update(cardEdit(interaction.message, { title: text }));
+      interaction.editReply(cardEdit(interaction.message, { title: text }));
     if (!found.ok) {
-      await done(found.why);
+      await interaction.followUp(notice(found.why, "alert"));
       return;
     }
     const { channel, room } = found;
@@ -295,7 +297,7 @@ export const roomForms: ModalHandler = {
     const [, action, channelId] = interaction.customId.split(":");
     const found = await roomFor(ctx, interaction.guild, channelId, interaction.user.id);
     if (!found.ok) {
-      await interaction.reply({ content: found.why, ...ephemeral, allowedMentions: { parse: [] } });
+      await interaction.reply(notice(found.why, "alert"));
       return;
     }
     const { channel, room } = found;
@@ -307,7 +309,9 @@ export const roomForms: ModalHandler = {
     if (action === "limit") {
       const n = value ? Number(value) : 0;
       if (!Number.isInteger(n) || n < 0 || n > VOICE_LIMITS.userLimit) {
-        await interaction.editReply(`A number from 0 (no limit) to ${VOICE_LIMITS.userLimit}.`);
+        await interaction.editReply(
+          notice(`A number from 0 (no limit) to ${VOICE_LIMITS.userLimit}.`, "caution"),
+        );
         return;
       }
       const ok = await channel.setUserLimit(n, "Voice room limit set by its owner").then(
@@ -315,12 +319,17 @@ export const roomForms: ModalHandler = {
         () => false,
       );
       if (ok) await refreshRoomPanel(channel, room);
-      await interaction.editReply(ok ? (n ? `Up to ${n} people now.` : "No limit now.") : REFUSED);
+      await interaction.editReply(
+        notice(
+          ok ? (n ? `Up to ${n} people now.` : "No limit now.") : REFUSED,
+          ok ? "go" : "alert",
+        ),
+      );
       return;
     }
     const name = value.replace(/\s+/g, " ").slice(0, 100);
     if (!name) {
-      await interaction.editReply("Give the room a name.");
+      await interaction.editReply(notice("Give the room a name.", "caution"));
       return;
     }
     // Discord allows two renames every ten minutes; past that it waits, so don't hold the reply.
@@ -334,12 +343,17 @@ export const roomForms: ModalHandler = {
     ]);
     if (quick === "slow") {
       await interaction.editReply(
-        "Discord allows two renames every ten minutes, so it'll change in a few minutes.",
+        notice(
+          "Discord allows two renames every ten minutes, so it'll change in a few minutes.",
+          "caution",
+        ),
       );
       void renamed.then((ok) => (ok ? refreshRoomPanel(channel, room) : undefined));
       return;
     }
     if (quick) await refreshRoomPanel(channel, room);
-    await interaction.editReply(quick ? `Renamed to ${name}.` : REFUSED);
+    await interaction.editReply(
+      notice(quick ? `Renamed to ${name}.` : REFUSED, quick ? "go" : "alert"),
+    );
   },
 };

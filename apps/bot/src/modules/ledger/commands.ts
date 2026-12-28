@@ -1,8 +1,9 @@
 import { searchLedger, updateLedgerSettings } from "@garrison/db";
 import { ChannelType, PermissionFlagsBits } from "discord.js";
-import { guildCommand } from "../../commands/builders.js";
+import { ephemeral, guildCommand } from "../../commands/builders.js";
 import type { Command } from "../../commands/types.js";
-import { cardReply, ts } from "../../lib/card.js";
+import { cardMessage, ts } from "../../lib/card.js";
+import { dashboardButton } from "../../lib/dashboard.js";
 import { ensureGuild } from "../../lib/guild-registry.js";
 import { safeText } from "../../lib/text.js";
 import { TYPE_LABELS } from "./describe.js";
@@ -46,6 +47,7 @@ export const logs: Command = {
     .toJSON(),
   async execute(interaction, ctx) {
     const guild = interaction.guild;
+    await interaction.deferReply(ephemeral);
     await ensureGuild(ctx, guild);
 
     if (interaction.options.getSubcommand() === "search") {
@@ -56,8 +58,8 @@ export const logs: Command = {
         const role = e.actorId === user.id ? "by them" : "to them";
         return `\`#${e.id}\` **${TYPE_LABELS[e.type] ?? e.type}** · ${safeText(e.summary)} · ${role} · ${ts(e.createdAt)}`;
       });
-      await interaction.reply(
-        cardReply({
+      await interaction.editReply(
+        cardMessage({
           tone: "intel",
           title: `Log for ${safeText(user.displayName)}`,
           lead: lines.length ? undefined : "No events in the log for this member.",
@@ -81,14 +83,16 @@ export const logs: Command = {
       : await cachedLedgerSettings(ctx, guild.id);
     invalidateLedgerSettings(guild.id);
     const saved = Object.keys(patch).length > 0;
-    await interaction.reply(
-      cardReply({
+    const open = dashboardButton(ctx.appUrl, guild.id, "/ledger");
+    await interaction.editReply(
+      cardMessage({
         tone: saved ? "go" : "volt",
         title: saved ? "Log settings saved" : "Log settings",
         facts: [
           { label: "Posting to", value: s.channelId ? `<#${s.channelId}>` : "Dashboard only" },
           { label: "Kept for", value: `${s.retentionDays} days` },
         ],
+        actions: open ? [open] : undefined,
         module: "ledger",
       }),
     );

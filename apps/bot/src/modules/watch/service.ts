@@ -84,7 +84,7 @@ export async function checkMemberAction(
   });
   if (problem) return hierarchyError(problem, action, `<@${target.id}>`);
   if (action === "timeout" && member?.permissions.has(PermissionFlagsBits.Administrator)) {
-    return `I can't time out <@${target.id}>: Discord doesn't allow timeouts on administrators.`;
+    return `Garrison can't time out <@${target.id}>: Discord doesn't allow timeouts on administrators.`;
   }
   return null;
 }

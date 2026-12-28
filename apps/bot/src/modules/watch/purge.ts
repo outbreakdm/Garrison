@@ -34,7 +34,7 @@ export async function purgeMessages(
   if (!perms?.has([PermissionFlagsBits.ManageMessages, PermissionFlagsBits.ReadMessageHistory])) {
     return {
       ok: false,
-      error: `I can't delete messages in <#${channel.id}>: I'm missing Manage Messages or Read Message History there. Give Garrison both in the channel's permissions.`,
+      error: `Garrison can't delete messages in <#${channel.id}>: it's missing Manage Messages or Read Message History there. Give Garrison both in the channel's permissions.`,
     };
   }
   const fetched: Collection<string, Message> = await channel.messages.fetch({ limit: 100 });

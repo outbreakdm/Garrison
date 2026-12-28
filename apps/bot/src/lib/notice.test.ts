@@ -1,7 +1,7 @@
 import { embedColors } from "@garrison/brand";
 import { MessageFlags } from "discord.js";
 import { describe, expect, it } from "vitest";
-import { notice } from "./card.js";
+import { notice, publicNotice } from "./card.js";
 
 const textOf = (n: ReturnType<typeof notice>) => {
   const json = n.components[0].toJSON() as { components: { content?: string }[] };
@@ -28,5 +28,11 @@ describe("notice", () => {
   it("leaves one-sentence and marked-up text as written", () => {
     expect(textOf(notice("That raid is gone."))).toBe("That raid is gone.");
     expect(textOf(notice("<@1> isn't here. Try again."))).toBe("<@1> isn't here. Try again.");
+  });
+
+  it("can draw the same card in public", () => {
+    const n = publicNotice("Saved.", "go");
+    expect(n.flags & MessageFlags.Ephemeral).toBeFalsy();
+    expect(n.flags & MessageFlags.IsComponentsV2).toBeTruthy();
   });
 });

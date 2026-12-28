@@ -1,5 +1,4 @@
 import {
-  cancelOpsEvent,
   countScheduledOps,
   createOpsEvent,
   getOpsEvent,
@@ -14,27 +13,32 @@ import {
 } from "@garrison/db";
 import {
   ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
   ModalBuilder,
   PermissionFlagsBits,
   TextInputBuilder,
   TextInputStyle,
 } from "discord.js";
-import { guildCommand } from "../../commands/builders.js";
+import { ephemeral, guildCommand } from "../../commands/builders.js";
 import type { ButtonHandler, Command, ModalHandler } from "../../commands/types.js";
-import { cardEdit, cardReply, notice, ts } from "../../lib/card.js";
+import { cardEdit, cardMessage, cardReply, notice, publicNotice, ts } from "../../lib/card.js";
 import { ensureGuild } from "../../lib/guild-registry.js";
 import { slash } from "../../lib/slash.js";
 import { safeText } from "../../lib/text.js";
 import { parseSlots } from "../rally/parse.js";
 import { answerButton } from "./answers.js";
 import { OPS_PREFIX } from "./card.js";
-import { announcePromotion, raidCard, refreshOpsCard } from "./service.js";
+import { announcePromotion, cancelRaidOccurrence, raidCard, refreshOpsCard } from "./service.js";
 import { parseTimeZone, parseWhen } from "./when.js";
 
 /** Scheduled events per server. Raids are planned weeks ahead; this caps abuse, not use. */
 export const MAX_SCHEDULED = 25;
 const SPEC = /^[\p{L}\p{N} +'/-]{0,20}$/u;
 const UUID = /^[0-9a-f-]{36}$/;
+
+const gone = () =>
+  notice(`That raid isn't scheduled anymore. Check ${slash("raid list")}.`, "alert");
 
 export const raid: Command = {
   data: guildCommand(
@@ -98,6 +102,22 @@ export const raid: Command = {
     .addSubcommand((s) => s.setName("list").setDescription("Show upcoming raids"))
     .addSubcommand((s) =>
       s
+        .setName("cancel")
+        .setDescription("Cancel a scheduled raid")
+        .addStringOption((o) =>
+          o
+            .setName("raid")
+            .setDescription("Which raid. Default: the next one")
+            .setAutocomplete(true),
+        )
+        .addBooleanOption((o) =>
+          o
+            .setName("stop_repeating")
+            .setDescription("For a weekly raid: don't post it again next week"),
+        ),
+    )
+    .addSubcommand((s) =>
+      s
         .setName("timezone")
         .setDescription("Set the server's default time zone for raids")
         .addStringOption((o) =>
@@ -110,7 +130,25 @@ export const raid: Command = {
     )
     .toJSON(),
   async autocomplete(interaction, ctx) {
-    const typed = interaction.options.getFocused().toLowerCase();
+    const focused = interaction.options.getFocused(true);
+    if (focused.name === "raid") {
+      const q = focused.value.trim().toLowerCase();
+      const events = await listUpcomingOps(ctx.db, interaction.guildId);
+      await interaction.respond(
+        events
+          .filter((e) => e.title.toLowerCase().includes(q) || e.id.startsWith(q))
+          .slice(0, 25)
+          .map((e) => ({
+            name: `${e.title} · ${e.startsAt.toISOString().slice(0, 16).replace("T", " ")}`.slice(
+              0,
+              100,
+            ),
+            value: e.id,
+          })),
+      );
+      return;
+    }
+    const typed = focused.value.toLowerCase();
     const teams = await listRosterTeams(ctx.db, interaction.guildId);
     await interaction.respond(
       teams
@@ -121,7 +159,6 @@ export const raid: Command = {
   },
   async execute(interaction, ctx) {
     const guild = interaction.guild;
-    await ensureGuild(ctx, guild);
     const sub = interaction.options.getSubcommand();
 
     if (sub === "timezone") {
@@ -130,17 +167,21 @@ export const raid: Command = {
         await interaction.reply(notice(tz.error, "alert"));
         return;
       }
+      await interaction.deferReply(ephemeral);
+      await ensureGuild(ctx, guild);
       await setOpsTimezone(ctx.db, guild.id, tz.value);
-      await interaction.reply(
+      await interaction.editReply(
         notice(`Saved. Raids use ${tz.value} unless you say otherwise.`, "go"),
       );
       return;
     }
 
     if (sub === "list") {
+      await interaction.deferReply(ephemeral);
+      await ensureGuild(ctx, guild);
       const events = await listUpcomingOps(ctx.db, guild.id);
       if (!events.length) {
-        await interaction.reply(
+        await interaction.editReply(
           notice(`No raids scheduled. Create one with ${slash("raid create")}.`, "intel"),
         );
         return;
@@ -151,7 +192,7 @@ export const raid: Command = {
           : `<#${e.channelId}>`;
         return `- [${safeText(e.title)}](${link}) · ${ts(e.startsAt, "F")}${e.repeatWeekly ? " · weekly" : ""}`;
       });
-      await interaction.reply(
+      await interaction.editReply(
         cardReply({
           title: `${events.length} upcoming ${events.length === 1 ? "raid" : "raids"}`,
           blocks: [{ text: lines.join("\n") }],
@@ -162,39 +203,80 @@ export const raid: Command = {
       return;
     }
 
-    const channel = interaction.channel;
-    if (!channel?.isSendable()) {
-      await interaction.reply(notice("I can't post in this channel.", "alert"));
+    if (sub === "cancel") {
+      await interaction.deferReply(ephemeral);
+      await ensureGuild(ctx, guild);
+      const asked = interaction.options.getString("raid");
+      const upcoming = await listUpcomingOps(ctx.db, guild.id);
+      const event =
+        (asked
+          ? (upcoming.find((e) => e.id === asked) ??
+            upcoming.find((e) => e.title.toLowerCase() === asked.toLowerCase()))
+          : upcoming[0]) ?? null;
+      if (!event) {
+        await interaction.editReply(
+          notice(
+            asked
+              ? `No scheduled raid matches that. Check ${slash("raid list")}.`
+              : `No raids scheduled. Create one with ${slash("raid create")}.`,
+            "intel",
+          ),
+        );
+        return;
+      }
+      const canManage = interaction.memberPermissions.has(PermissionFlagsBits.ManageEvents);
+      if (interaction.user.id !== event.hostId && !canManage) {
+        await interaction.editReply(
+          notice("Only the host or someone with Manage Events can cancel this raid.", "alert"),
+        );
+        return;
+      }
+      const stop = interaction.options.getBoolean("stop_repeating") === true;
+      const { cancelled, next } = await cancelRaidOccurrence(ctx, guild, event, {
+        stopRepeating: stop,
+      });
+      if (!cancelled) {
+        await interaction.editReply(gone());
+        return;
+      }
+      await interaction.editReply(cancelNotice(cancelled, next, stop));
       return;
     }
+
+    const channel = interaction.channel;
+    if (!channel?.isSendable()) {
+      await interaction.reply(notice("Garrison can't post in this channel.", "alert"));
+      return;
+    }
+    await interaction.deferReply();
+    await ensureGuild(ctx, guild);
     const tz = parseTimeZone(
       interaction.options.getString("timezone"),
       await getOpsTimezone(ctx.db, guild.id),
     );
     if (!tz.ok) {
-      await interaction.reply(notice(tz.error, "alert"));
+      await interaction.editReply(publicNotice(tz.error, "alert"));
       return;
     }
     const when = parseWhen(interaction.options.getString("when", true), tz.value);
     if (!when.ok) {
-      await interaction.reply(notice(when.error, "alert"));
+      await interaction.editReply(publicNotice(when.error, "alert"));
       return;
     }
     const slots = parseSlots(interaction.options.getString("roles", true), null);
     if (!slots.ok) {
-      await interaction.reply(notice(slots.error, "alert"));
+      await interaction.editReply(publicNotice(slots.error, "alert"));
       return;
     }
     if ((await countScheduledOps(ctx.db, guild.id)) >= MAX_SCHEDULED) {
-      await interaction.reply(
-        notice(
-          `This server has ${MAX_SCHEDULED} raids scheduled, the most I hold. Cancel one first.`,
+      await interaction.editReply(
+        publicNotice(
+          `This server has ${MAX_SCHEDULED} raids scheduled, the most Garrison holds. Cancel one with ${slash("raid cancel")} first.`,
           "caution",
         ),
       );
       return;
     }
-    // A team makes it organized: its members answer, and officers pick the lineup.
     const askedTeam = interaction.options.getString("team");
     const teams = askedTeam ? await listRosterTeams(ctx.db, guild.id) : [];
     const team =
@@ -202,7 +284,7 @@ export const raid: Command = {
       teams.find((t) => t.name.toLowerCase() === askedTeam?.toLowerCase()) ??
       null;
     if (askedTeam && !team) {
-      await interaction.reply(notice("There's no roster team by that name.", "intel"));
+      await interaction.editReply(publicNotice("There's no roster team by that name.", "intel"));
       return;
     }
     const style =
@@ -222,17 +304,51 @@ export const raid: Command = {
       teamId: team?.id ?? null,
     });
     if (!event) {
-      await interaction.reply(notice("I couldn't schedule that. Try again.", "alert"));
+      await interaction.editReply(
+        publicNotice("Garrison couldn't schedule that raid. Try again in a moment.", "alert"),
+      );
       return;
     }
-    const response = await interaction.reply({
-      ...cardReply(await raidCard(ctx, event, []), { ephemeral: false }),
-      withResponse: true,
-    });
-    const sent = response.resource?.message;
-    if (sent) await setOpsMessage(ctx.db, event.id, sent.id);
+    await interaction.editReply(cardMessage(await raidCard(ctx, event, [])));
+    const sent = await interaction.fetchReply();
+    await setOpsMessage(ctx.db, event.id, sent.id);
   },
 };
+
+function cancelNotice(
+  event: { title: string; repeatWeekly: boolean },
+  next: { id: string } | null,
+  stop: boolean,
+) {
+  if (!event.repeatWeekly || stop)
+    return notice(
+      stop && event.repeatWeekly
+        ? `Cancelled ${safeText(event.title)}. It won't be posted again.`
+        : `Cancelled ${safeText(event.title)}.`,
+      "go",
+    );
+  if (next)
+    return {
+      ...cardReply({
+        tone: "go",
+        title: `Cancelled ${safeText(event.title)}`,
+        blocks: [
+          { text: "Next week is posted. Stop the series if this raid shouldn't come back." },
+        ],
+        actions: [
+          new ButtonBuilder()
+            .setCustomId(`${OPS_PREFIX}:stoprepeat:${next.id}`)
+            .setLabel("Stop repeating")
+            .setStyle(ButtonStyle.Secondary),
+        ],
+        module: "ops",
+      }),
+    };
+  return notice(
+    `Cancelled ${safeText(event.title)}. Next week couldn't be posted: this server already has a raid in that series, or the schedule is full.`,
+    "caution",
+  );
+}
 
 export const opsButtons: ButtonHandler = {
   prefix: OPS_PREFIX,
@@ -263,39 +379,75 @@ export const opsButtons: ButtonHandler = {
       return;
     }
 
+    if (action === "stoprepeat") {
+      await interaction.deferReply(ephemeral);
+      const event = await getOpsEvent(ctx.db, interaction.guild.id, eventId);
+      if (event?.status !== "scheduled") {
+        await interaction.editReply(gone());
+        return;
+      }
+      const canManage = interaction.memberPermissions.has(PermissionFlagsBits.ManageEvents);
+      if (interaction.user.id !== event.hostId && !canManage) {
+        await interaction.editReply(
+          notice("Only the host or someone with Manage Events can stop this series.", "alert"),
+        );
+        return;
+      }
+      const { cancelled } = await cancelRaidOccurrence(ctx, interaction.guild, event, {
+        stopRepeating: true,
+      });
+      await interaction.editReply(
+        cancelled
+          ? notice(`Stopped repeating ${safeText(event.title)}. Next week won't be posted.`, "go")
+          : gone(),
+      );
+      return;
+    }
+
+    await interaction.deferUpdate();
     const event = await getOpsEvent(ctx.db, interaction.guild.id, eventId);
     if (!event) {
-      await interaction.reply(notice("That raid is gone.", "alert"));
+      await interaction.followUp(gone());
       return;
     }
 
     if (action === "cancel") {
       const canManage = interaction.memberPermissions.has(PermissionFlagsBits.ManageEvents);
       if (interaction.user.id !== event.hostId && !canManage) {
-        await interaction.reply(
+        await interaction.editReply(cardEdit(interaction.message, await raidCard(ctx, event)));
+        await interaction.followUp(
           notice("Only the host or someone with Manage Events can cancel this raid.", "alert"),
         );
         return;
       }
-      const cancelled = await cancelOpsEvent(ctx.db, event.id);
-      await interaction.update(
-        cardEdit(interaction.message, await raidCard(ctx, cancelled ?? event)),
-      );
+      const { cancelled, next } = await cancelRaidOccurrence(ctx, interaction.guild, event, {
+        stopRepeating: false,
+      });
+      if (!cancelled) {
+        await interaction.editReply(cardEdit(interaction.message, await raidCard(ctx, event)));
+        await interaction.followUp(gone());
+        return;
+      }
+      await interaction.editReply(cardEdit(interaction.message, await raidCard(ctx, cancelled)));
+      if (cancelled.repeatWeekly) await interaction.followUp(cancelNotice(cancelled, next, false));
       return;
     }
 
     if (action === "withdraw") {
       const result = await withdraw(ctx.db, event.id, interaction.user.id);
       if (!result.ok) {
-        await interaction.reply(
+        await interaction.editReply(cardEdit(interaction.message, await raidCard(ctx, event)));
+        await interaction.followUp(
           notice(
-            result.reason === "not_signed_up" ? "You're not signed up." : "This raid is closed.",
+            result.reason === "not_signed_up"
+              ? "You're not signed up for this raid."
+              : "This raid is closed.",
             "alert",
           ),
         );
         return;
       }
-      await interaction.update(
+      await interaction.editReply(
         cardEdit(interaction.message, await raidCard(ctx, result.event, result.signups)),
       );
       if (result.promoted)
@@ -309,15 +461,16 @@ export const opsModals: ModalHandler = {
   async execute(interaction, ctx) {
     const [, action, eventId, index] = interaction.customId.split(":");
     if (action !== "spec" || !eventId || !UUID.test(eventId)) return;
+    await interaction.deferReply(ephemeral);
     const event = await getOpsEvent(ctx.db, interaction.guild.id, eventId);
     const group = event?.slots[Number(index)];
     if (!event || !group) {
-      await interaction.reply(notice("That raid is gone.", "alert"));
+      await interaction.editReply(gone());
       return;
     }
     const spec = interaction.fields.getTextInputValue("spec").trim();
     if (!SPEC.test(spec)) {
-      await interaction.reply(
+      await interaction.editReply(
         notice("Use letters and numbers for your class or spec, up to 20 characters.", "caution"),
       );
       return;
@@ -326,12 +479,12 @@ export const opsModals: ModalHandler = {
     const result = await signUp(ctx.db, event.id, interaction.user.id, group.name, spec || null);
     if (!result.ok) {
       const msg = {
-        not_found: "That raid is gone.",
+        not_found: `That raid isn't scheduled anymore. Check ${slash("raid list")}.`,
         closed: "This raid is closed.",
         no_such_role: "That role doesn't exist anymore.",
         unchanged: "You're already signed up like that.",
       }[result.reason];
-      await interaction.reply(notice(msg, "intel"));
+      await interaction.editReply(notice(msg, "intel"));
       return;
     }
     await refreshOpsCard(ctx, interaction.guild, result.event, result.signups);
@@ -339,6 +492,6 @@ export const opsModals: ModalHandler = {
       result.benched === "role_full"
         ? `${group.name} is full, so you're on the bench. You'll move up when a spot opens.`
         : `Signed up as ${group.name}.`;
-    await interaction.reply(notice(text, "intel"));
+    await interaction.editReply(notice(text, "intel"));
   },
 };

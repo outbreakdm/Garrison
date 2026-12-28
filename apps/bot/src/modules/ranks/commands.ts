@@ -28,9 +28,10 @@ import {
   TextInputStyle,
   type User,
 } from "discord.js";
-import { guildCommand } from "../../commands/builders.js";
+import { ephemeral, guildCommand } from "../../commands/builders.js";
 import type { BotContext, Command, ModalHandler } from "../../commands/types.js";
-import { cardReply, notice } from "../../lib/card.js";
+import { cardMessage, notice, publicNotice } from "../../lib/card.js";
+import { dashboardButton } from "../../lib/dashboard.js";
 import { ensureGuild } from "../../lib/guild-registry.js";
 import { slash } from "../../lib/slash.js";
 import { safeText } from "../../lib/text.js";
@@ -64,18 +65,18 @@ export const rank: Command = {
       await interaction.reply(notice("One rank lookup every 10 s.", "caution"));
       return;
     }
+    await interaction.deferReply();
     if (!(await cachedRanksSettings(ctx, interaction.guild.id)).enabled) {
-      await interaction.reply(notice(off(), "intel"));
+      await interaction.editReply(publicNotice(off(), "intel"));
       return;
     }
     const user = interaction.options.getUser("user") ?? interaction.user;
     const r = await getMemberRank(ctx.db, interaction.guild.id, user.id);
     if (!r) {
-      await interaction.reply(notice(`<@${user.id}> hasn't earned any XP yet.`, "intel"));
+      await interaction.editReply(publicNotice(`<@${user.id}> hasn't earned any XP yet.`, "intel"));
       return;
     }
     const { intoLevel, needed } = levelForXp(r.xp);
-    await interaction.deferReply();
     const member = await interaction.guild.members.fetch(user.id).catch(() => null);
     const png = await rankImage(ctx, interaction.guild.id, user, member, {
       level: r.level,
@@ -92,7 +93,7 @@ export const rank: Command = {
         files: [
           new AttachmentBuilder(png, {
             name: "rank.png",
-            description: `${user.username}'s rank card`,
+            description: `${user.displayName}'s rank card`,
           }),
         ],
         allowedMentions: { parse: [] },
@@ -101,23 +102,20 @@ export const rank: Command = {
     }
     // The text card, if drawing failed.
     await interaction.editReply(
-      cardReply(
-        {
-          title: safeText(user.username),
-          status: `Level ${r.level}`,
-          lead: `#${r.position} in the server`,
-          blocks: [
-            {
-              text: `\`${progressBar(intoLevel, needed)}\` ${intoLevel} / ${needed} XP to level ${r.level + 1}`,
-            },
-            {
-              text: `**Total XP:** ${r.xp.toLocaleString("en-US")} · **Messages:** ${r.messages.toLocaleString("en-US")}`,
-            },
-          ],
-          module: "ranks",
-        },
-        { ephemeral: false },
-      ),
+      cardMessage({
+        title: safeText(user.displayName),
+        status: `Level ${r.level}`,
+        lead: `#${r.position} in the server`,
+        blocks: [
+          {
+            text: `\`${progressBar(intoLevel, needed)}\` ${intoLevel} / ${needed} XP to level ${r.level + 1}`,
+          },
+          {
+            text: `**Total XP:** ${r.xp.toLocaleString("en-US")} · **Messages:** ${r.messages.toLocaleString("en-US")}`,
+          },
+        ],
+        module: "ranks",
+      }),
     );
   },
 };
@@ -217,13 +215,14 @@ export const rankcardModals: ModalHandler = {
         return [f.id, v];
       }),
     );
+    await interaction.deferReply(ephemeral);
     await saveRankDetails(
       ctx.db,
       interaction.guild.id,
       interaction.user.id,
       cleanRankDetails(typed, raw),
     );
-    await interaction.reply(notice(`Saved. Your card shows them on ${slash("rank")}.`, "go"));
+    await interaction.editReply(notice(`Saved. Your card shows them on ${slash("rank")}.`, "go"));
   },
 };
 
@@ -242,50 +241,45 @@ export const leaderboard: Command = {
       await interaction.reply(notice("One rank lookup every 10 s.", "caution"));
       return;
     }
+    await interaction.deferReply();
     if (interaction.options.getString("by") === "money") {
       const board = await moneyBoard(ctx, interaction.guild.id);
       if (!board) {
-        await interaction.reply(notice(ECONOMY_OFF, "intel"));
+        await interaction.editReply(publicNotice(ECONOMY_OFF, "intel"));
         return;
       }
-      await interaction.reply(
-        cardReply(
-          {
-            title: "Leaderboard",
-            lead: `Most ${board.config.currency.name}`,
-            blocks: [{ text: board.lines.join("\n") || "Nobody has any yet." }],
-            module: "treasury",
-            ref: "top 10",
-          },
-          { ephemeral: false },
-        ),
+      await interaction.editReply(
+        cardMessage({
+          title: "Leaderboard",
+          lead: `Most ${board.config.currency.name}`,
+          blocks: [{ text: board.lines.join("\n") || "Nobody has any yet." }],
+          module: "treasury",
+          ref: "top 10",
+        }),
       );
       return;
     }
     if (!(await cachedRanksSettings(ctx, interaction.guild.id)).enabled) {
-      await interaction.reply(notice(off(), "intel"));
+      await interaction.editReply(publicNotice(off(), "intel"));
       return;
     }
     const top = await getLeaderboard(ctx.db, interaction.guild.id, 10);
     if (!top.length) {
-      await interaction.reply(notice("Nobody has XP yet. Start talking.", "intel"));
+      await interaction.editReply(publicNotice("Nobody has XP yet. Start talking.", "intel"));
       return;
     }
     const lines = top.map(
       (m, i) =>
         `${i + 1}. <@${m.userId}> · **level ${m.level}** · ${m.xp.toLocaleString("en-US")} XP`,
     );
-    await interaction.reply(
-      cardReply(
-        {
-          title: "Leaderboard",
-          lead: "Most XP in the server",
-          blocks: [{ text: lines.join("\n") }],
-          module: "ranks",
-          ref: "top 10",
-        },
-        { ephemeral: false },
-      ),
+    await interaction.editReply(
+      cardMessage({
+        title: "Leaderboard",
+        lead: "Most XP in the server",
+        blocks: [{ text: lines.join("\n") }],
+        module: "ranks",
+        ref: "top 10",
+      }),
     );
   },
 };
@@ -349,6 +343,7 @@ export const ranks: Command = {
     .toJSON(),
   async execute(interaction, ctx) {
     const guild = interaction.guild;
+    await interaction.deferReply(ephemeral);
     await ensureGuild(ctx, guild);
     const sub = interaction.options.getSubcommand();
 
@@ -366,7 +361,7 @@ export const ranks: Command = {
         !channel &&
         !(await cachedRanksSettings(ctx, guild.id)).announceChannelId
       ) {
-        await interaction.reply(notice("Pick the channel with announce_channel.", "caution"));
+        await interaction.editReply(notice("Pick the channel with announce_channel.", "caution"));
         return;
       }
       const s = Object.keys(patch).length
@@ -380,14 +375,16 @@ export const ranks: Command = {
             ? `<#${s.announceChannelId}>`
             : "Where they leveled up";
       const saved = Object.keys(patch).length > 0;
-      await interaction.reply(
-        cardReply({
+      const open = dashboardButton(ctx.appUrl, guild.id, "/ranks");
+      await interaction.editReply(
+        cardMessage({
           tone: saved ? "go" : "volt",
           title: saved ? "Ranks settings saved" : "Ranks settings",
           facts: [
             { label: "Ranks", value: s.enabled ? "On" : "Off" },
             { label: "Level-ups", value: where },
           ],
+          actions: open ? [open] : undefined,
           module: "ranks",
         }),
       );
@@ -407,23 +404,25 @@ export const ranks: Command = {
       };
       const problem = rewardProblem(facts, guild.roles.everyone.id, me.roles.highest.position);
       if (problem) {
-        await interaction.reply(notice(rewardProblemText(problem, facts), "intel"));
+        await interaction.editReply(notice(rewardProblemText(problem, facts), "intel"));
         return;
       }
       await setRankReward(ctx.db, guild.id, level, role.id);
-      await interaction.reply(notice(`Saved. Members get <@&${role.id}> at level ${level}.`, "go"));
+      await interaction.editReply(
+        notice(`Saved. Members get <@&${role.id}> at level ${level}.`, "go"),
+      );
       return;
     }
 
     if (sub === "unreward") {
       const level = interaction.options.getInteger("level", true);
       await setRankReward(ctx.db, guild.id, level, null);
-      await interaction.reply(notice(`Saved. No reward at level ${level}.`, "go"));
+      await interaction.editReply(notice(`Saved. No reward at level ${level}.`, "go"));
       return;
     }
 
     const rewards = await listRankRewards(ctx.db, guild.id);
-    await interaction.reply(
+    await interaction.editReply(
       notice(
         rewards.length
           ? rewards.map((r) => `Level ${r.level}: <@&${r.roleId}>`).join("\n")

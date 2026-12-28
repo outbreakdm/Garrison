@@ -1,6 +1,5 @@
 import {
   BULK_MAX,
-  cancelOpsEvent,
   claimDashboardActions,
   closeLfg,
   countScheduledOps,
@@ -53,7 +52,12 @@ import { doGiveawayAction, doStartGiveaway } from "../giveaways/service.js";
 import { healthFor } from "../health/command.js";
 import { shortages } from "../ops/card.js";
 import { MAX_SCHEDULED } from "../ops/commands.js";
-import { announcePromotion, raidCard, refreshOpsCard } from "../ops/service.js";
+import {
+  announcePromotion,
+  cancelRaidOccurrence,
+  raidCard,
+  refreshOpsCard,
+} from "../ops/service.js";
 import { parseWhen } from "../ops/when.js";
 import { applyBotProfile } from "../profile/apply.js";
 import { undoBuild, undoSettingsNote } from "../quartermaster/service.js";
@@ -365,9 +369,8 @@ async function doCancelRaid(ctx: BotContext, guild: Guild, raw: unknown) {
   if (!p.success) return fail("That request wasn't valid.");
   const event = await getOpsEvent(ctx.db, guild.id, p.data.id);
   if (event?.status !== "scheduled") return fail("That raid isn't scheduled anymore.");
-  const cancelled = await cancelOpsEvent(ctx.db, event.id);
+  const { cancelled } = await cancelRaidOccurrence(ctx, guild, event, { stopRepeating: false });
   if (!cancelled) return fail("That raid isn't scheduled anymore.");
-  await refreshOpsCard(ctx, guild, cancelled);
   return { ok: true, message: `Canceled ${event.title}.` };
 }
 

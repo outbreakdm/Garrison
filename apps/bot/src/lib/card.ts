@@ -347,6 +347,15 @@ export type NoticeTone = "go" | "caution" | "alert" | "intel";
  * as normal text. Ephemeral and mention-safe, like the rest of Garrison's replies.
  */
 export function notice(text: string, tone: NoticeTone = "intel") {
+  return noticePayload(text, tone, true);
+}
+
+/** The same slim card as `notice`, for a public reply or a deferred public edit. */
+export function publicNotice(text: string, tone: NoticeTone = "intel") {
+  return noticePayload(text, tone, false);
+}
+
+function noticePayload(text: string, tone: NoticeTone, ephemeral: boolean) {
   const match = text.match(/^(.+?[.!?:])\s+([\s\S]+)$/);
   // Bold a lead sentence only when it's plain prose: no markup or mentions to break.
   const lead = match?.[1];
@@ -357,7 +366,9 @@ export function notice(text: string, tone: NoticeTone = "intel") {
         .setAccentColor(embedColors[tone])
         .addTextDisplayComponents(new TextDisplayBuilder().setContent(body.slice(0, TEXT_MAX))),
     ],
-    flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+    flags: ephemeral
+      ? MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral
+      : MessageFlags.IsComponentsV2,
     allowedMentions: QUIET,
   } as const;
 }

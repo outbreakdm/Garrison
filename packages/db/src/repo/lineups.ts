@@ -30,7 +30,7 @@ export async function saveLineup(
       .from(opsEvents)
       .where(and(eq(opsEvents.guildId, guildId), eq(opsEvents.id, eventId)))
       .for("update");
-    if (!event) return { ok: false, error: "That raid is gone." };
+    if (!event) return { ok: false, error: "That raid isn't scheduled anymore." };
     if (event.status !== "scheduled")
       return { ok: false, error: "That raid isn't scheduled anymore." };
     if (event.style !== "organized")

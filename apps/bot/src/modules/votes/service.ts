@@ -21,6 +21,7 @@ import {
 import { ButtonBuilder, ButtonStyle, type Client } from "discord.js";
 import type { BotContext } from "../../commands/types.js";
 import { type Card, cardMessage, ts } from "../../lib/card.js";
+import { slash } from "../../lib/slash.js";
 import { safeText } from "../../lib/text.js";
 import { economyOf } from "../economy/service.js";
 
@@ -106,7 +107,7 @@ export async function voteCard(
     ].filter(Boolean);
     if (gives.length)
       blocks.push({
-        text: `Each vote gives ${gives.join(" and ")}, within a minute.${keys.dbl ? " A discordbotlist.com vote counts here if you vote within 2 hours of opening /vote." : ""}`,
+        text: `Each vote gives ${gives.join(" and ")}, within a minute.${keys.dbl ? ` A discordbotlist.com vote counts here if you vote within 2 hours of opening ${slash("vote")}.` : ""}`,
       });
   }
   blocks.push({

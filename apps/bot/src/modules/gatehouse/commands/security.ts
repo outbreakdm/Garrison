@@ -4,9 +4,10 @@ import {
   updateGatehouseSettings,
 } from "@garrison/db";
 import { ChannelType, PermissionFlagsBits } from "discord.js";
-import { guildCommand } from "../../../commands/builders.js";
+import { ephemeral, guildCommand } from "../../../commands/builders.js";
 import type { Command } from "../../../commands/types.js";
-import { cardReply, notice } from "../../../lib/card.js";
+import { cardMessage, notice } from "../../../lib/card.js";
+import { dashboardButton } from "../../../lib/dashboard.js";
 import { ensureGuild } from "../../../lib/guild-registry.js";
 import { settingsCard } from "../embeds.js";
 import { invalidateGatehouseSettings } from "../service.js";
@@ -17,7 +18,7 @@ const MAX_TRUSTED = 10;
 export const security: Command = {
   data: guildCommand(
     "security",
-    "View or change Gatehouse settings: anti-raid, alerts and staff roles.",
+    "View or change security settings: anti-raid, alerts and staff roles.",
     PermissionFlagsBits.ManageGuild,
   )
     .addChannelOption((o) =>
@@ -73,7 +74,7 @@ export const security: Command = {
     .addBooleanOption((o) =>
       o
         .setName("clear_alert_channel")
-        .setDescription("Send alerts to the Watch log channel instead"),
+        .setDescription("Send alerts to the moderation log channel instead"),
     )
     // Anti-nuke options are owner-only: a compromised admin must not be able to switch it off.
     .addBooleanOption((o) =>
@@ -105,6 +106,7 @@ export const security: Command = {
     )
     .toJSON(),
   async execute(interaction, ctx) {
+    await interaction.deferReply(ephemeral);
     await ensureGuild(ctx, interaction.guild);
     const o = interaction.options;
     const current = await getGatehouseSettings(ctx.db, interaction.guild.id);
@@ -132,13 +134,13 @@ export const security: Command = {
       let roles = current.staffRoleIds.filter((id) => id !== remove?.id);
       if (add && !roles.includes(add.id)) {
         if (add.id === interaction.guild.roles.everyone.id) {
-          await interaction.reply(
+          await interaction.editReply(
             notice("@everyone can't be a staff role: lockdowns would lock nobody.", "alert"),
           );
           return;
         }
         if (roles.length >= MAX_STAFF_ROLES) {
-          await interaction.reply(
+          await interaction.editReply(
             notice(
               `You can exempt ${MAX_STAFF_ROLES} staff roles at most. Remove one first.`,
               "caution",
@@ -160,7 +162,7 @@ export const security: Command = {
     ];
     if (nukeOptions.some((name) => o.get(name) !== null)) {
       if (interaction.user.id !== interaction.guild.ownerId) {
-        await interaction.reply(
+        await interaction.editReply(
           notice(
             "Only the server owner can change anti-nuke settings. Nothing was saved.",
             "alert",
@@ -180,7 +182,7 @@ export const security: Command = {
         let trusted = current.antiNukeTrustedIds.filter((id) => id !== trustRemove?.id);
         if (trustAdd && !trusted.includes(trustAdd.id)) {
           if (trusted.length >= MAX_TRUSTED) {
-            await interaction.reply(
+            await interaction.editReply(
               notice(`You can trust ${MAX_TRUSTED} users at most. Remove one first.`, "caution"),
             );
             return;
@@ -196,6 +198,9 @@ export const security: Command = {
       ? await updateGatehouseSettings(ctx.db, interaction.guild.id, patch)
       : current;
     if (changed) invalidateGatehouseSettings(interaction.guild.id);
-    await interaction.reply(cardReply(settingsCard(settings, changed)));
+    const card = settingsCard(settings, changed);
+    const open = dashboardButton(ctx.appUrl, interaction.guild.id, "/gatehouse");
+    if (open) card.actions = [open];
+    await interaction.editReply(cardMessage(card));
   },
 };

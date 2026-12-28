@@ -299,14 +299,14 @@ export async function doLfgJoin(ctx: BotContext, guild: Guild, member: GuildMemb
   const p = lfgJoin.safeParse(raw);
   if (!p.success) return fail("That request wasn't valid.");
   const post = await getLfgPost(ctx.db, guild.id, p.data.id);
-  if (!post) return fail("That group is gone.");
+  if (!post) return fail("That group isn't open anymore.");
   const group = post.slots.find((g) => g.name === p.data.role);
   if (!group) return fail("That role doesn't exist anymore.");
   const result = await joinLfg(ctx.db, post.id, member.id, group.name);
   if (!result.ok)
     return fail(
       {
-        not_found: "That group is gone.",
+        not_found: "That group isn't open anymore.",
         closed: "This group is closed.",
         already: "You're already in this group.",
         full: renderWording("{Group}'s full.", postWording(post.wording)),
@@ -328,7 +328,7 @@ export async function doLfgLeave(ctx: BotContext, guild: Guild, member: GuildMem
   const p = idOnly.safeParse(raw);
   if (!p.success) return fail("That request wasn't valid.");
   const post = await getLfgPost(ctx.db, guild.id, p.data.id);
-  if (!post) return fail("That group is gone.");
+  if (!post) return fail("That group isn't open anymore.");
   const result = await leaveLfg(ctx.db, post.id, member.id);
   if (!result.ok)
     return fail(

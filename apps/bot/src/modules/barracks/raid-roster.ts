@@ -16,8 +16,9 @@ import {
   WOW_CLASSES,
 } from "@garrison/db";
 import type { AutocompleteInteraction, ChatInputCommandInteraction } from "discord.js";
+import { ephemeral } from "../../commands/builders.js";
 import type { BotContext } from "../../commands/types.js";
-import { capped, cardReply, notice } from "../../lib/card.js";
+import { capped, cardMessage, notice, publicNotice } from "../../lib/card.js";
 import { ensureGuild } from "../../lib/guild-registry.js";
 import { slash } from "../../lib/slash.js";
 import { safeText } from "../../lib/text.js";
@@ -33,10 +34,14 @@ const SHOWN_PER_STATUS = 20;
 const describe = (c: Parameters<typeof describeCharacter>[0]) => safeText(describeCharacter(c));
 
 export async function rosterTeam(interaction: Chat, ctx: BotContext) {
+  await interaction.deferReply();
   const teams = await listRosterTeams(ctx.db, interaction.guildId);
   if (!teams.length) {
-    await interaction.reply(
-      notice("This server has no roster teams yet. Officers add them on the dashboard.", "intel"),
+    await interaction.editReply(
+      publicNotice(
+        "This server has no roster teams yet. Officers add them on the dashboard.",
+        "intel",
+      ),
     );
     return;
   }
@@ -46,7 +51,7 @@ export async function rosterTeam(interaction: Chat, ctx: BotContext) {
     teams.find((t) => asked && t.name.toLowerCase() === asked.toLowerCase()) ??
     (asked ? null : teams[0]);
   if (!team) {
-    await interaction.reply(notice("There's no team by that name.", "intel"));
+    await interaction.editReply(publicNotice("There's no team by that name.", "intel"));
     return;
   }
   const members = await listRosterMembers(ctx.db, interaction.guildId, [team.id]);
@@ -82,22 +87,20 @@ export async function rosterTeam(interaction: Chat, ctx: BotContext) {
   });
   const game =
     team.game && team.game in ROSTER_GAMES ? ROSTER_GAMES[team.game as "wow"].label : null;
-  await interaction.reply(
-    cardReply(
-      {
-        tone: "intel",
-        title: `Roster · ${safeText(team.name)}`,
-        lead: members.length ? (game ?? undefined) : "Nobody is on this team yet.",
-        blocks,
-        module: "ops",
-        ref: `${members.length} ${members.length === 1 ? "member" : "members"}`,
-      },
-      { ephemeral: false },
-    ),
+  await interaction.editReply(
+    cardMessage({
+      tone: "intel",
+      title: `Roster · ${safeText(team.name)}`,
+      lead: members.length ? (game ?? undefined) : "Nobody is on this team yet.",
+      blocks,
+      module: "ops",
+      ref: `${members.length} ${members.length === 1 ? "member" : "members"}`,
+    }),
   );
 }
 
 export async function rosterAdd(interaction: Chat, ctx: BotContext) {
+  await interaction.deferReply(ephemeral);
   await ensureGuild(ctx, interaction.guild);
   const fields = checkCharacter(
     {
@@ -109,7 +112,7 @@ export async function rosterAdd(interaction: Chat, ctx: BotContext) {
     await rosterGame(ctx.db, interaction.guildId),
   );
   if (!fields.ok) {
-    await interaction.reply(notice(fields.error, "alert"));
+    await interaction.editReply(notice(fields.error, "alert"));
     return;
   }
   const r = await addRosterCharacter(
@@ -119,7 +122,7 @@ export async function rosterAdd(interaction: Chat, ctx: BotContext) {
     fields.value,
     interaction.options.getBoolean("main") ?? false,
   );
-  await interaction.reply(
+  await interaction.editReply(
     notice(
       r.ok ? `Added ${describe(r.value)}${r.value.main ? " as your main" : ""}.` : r.error,
       "intel",
@@ -139,10 +142,11 @@ async function ownCharacter(interaction: Chat, ctx: BotContext) {
 }
 
 export async function rosterRemove(interaction: Chat, ctx: BotContext) {
+  await interaction.deferReply(ephemeral);
   const c = await ownCharacter(interaction, ctx);
   const removed =
     c && (await removeRosterCharacter(ctx.db, interaction.guildId, c.id, interaction.user.id));
-  await interaction.reply(
+  await interaction.editReply(
     notice(
       removed && c ? `Removed ${safeText(c.name)}.` : "You have no character by that name here.",
       "intel",
@@ -151,10 +155,11 @@ export async function rosterRemove(interaction: Chat, ctx: BotContext) {
 }
 
 export async function rosterMain(interaction: Chat, ctx: BotContext) {
+  await interaction.deferReply(ephemeral);
   const c = await ownCharacter(interaction, ctx);
   const done =
     c && (await setMainCharacter(ctx.db, interaction.guildId, c.id, interaction.user.id));
-  await interaction.reply(
+  await interaction.editReply(
     notice(
       done && c
         ? `${safeText(c.name)} is your main now.`
@@ -165,14 +170,15 @@ export async function rosterMain(interaction: Chat, ctx: BotContext) {
 }
 
 export async function rosterMine(interaction: Chat, ctx: BotContext) {
+  await interaction.deferReply(ephemeral);
   const [mine, teams] = await Promise.all([
     listRosterCharacters(ctx.db, interaction.guildId, [interaction.user.id]),
     listMemberTeams(ctx.db, interaction.guildId, interaction.user.id),
   ]);
   const standing = (t: (typeof teams)[number]) =>
     ROSTER_STATUS_LABELS[t.status as "core"] ?? t.status;
-  await interaction.reply(
-    cardReply({
+  await interaction.editReply(
+    cardMessage({
       tone: "intel",
       title: "Your characters",
       status: mine.length ? `${mine.length} here` : undefined,

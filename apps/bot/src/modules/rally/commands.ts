@@ -14,10 +14,16 @@ import {
   renderWording,
   setLfgMessage,
 } from "@garrison/db";
-import { type Guild, PermissionFlagsBits, type SendableChannels } from "discord.js";
-import { guildCommand } from "../../commands/builders.js";
+import {
+  ButtonBuilder,
+  ButtonStyle,
+  type Guild,
+  PermissionFlagsBits,
+  type SendableChannels,
+} from "discord.js";
+import { ephemeral, guildCommand } from "../../commands/builders.js";
 import type { BotContext, ButtonHandler, Command } from "../../commands/types.js";
-import { cardEdit, cardReply, notice } from "../../lib/card.js";
+import { cardEdit, cardMessage, cardReply, notice, publicNotice } from "../../lib/card.js";
 import { ensureGuild } from "../../lib/guild-registry.js";
 import { slash } from "../../lib/slash.js";
 import { lfgCard, RALLY_PREFIX, safeText } from "./card.js";
@@ -102,12 +108,13 @@ export const lfg: Command = {
   async execute(interaction, ctx) {
     const sub = interaction.options.getSubcommand();
     const guild = interaction.guild;
-    await ensureGuild(ctx, guild);
 
     if (sub === "list") {
+      await interaction.deferReply(ephemeral);
+      await ensureGuild(ctx, guild);
       const posts = await listOpenLfg(ctx.db, guild.id);
       if (!posts.length) {
-        await interaction.reply(
+        await interaction.editReply(
           notice(`No open groups. Post one with ${slash("lfg create")}.`, "intel"),
         );
         return;
@@ -121,7 +128,7 @@ export const lfg: Command = {
           return `- [${safeText(p.title)}](${link}) · **${filled}/${capacity(p.slots)}** · <@${p.hostId}>`;
         }),
       );
-      await interaction.reply(
+      await interaction.editReply(
         cardReply({
           title: `${posts.length} open ${posts.length === 1 ? "group" : "groups"}`,
           blocks: [{ text: lines.join("\n") }],
@@ -133,39 +140,34 @@ export const lfg: Command = {
     }
 
     if (sub === "close") {
+      await interaction.deferReply(ephemeral);
+      await ensureGuild(ctx, guild);
       const mine = await findOpenLfgByHost(ctx.db, guild.id, interaction.user.id);
       const closed = mine ? await closeLfg(ctx.db, mine.id) : null;
       if (!closed) {
-        await interaction.reply(notice("You don't have an open group.", "intel"));
+        await interaction.editReply(notice("You don't have an open group.", "intel"));
         return;
       }
       await refreshCard(ctx, guild, closed);
       const stop = closed.repeatWeekly && interaction.options.getBoolean("stop_repeating") === true;
       if (stop) await markLfgRepeated(ctx.db, closed.id);
-      await interaction.reply(
-        notice(
-          !closed.repeatWeekly
-            ? "Closed your group."
-            : stop
-              ? "Closed your group. It won't be posted again."
-              : "Closed your group. It posts again next week; `/lfg close stop_repeating:True` on that one ends it.",
-          "intel",
-        ),
-      );
+      await interaction.editReply(weeklyCloseReply(closed, stop));
       return;
     }
 
     const channel = interaction.channel;
     if (!channel?.isSendable()) {
-      await interaction.reply(notice("I can't post in this channel.", "alert"));
+      await interaction.reply(notice("Garrison can't post in this channel.", "alert"));
       return;
     }
+    await interaction.deferReply();
+    await ensureGuild(ctx, guild);
     const { templates } = await cachedTemplates(ctx, guild.id);
     const picked = interaction.options.getString("template");
     const template = findTemplate(templates, picked);
     if (picked && !template) {
-      await interaction.reply(
-        notice(
+      await interaction.editReply(
+        publicNotice(
           templates.length
             ? `No template called "${safeText(picked)}". Pick one from the list.`
             : "This server has no templates yet. A moderator can add them on the dashboard.",
@@ -175,8 +177,8 @@ export const lfg: Command = {
       return;
     }
     if (template?.channelIds.length && !template.channelIds.includes(channel.id)) {
-      await interaction.reply(
-        notice(
+      await interaction.editReply(
+        publicNotice(
           `${safeText(template.name)} groups go in ${template.channelIds.map((c) => `<#${c}>`).join(", ")}.`,
           "intel",
         ),
@@ -191,18 +193,21 @@ export const lfg: Command = {
       typedSize ?? template?.size ?? null,
     );
     if (!slots.ok) {
-      await interaction.reply(notice(slots.error, "alert"));
+      await interaction.editReply(publicNotice(slots.error, "alert"));
       return;
     }
     const start = parseStart(interaction.options.getString("starts"));
     if (!start.ok) {
-      await interaction.reply(notice(start.error, "alert"));
+      await interaction.editReply(publicNotice(start.error, "alert"));
       return;
     }
     const hostSlot = matchSlot(slots.value, interaction.options.getString("my_role"));
     if (hostSlot === null) {
-      await interaction.reply(
-        notice(`Pick your role from: ${slots.value.map((g) => g.name).join(", ")}.`, "caution"),
+      await interaction.editReply(
+        publicNotice(
+          `Pick your role from: ${slots.value.map((g) => g.name).join(", ")}.`,
+          "caution",
+        ),
       );
       return;
     }
@@ -225,8 +230,8 @@ export const lfg: Command = {
       repeatWeekly: interaction.options.getBoolean("repeat_weekly") === true,
     });
     if (!post) {
-      await interaction.reply(
-        notice(
+      await interaction.editReply(
+        publicNotice(
           `You already have an open group. Close it with ${slash("lfg close")} first.`,
           "caution",
         ),
@@ -234,11 +239,8 @@ export const lfg: Command = {
       return;
     }
     const members = await listActiveMembers(ctx.db, post.id);
-    const message = await interaction.reply({
-      ...cardReply(lfgCard(post, members), { ephemeral: false }),
-      withResponse: true,
-    });
-    const sent = message.resource?.message;
+    await interaction.editReply(cardMessage(lfgCard(post, members)));
+    const sent = await interaction.fetchReply();
     if (sent) await setLfgMessage(ctx.db, post.id, sent.id);
     if (template?.notifyRoleId && sent)
       await notifyTemplateRole(ctx, guild, channel, post, template.notifyRoleId, sent.url);
@@ -294,36 +296,83 @@ export async function notifyTemplateRole(
 
 const UUID = /^[0-9a-f-]{36}$/;
 
+const goneGroup = () =>
+  notice(`That group isn't open anymore. Post a new one with ${slash("lfg create")}.`, "alert");
+
+function weeklyCloseReply(closed: LfgPost, stop: boolean) {
+  if (!closed.repeatWeekly) return notice("Closed your group.", "intel");
+  if (stop) return notice("Closed your group. It won't be posted again.", "intel");
+  return cardReply({
+    tone: "intel",
+    title: "Closed your group",
+    blocks: [{ text: "It posts again next week. Stop the series if it shouldn't come back." }],
+    actions: [
+      new ButtonBuilder()
+        .setCustomId(`${RALLY_PREFIX}:stoprepeat:${closed.id}`)
+        .setLabel("Stop repeating")
+        .setStyle(ButtonStyle.Secondary),
+    ],
+    module: "rally",
+  });
+}
+
 export const rallyButtons: ButtonHandler = {
   prefix: RALLY_PREFIX,
   async execute(interaction, ctx) {
     const [, action, postId, index] = interaction.customId.split(":");
     if (!postId || !UUID.test(postId)) return;
+
+    if (action === "stoprepeat") {
+      await interaction.deferReply(ephemeral);
+      const post = await getLfgPost(ctx.db, interaction.guild.id, postId);
+      if (!post) {
+        await interaction.editReply(goneGroup());
+        return;
+      }
+      const canModerate = interaction.memberPermissions.has(PermissionFlagsBits.ManageMessages);
+      if (interaction.user.id !== post.hostId && !canModerate) {
+        await interaction.editReply(
+          notice("Only the host or a moderator can stop this series.", "alert"),
+        );
+        return;
+      }
+      await markLfgRepeated(ctx.db, post.id);
+      await interaction.editReply(notice("Stopped repeating. Next week won't be posted.", "go"));
+      return;
+    }
+
+    if (action === "manage" || action === "lock" || action === "ping")
+      return hostButton(interaction, ctx, action, postId);
+
+    await interaction.deferUpdate();
     const post = await getLfgPost(ctx.db, interaction.guild.id, postId);
     if (!post) {
-      await interaction.reply(notice("That group is gone.", "alert"));
+      await interaction.followUp(goneGroup());
       return;
     }
     const userId = interaction.user.id;
-
-    if (action === "manage" || action === "lock" || action === "ping")
-      return hostButton(interaction, ctx, action, post.id);
+    const membersNow = () => listActiveMembers(ctx.db, post.id);
 
     if (action === "close") {
       const canModerate = interaction.memberPermissions.has(PermissionFlagsBits.ManageMessages);
       if (userId !== post.hostId && !canModerate) {
-        await interaction.reply(
+        await interaction.editReply(
+          cardEdit(interaction.message, lfgCard(post, await membersNow())),
+        );
+        await interaction.followUp(
           notice("Only the host or a moderator can close this group.", "alert"),
         );
         return;
       }
       const closed = await closeLfg(ctx.db, post.id);
-      await interaction.update(
+      await interaction.editReply(
         cardEdit(
           interaction.message,
           lfgCard(closed ?? post, await listActiveMembers(ctx.db, post.id)),
         ),
       );
+      if ((closed ?? post).repeatWeekly)
+        await interaction.followUp(weeklyCloseReply(closed ?? post, false));
       return;
     }
 
@@ -332,21 +381,31 @@ export const rallyButtons: ButtonHandler = {
       if (!result.ok) {
         const msg =
           result.reason === "not_member" ? "You're not in this group." : "This group is closed.";
-        await interaction.reply(notice(msg, "intel"));
+        await interaction.editReply(
+          cardEdit(interaction.message, lfgCard(post, await membersNow())),
+        );
+        await interaction.followUp(notice(msg, "intel"));
         return;
       }
-      await interaction.update(cardEdit(interaction.message, lfgCard(result.post, result.members)));
+      await interaction.editReply(
+        cardEdit(interaction.message, lfgCard(result.post, result.members)),
+      );
       await syncVoiceAccess(interaction.guild, result.post, userId, false);
       return;
     }
 
     if (action === "join") {
       const group = post.slots[Number(index)];
-      if (!group) return;
+      if (!group) {
+        await interaction.editReply(
+          cardEdit(interaction.message, lfgCard(post, await membersNow())),
+        );
+        return;
+      }
       const result = await joinLfg(ctx.db, post.id, userId, group.name);
       if (!result.ok) {
         const msg = {
-          not_found: "That group is gone.",
+          not_found: `That group isn't open anymore. Post a new one with ${slash("lfg create")}.`,
           closed: "This group is closed.",
           already: "You're already in this group.",
           full: renderWording("{Group}'s full.", postWording(post.wording)),
@@ -354,10 +413,15 @@ export const rallyButtons: ButtonHandler = {
           no_such_slot: "That role doesn't exist anymore.",
           locked: "The host locked this group: nobody new can join.",
         }[result.reason];
-        await interaction.reply(notice(msg, "intel"));
+        await interaction.editReply(
+          cardEdit(interaction.message, lfgCard(post, await membersNow())),
+        );
+        await interaction.followUp(notice(msg, "intel"));
         return;
       }
-      await interaction.update(cardEdit(interaction.message, lfgCard(result.post, result.members)));
+      await interaction.editReply(
+        cardEdit(interaction.message, lfgCard(result.post, result.members)),
+      );
       await syncVoiceAccess(interaction.guild, result.post, userId, true);
       if (result.becameFull)
         await announceFullSquad(ctx, interaction.guild, result.post, result.members);

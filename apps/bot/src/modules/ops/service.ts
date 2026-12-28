@@ -1,4 +1,5 @@
 import {
+  cancelOpsEvent,
   claimDueReminders,
   finishPastEvents,
   listRosterMembers,
@@ -6,6 +7,7 @@ import {
   type OpsEvent,
   type OpsSignup,
   type ReminderKind,
+  scheduleNextWeekly,
   setOpsMessage,
 } from "@garrison/db";
 import type { Client, Guild } from "discord.js";
@@ -90,6 +92,41 @@ async function sendReminders(ctx: BotContext, client: Client<true>, kind: Remind
   }
 }
 
+/** Post a newly scheduled raid's card and remember the message. */
+export async function postScheduledRaid(ctx: BotContext, guild: Guild, event: OpsEvent) {
+  const channel = guild.channels.cache.get(event.channelId);
+  if (!channel?.isSendable()) return null;
+  try {
+    const message = await channel.send(cardMessage(await raidCard(ctx, event, [])));
+    await setOpsMessage(ctx.db, event.id, message.id);
+    return message;
+  } catch (error) {
+    ctx.logger.warn("Could not post next week's raid", { eventId: event.id, error });
+    return null;
+  }
+}
+
+/**
+ * Cancel this raid. Weekly series keep going unless `stopRepeating` is set: next
+ * week's card is posted then, the same way a finished weekly raid would.
+ */
+export async function cancelRaidOccurrence(
+  ctx: BotContext,
+  guild: Guild,
+  event: OpsEvent,
+  opts: { stopRepeating: boolean },
+) {
+  const cancelled = await cancelOpsEvent(ctx.db, event.id);
+  if (!cancelled) return { cancelled: null, next: null };
+  await refreshOpsCard(ctx, guild, cancelled);
+  let next: OpsEvent | null = null;
+  if (cancelled.repeatWeekly && !opts.stopRepeating) {
+    next = await scheduleNextWeekly(ctx.db, cancelled);
+    if (next) await postScheduledRaid(ctx, guild, next);
+  }
+  return { cancelled, next };
+}
+
 /** Reminders, finished events, and next week's card for repeating raids. */
 export async function sweepOps(ctx: BotContext, client: Client<true>) {
   await sendReminders(ctx, client, "24h");
@@ -105,13 +142,6 @@ export async function sweepOps(ctx: BotContext, client: Client<true>) {
   }
   for (const event of next) {
     const guild = client.guilds.cache.get(event.guildId);
-    const channel = guild?.channels.cache.get(event.channelId);
-    if (!channel?.isSendable()) continue;
-    try {
-      const message = await channel.send(cardMessage(await raidCard(ctx, event, [])));
-      await setOpsMessage(ctx.db, event.id, message.id);
-    } catch (error) {
-      ctx.logger.warn("Could not post next week's raid", { eventId: event.id, error });
-    }
+    if (guild) await postScheduledRaid(ctx, guild, event);
   }
 }

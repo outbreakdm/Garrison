@@ -91,7 +91,7 @@ export const giveaway: Command = {
     await interaction.editReply(
       cardReply({
         tone: outcome.ok ? "go" : "caution",
-        title: outcome.ok ? (DONE_TITLES[sub] ?? "Done") : "Couldn't do that",
+        title: outcome.ok ? (DONE_TITLES[sub] ?? "Done") : "Giveaway not changed",
         blocks: [{ text: outcome.message }],
         module: "spoils",
       }),

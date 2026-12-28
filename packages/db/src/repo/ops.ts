@@ -328,6 +328,32 @@ export async function cancelOpsEvent(db: Db, id: string) {
   return row ?? null;
 }
 
+/**
+ * Next week's occurrence of a weekly raid, at the same local time. Null when the
+ * series already has a scheduled raid, or this one isn't weekly.
+ */
+export async function scheduleNextWeekly(db: Db, event: OpsEvent, now = new Date()) {
+  if (!event.repeatWeekly) return null;
+  let startsAt = addWeeksInZone(event.startsAt, 1, event.timezone);
+  while (startsAt.getTime() <= now.getTime())
+    startsAt = addWeeksInZone(startsAt, 1, event.timezone);
+  return createOpsEvent(db, {
+    guildId: event.guildId,
+    channelId: event.channelId,
+    hostId: event.hostId,
+    title: event.title,
+    note: event.note,
+    slots: event.slots,
+    startsAt,
+    timezone: event.timezone,
+    repeatWeekly: true,
+    seriesId: event.seriesId,
+    style: isRaidStyle(event.style) ? event.style : "simple",
+    teamId: event.teamId,
+    groups: event.groups,
+  });
+}
+
 export type ReminderKind = "24h" | "30m";
 const LEAD_MS: Record<ReminderKind, number> = { "24h": 24 * 3_600_000, "30m": 30 * 60_000 };
 
@@ -372,26 +398,7 @@ export async function finishPastEvents(db: Db, now = new Date()) {
     .returning();
   const next: OpsEvent[] = [];
   for (const event of done.filter((e) => e.repeatWeekly)) {
-    // Same local time next week, across daylight-saving changes. If the bot
-    // was down for weeks, skip ahead to the next future week.
-    let startsAt = addWeeksInZone(event.startsAt, 1, event.timezone);
-    while (startsAt.getTime() <= now.getTime())
-      startsAt = addWeeksInZone(startsAt, 1, event.timezone);
-    const created = await createOpsEvent(db, {
-      guildId: event.guildId,
-      channelId: event.channelId,
-      hostId: event.hostId,
-      title: event.title,
-      note: event.note,
-      slots: event.slots,
-      startsAt,
-      timezone: event.timezone,
-      repeatWeekly: true,
-      seriesId: event.seriesId,
-      style: isRaidStyle(event.style) ? event.style : "simple",
-      teamId: event.teamId,
-      groups: event.groups,
-    });
+    const created = await scheduleNextWeekly(db, event, now);
     if (created) next.push(created);
   }
   return { done, next };
