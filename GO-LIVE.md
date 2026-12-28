@@ -137,35 +137,35 @@ github.com/outbreakdm/Garrison → **Settings** (top tab) → left menu
 
 **Secrets** tab → **New repository secret**, once per row. The name must match exactly:
 
-| Name                    | Value                                                  |
-| ----------------------- | ------------------------------------------------------ |
-| `CLOUDFLARE_API_TOKEN`  | **[4]**                                                |
-| `CLOUDFLARE_ACCOUNT_ID` | **[2]**                                                |
-| `DISCORD_TOKEN`         | **[6]**                                                |
-| `DISCORD_CLIENT_SECRET` | **[7]**                                                |
-| `DATABASE_URL`          | **[11]** (the garrison_**bot** one)                    |
-| `WEB_DATABASE_URL`      | **[12]** (the garrison_**web** one)                    |
+| Name                    | Value                                                                                                                                                                                                                                                                |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CLOUDFLARE_API_TOKEN`  | **[4]**                                                                                                                                                                                                                                                              |
+| `CLOUDFLARE_ACCOUNT_ID` | **[2]**                                                                                                                                                                                                                                                              |
+| `DISCORD_TOKEN`         | **[6]**                                                                                                                                                                                                                                                              |
+| `DISCORD_CLIENT_SECRET` | **[7]**                                                                                                                                                                                                                                                              |
+| `DATABASE_URL`          | **[11]** (the garrison_**bot** one)                                                                                                                                                                                                                                  |
+| `WEB_DATABASE_URL`      | **[12]** (the garrison_**web** one)                                                                                                                                                                                                                                  |
 | `ANTHROPIC_API_KEY`     | optional: only if you want the AI assistant. Each server's AI is capped by its monthly supplies (a supply is $0.001 of AI); a global circuit breaker of $2 a day plus each paying server's share stops a runaway. Change the base with the `QM_DAILY_BUDGET_USD` var |
-| `TWITCH_CLIENT_ID`      | optional: Twitch live alerts (a Twitch app's client ID) |
-| `TWITCH_CLIENT_SECRET`  | optional: the same Twitch app's client secret           |
-| `KICK_CLIENT_ID`        | optional: Kick live alerts (a Kick app's client ID)     |
-| `KICK_CLIENT_SECRET`    | optional: the same Kick app's client secret             |
-| `REDDIT_CLIENT_ID`      | optional: Reddit new-post alerts (a Reddit app's client ID) |
-| `REDDIT_CLIENT_SECRET`  | optional: the same Reddit app's secret                  |
-| `STEAM_API_KEY`         | optional: roles from Steam level and games owned (steamcommunity.com/dev) |
-| `RIOT_API_KEY`          | optional: roles from League ranks; needs Riot's production approval for a live bot |
-| `OPENAI_API_KEY`        | optional: AI moderation on Pro (free moderation endpoint) |
-| `TURNSTILE_SITE_KEY`    | optional: captcha on the website verify page (Cloudflare Turnstile) |
-| `TURNSTILE_SECRET`      | optional: the same Turnstile widget's secret key        |
+| `TWITCH_CLIENT_ID`      | optional: Twitch live alerts (a Twitch app's client ID)                                                                                                                                                                                                              |
+| `TWITCH_CLIENT_SECRET`  | optional: the same Twitch app's client secret                                                                                                                                                                                                                        |
+| `KICK_CLIENT_ID`        | optional: Kick live alerts (a Kick app's client ID)                                                                                                                                                                                                                  |
+| `KICK_CLIENT_SECRET`    | optional: the same Kick app's client secret                                                                                                                                                                                                                          |
+| `REDDIT_CLIENT_ID`      | optional: Reddit new-post alerts (a Reddit app's client ID)                                                                                                                                                                                                          |
+| `REDDIT_CLIENT_SECRET`  | optional: the same Reddit app's secret                                                                                                                                                                                                                               |
+| `STEAM_API_KEY`         | optional: roles from Steam level and games owned (steamcommunity.com/dev)                                                                                                                                                                                            |
+| `RIOT_API_KEY`          | optional: roles from League ranks; needs Riot's production approval for a live bot                                                                                                                                                                                   |
+| `OPENAI_API_KEY`        | optional: AI moderation on Pro (free moderation endpoint)                                                                                                                                                                                                            |
+| `TURNSTILE_SITE_KEY`    | optional: captcha on the website verify page (Cloudflare Turnstile)                                                                                                                                                                                                  |
+| `TURNSTILE_SECRET`      | optional: the same Turnstile widget's secret key                                                                                                                                                                                                                     |
 
 **Variables** tab → **New repository variable**:
 
-| Name                | Value                                                                          |
-| ------------------- | ------------------------------------------------------------------------------ |
-| `DISCORD_CLIENT_ID` | **[5]**                                                                        |
-| `APP_URL`           | `https://` + **[1]**, e.g. `https://dash.yourdomain.com` (no slash at the end) |
-| `HYPERDRIVE_ID`     | **[3]**                                                                        |
-| `DASHBOARD_DOMAIN`  | **[1]**, e.g. `dash.yourdomain.com` (no https)                                 |
+| Name                  | Value                                                                                                                                                                      |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DISCORD_CLIENT_ID`   | **[5]**                                                                                                                                                                    |
+| `APP_URL`             | `https://` + **[1]**, e.g. `https://dash.yourdomain.com` (no slash at the end)                                                                                             |
+| `HYPERDRIVE_ID`       | **[3]**                                                                                                                                                                    |
+| `DASHBOARD_DOMAIN`    | **[1]**, e.g. `dash.yourdomain.com` (no https)                                                                                                                             |
 | `CF_PLACEMENT_REGION` | optional, and worth it: where your database is, e.g. `aws:us-west-2` for a Supabase project in West US (Oregon). Pages load faster with the dashboard beside its database. |
 
 Don't add any `BNET_…` items; they're for an optional WoW feature.

@@ -65,16 +65,16 @@ Three pages follow that; three do the opposite; two more use a "setup" variant t
 columns when a list is empty (`.page-split--setup`, `order: -1`), and two use `--tools-first`
 for phones only.
 
-| Page | Wide column (773 px at 1440) | Side column (307 px) |
-| --- | --- | --- |
-| Moderation | settings (Appeals, Automod x5, AI moderation, skips) | tools + a settings panel (Cases and appeals) |
-| Security | settings (Anti-raid, Verification, Questions, Anti-nuke) | tools (Lockdown, Quarantined, Backups) |
-| Logs | settings + the events table | a live list (Top inviters) |
-| Leveling | **live list** (Most XP, Seasons) | **settings** (Leveling, XP boosts) |
-| Suggestions | **live list** (Board) | **settings** |
-| Tickets | **live list** (Needs reply) | **settings** (Who handles tickets) |
-| Starboard, Voice rooms | settings (setup variant, list empty) | the empty live list |
-| Economy, Welcome, Settings, Groups | no split | |
+| Page                               | Wide column (773 px at 1440)                             | Side column (307 px)                         |
+| ---------------------------------- | -------------------------------------------------------- | -------------------------------------------- |
+| Moderation                         | settings (Appeals, Automod x5, AI moderation, skips)     | tools + a settings panel (Cases and appeals) |
+| Security                           | settings (Anti-raid, Verification, Questions, Anti-nuke) | tools (Lockdown, Quarantined, Backups)       |
+| Logs                               | settings + the events table                              | a live list (Top inviters)                   |
+| Leveling                           | **live list** (Most XP, Seasons)                         | **settings** (Leveling, XP boosts)           |
+| Suggestions                        | **live list** (Board)                                    | **settings**                                 |
+| Tickets                            | **live list** (Needs reply)                              | **settings** (Who handles tickets)           |
+| Starboard, Voice rooms             | settings (setup variant, list empty)                     | the empty live list                          |
+| Economy, Welcome, Settings, Groups | no split                                                 |                                              |
 
 A person who learns "settings are on the left" on Moderation looks in the wrong place on
 Leveling. Settings also hide in the side column at 307 px, where long help text wraps to 8 lines
@@ -82,15 +82,15 @@ Leveling. Settings also hide in the side column at 307 px, where long help text 
 
 ### F2. Long pages mix three jobs
 
-| Page | Desktop height | Phone height | Panels | Jobs mixed |
-| --- | --- | --- | --- | --- |
-| Moderation | 3,637 px | 6,374 px | 12 | act now, set up automod, review cases and appeals |
-| Settings | 3,406 px | 5,057 px | 7 | server, your account, access, Garrison's profile, history |
-| Welcome | 2,669 px | 4,519 px | 5 | three different cards and two join extras |
-| Security | 2,613 px | 4,122 px | 7 | act now (lockdown), set up (anti-raid, verification) |
-| Leveling | 2,556 px | 3,794 px | 6 | leaderboard, settings, rank card, rewards |
-| Economy | 2,067 px | 2,863 px | 7 | set up, then live (richest, ledger, give or take) |
-| Groups and raids | 1,910 px | 2,549 px | 6 | groups, raids, calendar, attendance (+ templates on another page) |
+| Page             | Desktop height | Phone height | Panels | Jobs mixed                                                        |
+| ---------------- | -------------- | ------------ | ------ | ----------------------------------------------------------------- |
+| Moderation       | 3,637 px       | 6,374 px     | 12     | act now, set up automod, review cases and appeals                 |
+| Settings         | 3,406 px       | 5,057 px     | 7      | server, your account, access, Garrison's profile, history         |
+| Welcome          | 2,669 px       | 4,519 px     | 5      | three different cards and two join extras                         |
+| Security         | 2,613 px       | 4,122 px     | 7      | act now (lockdown), set up (anti-raid, verification)              |
+| Leveling         | 2,556 px       | 3,794 px     | 6      | leaderboard, settings, rank card, rewards                         |
+| Economy          | 2,067 px       | 2,863 px     | 7      | set up, then live (richest, ledger, give or take)                 |
+| Groups and raids | 1,910 px       | 2,549 px     | 6      | groups, raids, calendar, attendance (+ templates on another page) |
 
 On Moderation, the automod setup a person changes once a month sits above the cases they read
 every day, and the cases table starts about 2,600 px down.
@@ -112,6 +112,7 @@ rooms, Game accounts) the rail scrolls to the current item, and **the server car
 out of view**.
 
 The groups are also hard to predict:
+
 - **Engagement vs Community:** Suggestions, Starboard and Giveaways sit under Engagement, while
   Messages, Stream alerts, Invites and Server stats sit under Community.
 - **Settings and Plan are split up:** Settings sits up top while Plan only shows on the phone
@@ -120,6 +121,7 @@ The groups are also hard to predict:
 ### F5. On a phone, a third of the screen is chrome
 
 Before the first panel there are:
+
 - the top bar (logo, server switcher, theme, avatar)
 - a full-width search bar
 - a pinned page bar ("Moderation · All pages")
@@ -135,6 +137,7 @@ takes about 300 px to show three numbers.
 ### F6. Fields run the full width of their panel
 
 At 1440, text fields and selects are up to 993 px wide:
+
 - **Settings:** the time zone field and "Give a person access" are about 990 px wide.
 - **Leveling:** each Level rewards select is 958 px wide.
 - **Moderation:** 5 of its 37 fields are over 500 px.
@@ -170,6 +173,7 @@ None of these is wrong, but a person can't guess which one a page uses.
 ### F10. The Overview has no grid
 
 Each row splits differently:
+
 - 5 stat tiles
 - 60/40 (messages, top channels)
 - 40/60 (worth turning on, recent cases)
@@ -210,18 +214,18 @@ current one underlined in the section colour. The first tab is the daily job.
 Settings stay on the module's page, as the product rule requires; they're just one tab away
 instead of 2,000 px below.
 
-| Page | Tabs (first is the default) |
-| --- | --- |
-| Moderation | **Cases** · Automod · Appeals and ladder |
-| Security | **Now** (lockdown, quarantine, backups) · Anti-raid · Verification · Anti-nuke |
-| Settings | **General** · Access · Garrison's profile · History |
-| Welcome | **Join** (card, image, roles on join) · Leave · DM |
-| Leveling | **Leaderboard** (with seasons) · Settings · Rank card · Rewards |
-| Tickets | **Queue** · Setup · Panels |
-| Groups and raids | **Groups** · Raids · Calendar · Templates (the LFG templates page moves here) |
-| Economy | **Activity** (richest, ledger, give or take) · Setup (currency, earning, shop) |
-| Logs | **Events** · Setup |
-| Game accounts | **Shared here** · Roles from stats |
+| Page             | Tabs (first is the default)                                                    |
+| ---------------- | ------------------------------------------------------------------------------ |
+| Moderation       | **Cases** · Automod · Appeals and ladder                                       |
+| Security         | **Now** (lockdown, quarantine, backups) · Anti-raid · Verification · Anti-nuke |
+| Settings         | **General** · Access · Garrison's profile · History                            |
+| Welcome          | **Join** (card, image, roles on join) · Leave · DM                             |
+| Leveling         | **Leaderboard** (with seasons) · Settings · Rank card · Rewards                |
+| Tickets          | **Queue** · Setup · Panels                                                     |
+| Groups and raids | **Groups** · Raids · Calendar · Templates (the LFG templates page moves here)  |
+| Economy          | **Activity** (richest, ledger, give or take) · Setup (currency, earning, shop) |
+| Logs             | **Events** · Setup                                                             |
+| Game accounts    | **Shared here** · Roles from stats                                             |
 
 A tab's head can carry a count or a state dot ("Appeals 2", "Anti-raid ●"), so nothing urgent is
 hidden behind a tab.
@@ -303,16 +307,16 @@ one 72 px strip).
 - **Groups that fold,** remembering their state; the current page's group is always open.
 - **Regroup by what an owner sets out to do:**
 
-| Group | Items |
-| --- | --- |
-| (top, no label) | Overview · AI assistant · Insights |
-| Safety | Moderation · Security · Logs |
-| Members | Welcome · Role menus · Invites · Game accounts |
-| Engagement | Leveling · Economy · Giveaways · Starboard · Suggestions |
-| Posts | Messages · Stream alerts · Server stats |
-| Support | Tickets |
-| Gaming | Groups and raids · Voice rooms |
-| (foot, no label) | Settings · Plan |
+| Group            | Items                                                    |
+| ---------------- | -------------------------------------------------------- |
+| (top, no label)  | Overview · AI assistant · Insights                       |
+| Safety           | Moderation · Security · Logs                             |
+| Members          | Welcome · Role menus · Invites · Game accounts           |
+| Engagement       | Leveling · Economy · Giveaways · Starboard · Suggestions |
+| Posts            | Messages · Stream alerts · Server stats                  |
+| Support          | Tickets                                                  |
+| Gaming           | Groups and raids · Voice rooms                           |
+| (foot, no label) | Settings · Plan                                          |
 
 Settings and Plan go at the foot, where people look for them in most apps. Game accounts joins
 Members because it's about who people are, not about running a game night.
@@ -362,6 +366,7 @@ The 960, 860, 900, 640 and 560 px rules fold into these.
 Each phase ships on its own and leaves the dashboard consistent.
 
 **Phase A: quick wins, about a day and a half, no structural change**
+
 1. Say a problem once: the Needs-you strip, banners removed (Voice rooms, Server stats), the
    phone pill wraps.
 2. Field width classes (short, medium, long) applied to Settings, Moderation, Security, Leveling,
@@ -372,6 +377,7 @@ Each phase ships on its own and leaves the dashboard consistent.
 6. The menu: pinned server and plan cards, a scrolling list between, 32 px items.
 
 **Phase B: page tabs and the three templates**
+
 - A `PageTabs` component, from the Insights tabs, with each tab as its own route segment.
 - `ActivityLayout`, `SetupLayout` (with the "On this page" index and each panel's save state)
   and `CompactLayout`.
@@ -379,12 +385,14 @@ Each phase ships on its own and leaves the dashboard consistent.
   Groups and raids (taking in LFG templates), Economy, Logs, Game accounts.
 
 **Phase C: Compact pages and cleanup**
+
 - Starboard, Suggestions, Voice rooms, Server stats and Invites move to Compact.
 - Delete `.page-split--setup`, `.page-split--tools-first` and the three layered `.page-head`
   blocks.
 - Library tiles open a full-page editor.
 
 **Phase D: Overview, phones and the menu**
+
 - The four-band Overview.
 - The phone head (page bar as the title, search icon).
 - The regrouped, foldable menu.
@@ -415,31 +423,31 @@ tab of Groups and raids; Library editors open full page.
 
 ## Appendix: every page, today and proposed
 
-| Page | Today (desktop / phone height) | Proposed |
-| --- | --- | --- |
-| Overview | 1,759 / 3,164, five row shapes | Four bands (section 8) |
-| AI assistant | 1,250 / 1,961, chat + plan | Keep; Server templates moves to a tab |
-| Insights | 1,109 / 2,101, tabs | Keep (the model for page tabs) |
-| Settings | 3,406 / 5,057, 7 panels | Tabs: General · Access · Garrison's profile · History |
-| Moderation | 3,637 / 6,374, 12 panels | Tabs: Cases (Activity) · Automod (Setup) · Appeals and ladder |
-| Security | 2,613 / 4,122, 7 panels | Tabs: Now (Activity) · Anti-raid · Verification · Anti-nuke |
-| Logs | 990 / 1,572 | Tabs: Events (Activity, full-width table) · Setup |
-| Welcome | 2,669 / 4,519, 5 editors | Tabs: Join · Leave · DM, each an editor with its preview |
-| Role menus | 946 / 852, library | Library; the tile opens a full-page editor |
-| Leveling | 2,556 / 3,794, 6 panels, a hole | Tabs: Leaderboard · Settings · Rank card · Rewards |
-| Giveaways | 946 / 911, library | Library |
-| Starboard | 946 / 1,121, setup variant | Compact |
-| Suggestions | 950 / 1,558, list wide, settings side | Compact (board first on phones) |
-| Economy | 2,067 / 2,863, no split | Tabs: Activity · Setup |
-| Tickets | 1,664 / 2,359, list wide, settings side | Tabs: Queue · Setup · Panels |
-| Messages | 946 / 844, library | Library |
-| Stream alerts | 946 / 1,028, library | Library |
-| Invites | 946 / 885, one panel | Compact |
-| Server stats | 1,127 / 1,518, banner + one panel | Compact, with the Needs-you strip instead of the banner |
-| Groups and raids | 1,910 / 2,549, + a separate templates page | Tabs: Groups · Raids · Calendar · Templates |
-| LFG templates | 946 / 879, its own page | A tab of Groups and raids |
-| Voice rooms | 991 / 1,404, banner + pill | Compact, the Needs-you strip once |
-| Game accounts | 1,076 / 1,774 | Tabs: Shared here · Roles from stats |
-| Plan | 1,718 / 2,900 | Keep; plans in the same order on phones (Free, Pro, Agency) |
-| Search | 946 / 1,152, three result groups | Keep |
-| Server list, Account, Status | single column | Keep; Account gains "Your account" from Settings |
+| Page                         | Today (desktop / phone height)             | Proposed                                                      |
+| ---------------------------- | ------------------------------------------ | ------------------------------------------------------------- |
+| Overview                     | 1,759 / 3,164, five row shapes             | Four bands (section 8)                                        |
+| AI assistant                 | 1,250 / 1,961, chat + plan                 | Keep; Server templates moves to a tab                         |
+| Insights                     | 1,109 / 2,101, tabs                        | Keep (the model for page tabs)                                |
+| Settings                     | 3,406 / 5,057, 7 panels                    | Tabs: General · Access · Garrison's profile · History         |
+| Moderation                   | 3,637 / 6,374, 12 panels                   | Tabs: Cases (Activity) · Automod (Setup) · Appeals and ladder |
+| Security                     | 2,613 / 4,122, 7 panels                    | Tabs: Now (Activity) · Anti-raid · Verification · Anti-nuke   |
+| Logs                         | 990 / 1,572                                | Tabs: Events (Activity, full-width table) · Setup             |
+| Welcome                      | 2,669 / 4,519, 5 editors                   | Tabs: Join · Leave · DM, each an editor with its preview      |
+| Role menus                   | 946 / 852, library                         | Library; the tile opens a full-page editor                    |
+| Leveling                     | 2,556 / 3,794, 6 panels, a hole            | Tabs: Leaderboard · Settings · Rank card · Rewards            |
+| Giveaways                    | 946 / 911, library                         | Library                                                       |
+| Starboard                    | 946 / 1,121, setup variant                 | Compact                                                       |
+| Suggestions                  | 950 / 1,558, list wide, settings side      | Compact (board first on phones)                               |
+| Economy                      | 2,067 / 2,863, no split                    | Tabs: Activity · Setup                                        |
+| Tickets                      | 1,664 / 2,359, list wide, settings side    | Tabs: Queue · Setup · Panels                                  |
+| Messages                     | 946 / 844, library                         | Library                                                       |
+| Stream alerts                | 946 / 1,028, library                       | Library                                                       |
+| Invites                      | 946 / 885, one panel                       | Compact                                                       |
+| Server stats                 | 1,127 / 1,518, banner + one panel          | Compact, with the Needs-you strip instead of the banner       |
+| Groups and raids             | 1,910 / 2,549, + a separate templates page | Tabs: Groups · Raids · Calendar · Templates                   |
+| LFG templates                | 946 / 879, its own page                    | A tab of Groups and raids                                     |
+| Voice rooms                  | 991 / 1,404, banner + pill                 | Compact, the Needs-you strip once                             |
+| Game accounts                | 1,076 / 1,774                              | Tabs: Shared here · Roles from stats                          |
+| Plan                         | 1,718 / 2,900                              | Keep; plans in the same order on phones (Free, Pro, Agency)   |
+| Search                       | 946 / 1,152, three result groups           | Keep                                                          |
+| Server list, Account, Status | single column                              | Keep; Account gains "Your account" from Settings              |

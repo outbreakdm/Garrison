@@ -62,12 +62,12 @@ Items the staff make on the dashboard, each with a name, price, description and 
 
 ## Plans
 
-| | Free | Pro |
-|---|---|---|
-| Shop items | 10 | 50 |
-| Earning sources | chatting, daily, paying, staff | also voice and level-ups |
-| Timed roles in the shop | no | yes |
-| Ledger | kept 400 days on both (a Free window and a Pro export are later) | |
+|                         | Free                                                             | Pro                      |
+| ----------------------- | ---------------------------------------------------------------- | ------------------------ |
+| Shop items              | 10                                                               | 50                       |
+| Earning sources         | chatting, daily, paying, staff                                   | also voice and level-ups |
+| Timed roles in the shop | no                                                               | yes                      |
+| Ledger                  | kept 400 days on both (a Free window and a Pro export are later) |                          |
 
 ## Data
 
@@ -84,4 +84,3 @@ dashboard requests.
 2. The shop with roles (for good) and staff-handled items, `/shop` and `/buy`.
 3. The Wallet on member pages, buying from the dashboard.
 4. Voice and level-up earning, timed roles, stock and limits.
-

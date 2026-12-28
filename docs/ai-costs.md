@@ -8,14 +8,14 @@ allowance that keeps AI well inside what Pro brings in.
 > figures below are about 5% lower: a typical plan costs $0.0013, and a Pro server that
 > uses every credit every day costs at most **$1.17 a month**. Anthropic has no server-side
 > refusal fallback for Haiku, so a refusal fails the plan and the credit is given back. Prices are OpenRouter's public list
-on 2026-11-12 (per 1M tokens); check them again before switching.
+> on 2026-11-12 (per 1M tokens); check them again before switching.
 
 ## Where Garrison uses AI
 
-| Feature | Model | Cost |
-| --- | --- | --- |
-| **Quartermaster** (`/qm build`, dashboard plans) | Claude Opus 5.5 today (`QM_MODEL`) | Paid per token. The only real AI cost. |
-| **AI automod** (Pro) | OpenAI `omni-moderation-latest` | Free. OpenAI rate-limits it by account tier, so at scale it needs a back-off. |
+| Feature                                          | Model                              | Cost                                                                          |
+| ------------------------------------------------ | ---------------------------------- | ----------------------------------------------------------------------------- |
+| **Quartermaster** (`/qm build`, dashboard plans) | Claude Opus 5.5 today (`QM_MODEL`) | Paid per token. The only real AI cost.                                        |
+| **AI automod** (Pro)                             | OpenAI `omni-moderation-latest`    | Free. OpenAI rate-limits it by account tier, so at scale it needs a back-off. |
 
 Production has no `ANTHROPIC_API_KEY` today, so Quartermaster is off and costs nothing.
 Before these changes, every server (Free included) could run 5 Opus builds an hour with no
@@ -25,14 +25,14 @@ ceiling. Apply migration `0049_ai_usage` in production before setting the key.
 
 Measured from the planner's real prompt, with realistic servers:
 
-| Server | Input tokens | Output tokens |
-| --- | --- | --- |
-| Small (5 categories, 15 roles, 25 channels) | ~2,000 | |
-| Medium (12, 40, 80) | ~3,400 | |
-| Large (25, 120, 150; the snapshot stops at 150 channels) | ~5,900 | |
-| An 8-change plan | | ~600 |
-| A 20-change plan (the most allowed) | | ~1,400 |
-| A 20-change plan with a topic on every channel (since 2026-11-15) | | ~2,500 |
+| Server                                                            | Input tokens | Output tokens |
+| ----------------------------------------------------------------- | ------------ | ------------- |
+| Small (5 categories, 15 roles, 25 channels)                       | ~2,000       |               |
+| Medium (12, 40, 80)                                               | ~3,400       |               |
+| Large (25, 120, 150; the snapshot stops at 150 channels)          | ~5,900       |               |
+| An 8-change plan                                                  |              | ~600          |
+| A 20-change plan (the most allowed)                               |              | ~1,400        |
+| A 20-change plan with a topic on every channel (since 2026-11-15) |              | ~2,500        |
 
 Reasoning adds output on top (about 1,000–2,500 at medium effort). Below, a **typical** build
 is 3,400 in and 2,000 out; a **heavy** build is 6,000 in and 6,000 out, with output capped at
@@ -42,15 +42,15 @@ is 3,400 in and 2,000 out; a **heavy** build is 6,000 in and 6,000 out, with out
 
 Including OpenRouter's 5.5% fee on credit purchases:
 
-| Model | In / out ($ per 1M) | Typical build | Heavy build | Pro, every credit used (15 a day) |
-| --- | --- | --- | --- | --- |
-| Claude Opus 5.5 (current) | 4.00 / 20.00 | $0.057 | $0.110 | $49.37/mo |
-| Claude Sonnet 5.5 | 2.00 / 10.00 | $0.028 | $0.055 | $24.69/mo |
-| Gemini 3.8 Flash | 0.825 / 4.125 | $0.012 | $0.023 | $10.18/mo |
-| DeepSeek V4.1 Flash | 0.30 / 1.20 | $0.004 | $0.007 | $3.13/mo |
-| **Claude Haiku 5.5** | 0.10 / 0.50 | **$0.0014** | **$0.0027** | **$1.23/mo** |
-| GPT-6 Luna | 0.10 / 0.50 | $0.0014 | $0.0027 | $1.23/mo |
-| Qwen 3.8 Flash | 0.15 / 0.47 | $0.0015 | $0.0029 | $1.32/mo |
+| Model                     | In / out ($ per 1M) | Typical build | Heavy build | Pro, every credit used (15 a day) |
+| ------------------------- | ------------------- | ------------- | ----------- | --------------------------------- |
+| Claude Opus 5.5 (current) | 4.00 / 20.00        | $0.057        | $0.110      | $49.37/mo                         |
+| Claude Sonnet 5.5         | 2.00 / 10.00        | $0.028        | $0.055      | $24.69/mo                         |
+| Gemini 3.8 Flash          | 0.825 / 4.125       | $0.012        | $0.023      | $10.18/mo                         |
+| DeepSeek V4.1 Flash       | 0.30 / 1.20         | $0.004        | $0.007      | $3.13/mo                          |
+| **Claude Haiku 5.5**      | 0.10 / 0.50         | **$0.0014**   | **$0.0027** | **$1.23/mo**                      |
+| GPT-6 Luna                | 0.10 / 0.50         | $0.0014       | $0.0027     | $1.23/mo                          |
+| Qwen 3.8 Flash            | 0.15 / 0.47         | $0.0015       | $0.0029     | $1.32/mo                          |
 
 ## What Pro brings in
 

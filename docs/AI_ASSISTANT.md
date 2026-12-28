@@ -14,23 +14,23 @@ the dashboard does, in plain words, and get it done in the same chat:
 > **Garrison:** Done as a plan: Automod turns on with scam links blocked, and Logs keeps the
 > text of deleted and edited messages in #mod-log. 3 supplies. Build it?
 >
-> *[preview: Automod · Off → On · Scam links: Allowed → Blocked · Logs · Keep message text:
-> Off → On · Log channel: none → #mod-log]* **[Build v4]**
+> _[preview: Automod · Off → On · Scam links: Allowed → Blocked · Logs · Keep message text:
+> Off → On · Log channel: none → #mod-log]_ **[Build v4]**
 
 > **You:** is leveling on?
 >
 > **Garrison:** Not yet. Turning it on gives members XP for chatting, once a minute at most.
-> Want me to turn it on with level-up messages in #general? *[Turn it on] [Not now]*
+> Want me to turn it on with level-up messages in #general? _[Turn it on] [Not now]_
 
 Everything still works the way plans work now: Garrison proposes, the admin sees exactly what
 changes, nothing happens until they build it, and every build can be undone.
 
 ## Supplies: one daily currency
 
-| | Free | Pro | Agency |
-|---|---|---|---|
-| Supplies a day | 40 per person, across all their Free servers (and 40 per server) | 300 | 400 on each server |
-| That's about | 1 full plan, or 13 messages | 13 full plans, or 100 messages | 17 full plans, or 133 messages |
+|                | Free                                                             | Pro                            | Agency                         |
+| -------------- | ---------------------------------------------------------------- | ------------------------------ | ------------------------------ |
+| Supplies a day | 40 per person, across all their Free servers (and 40 per server) | 300                            | 400 on each server             |
+| That's about   | 1 full plan, or 13 messages                                      | 13 full plans, or 100 messages | 17 full plans, or 133 messages |
 
 A full plan is 23 supplies: the message that drafts it (3) and its 20 changes. The table's
 first draft counted 20 a plan; the page and pricing show the honest 23.
@@ -136,7 +136,7 @@ approved it, like a dashboard save.
 through the history, which already refuses to undo a field someone has changed since. Posts
 are listed as "can't be undone" in the preview, the same rule as messages today.
 
-**Database access:** *decided 2026-11-15: option 1, narrowed (migration 0058).* The bot role
+**Database access:** _decided 2026-11-15: option 1, narrowed (migration 0058)._ The bot role
 gets column `UPDATE` only on the fields the AI builder may change, `INSERT` so a module's row
 can be made on first use, and `SELECT, INSERT` on `settings_changes` (history stays
 append-only). The dashboard role writes settings today; the bot role couldn't, for most
@@ -162,18 +162,18 @@ modules. The two ways considered:
 
 ## Phases
 
-1. **Supplies.** *Done and deployed 2026-11-15.* Replace the change, request and chat
+1. **Supplies.** _Done and deployed 2026-11-15._ Replace the change, request and chat
    allowances with one supplies balance (`AI_SUPPLIES_PER_DAY`, message 3, change 1),
    counted from `ai_usage` and `qm_builds`. Update the rail, send button, plan cards,
-   landing, Plan page, Refund Policy, pricing doc and tests. Shippable alone. *Small.*
-2. **Read tools.** *Done and deployed 2026-11-15.* The chat becomes a tool-using
+   landing, Plan page, Refund Policy, pricing doc and tests. Shippable alone. _Small._
+2. **Read tools.** _Done and deployed 2026-11-15._ The chat becomes a tool-using
    conversation that can look at settings to answer questions and suggest what's missing.
    No new powers yet. `server_overview` and `module_settings` in
    `apps/bot/src/modules/quartermaster/tools.ts`, read through `readSettings` (exactly the
    `EDITABLE_FIELDS`, so anti-nuke stays out of reach); channel and role ids come back as
    names; at most 4 rounds a message, the last forced to answer; a message still costs 3
-   supplies. *Medium.*
-3. **Settings plans.** *Done and deployed 2026-11-15 (migration 0058 applied).* A chat plan can
+   supplies. _Medium._
+3. **Settings plans.** _Done and deployed 2026-11-15 (migration 0058 applied)._ A chat plan can
    change settings in eight modules (`QM_SETTINGS` in `packages/db/src/qm-settings.ts`):
    Suggestions, Starboard, Voice rooms, Automod (not AI moderation), Welcome (switches,
    channels and join roles, not card text), Leveling (on, where level-ups go), Logs, and
@@ -187,26 +187,26 @@ modules. The two ways considered:
    the history, which leaves a field someone changed since. The preview lists each setting
    from → to. `/qm build` in Discord stays structure-only. The rest (anti-raid,
    verification, tickets, role menus, messages, alerts, raid templates, the warning ladder,
-   rewards, game accounts) stays on its page. *Large.*
-4. **Safe posts.** *Done and deployed 2026-11-15 (migration 0059 applied).* A chat plan can
+   rewards, game accounts) stays on its page. _Large._
+4. **Safe posts.** _Done and deployed 2026-11-15 (migration 0059 applied)._ A chat plan can
    post the server's saved role menus, ticket panels and messages (at most 5, each one
    change) into a text channel, including one the same plan creates. The overview tool lists
    what can be posted with ids; `checkQmPosts` checks the item is saved and the channel is a
    text channel. Posts run last, through the dashboard's own post requests
    (`doPostRoleMenu`, `doPostTicketPanel`, `postMessageNow`) with the requesting admin as the
    member, so every existing check applies. Stored in `qm_builds.posts`; Undo leaves posts
-   and says so. The preview lists what it posts and where. *Small.*
-5. **Rename and polish.** *Done and deployed 2026-11-15.* Renamed "AI assistant" (owner's
+   and says so. The preview lists what it posts and where. _Small._
+5. **Rename and polish.** _Done and deployed 2026-11-15._ Renamed "AI assistant" (owner's
    choice) everywhere people read it: menu, page, landing, Plan page, legal pages, bot
    messages; the URL and `/qm` stay. New starter prompts ("Set up moderation", "Welcome new
-   members", "What's missing on my server?") and an "I can" list in the empty chat. *Small.*
+   members", "What's missing on my server?") and an "I can" list in the empty chat. _Small._
 
 Each phase ends with typecheck, tests (stub model) and a check on the local preview, and is
 deployed only when the owner says so.
 
 ## Open questions
 
-- **Rename:** *decided 2026-11-15: "AI assistant".*
+- **Rename:** _decided 2026-11-15: "AI assistant"._
 - **Model:** Haiku 5.5 handles tool use well for this; if plans with many settings come back
   sloppy, route chat to Sonnet 5.5 at about 10x the cost per message, or raise the message
   price.
@@ -251,7 +251,6 @@ then couldn't do (the hidden 6-order cap), and saying wrong things ("bots can't 
 - Still not possible: creating forum, announcement or stage channels; giving a role to a
   specific member; anything with admin or moderation powers; moderation itself.
 
-
 ## Assistant v2: model choice, a cost ceiling that holds, wider coverage (planned 2026-11-19)
 
 Owner's goals: a much better assistant, a choice of model for admins, supplies that adjust
@@ -260,6 +259,7 @@ whole range of what a Discord community asks. Analysis behind it:
 `docs/haiku-sonnet-split.html` (production usage, 10 calls, 15–18 Nov).
 
 **Owner decisions (2026-11-19):**
+
 - Models: **Haiku 5.5 ("Fast", the default) and Sonnet 5.5 ("Smart")**. No Opus.
 - Sonnet is **Pro and Agency only**; Free stays on Haiku. Supply packs cover either model.
 - Supplies stay worth $0.001 of AI at the model's real price, so a Sonnet message costs
@@ -277,7 +277,7 @@ On Sonnet that's 20x the money.
 
 ### Phases
 
-1. **A ceiling that holds.** *Done 2026-11-19, not deployed (no migration).* Built as below,
+1. **A ceiling that holds.** _Done 2026-11-19, not deployed (no migration)._ Built as below,
    plus: a request that may have been billed without an answer (timeout, cut off) is charged
    its worst case; the SDK no longer retries on its own (a retry after a timeout could be
    billed twice), and the planner retries only 429, 529 and 5xx; the self-fix after a refused
@@ -292,9 +292,9 @@ On Sonnet that's 20x the money.
    with `max_tokens` cut to fit. Trim to fit, oldest first: history turns, then tool
    results, then snapshot detail. A model that isn't in `MODEL_PRICES` is refused instead of
    priced as Opus. Price Sonnet's cache reads at its real 0.05x. Tests: a message can never
-   be charged more than it held, on either model or any server size. *Medium.*
-2. **The Your server workspace.** *Done 2026-11-19, not deployed: needs migration **0076**
-   (`qm_edit` request kind).* Built as below, with these differences: the requests list moved
+   be charged more than it held, on either model or any server size. _Medium._
+2. **The Your server workspace.** _Done 2026-11-19, not deployed: needs migration **0076**
+   (`qm_edit` request kind)._ Built as below, with these differences: the requests list moved
    to the History tab instead of going away (the panel shows a draft's own requests: Saving…,
    and how the last apply, discard or removal went); "Use as template" isn't on history rows,
    since a template copies a whole server, not one build; conflicts show as a list in the
@@ -332,9 +332,9 @@ On Sonnet that's 20x the money.
      away: a running build shows in the Apply button and in the panel's rows, and a failed
      request shows as a notice in the panel with Retry.
    - The panel's footer rules text is updated, since a plan can now rename, edit and delete.
-   *Large.*
-3. **Model picker and chat.** *Done 2026-11-19, not deployed: needs migration **0077**
-   (`qm_messages.model`).* Built as below, with these differences: Smart runs **without** the
+     _Large._
+3. **Model picker and chat.** _Done 2026-11-19, not deployed: needs migration **0077**
+   (`qm_messages.model`)._ Built as below, with these differences: Smart runs **without** the
    refusal fallback, because a fallback can bill a request twice and every Smart message would
    have to hold twice its worst case (turn it on in `planner.ts` `FALLBACK`; holds double by
    themselves); Haiku stays at effort `medium` until the eval (phase 4) shows `low` holds up.
@@ -361,9 +361,9 @@ On Sonnet that's 20x the money.
      request as it goes and read by the page's existing refresh.
    - **Past conversations:** a list of earlier threads (first message, when, how many
      drafts) to reopen, beside New conversation.
-   *Medium.*
-4. **An eval set.** *Built 2026-11-19, not deployed: needs migration **0078** (reply ratings);
-   never run against the real models yet (needs `ANTHROPIC_API_KEY`).* In
+     _Medium._
+4. **An eval set.** _Built 2026-11-19, not deployed: needs migration **0078** (reply ratings);
+   never run against the real models yet (needs `ANTHROPIC_API_KEY`)._ In
    `apps/bot/src/eval/`: `fixture.ts` (Ironclad, a hand-written mid-size gaming server with a
    staff channel everyone can see, an unused channel, and injection traps in a channel name,
    a role name and the welcome text), `cases.ts` (43 cases in 9 categories: design, edit,
@@ -389,8 +389,8 @@ On Sonnet that's 20x the money.
    `ANTHROPIC_API_KEY`). Every later phase must keep or raise its scores. With it (owner's
    pick): **thumbs up or down on every reply**, with an optional note, stored with the
    message; a thumbs-down reply can be added to the eval set, so what real admins ask keeps
-   testing the assistant. *Medium.*
-5. **Garrison how-to help.** *Done 2026-11-19, not deployed (no migration).* One help file,
+   testing the assistant. _Medium._
+5. **Garrison how-to help.** _Done 2026-11-19, not deployed (no migration)._ One help file,
    `packages/db/src/help.ts`: 29 entries (what it does, its page and path, steps, commands,
    keywords), with Free and Pro limits read from `FEATURES` so they can't drift. The chat's
    `garrison_help` tool returns an entry, and the instructions say to look it up for any
@@ -402,8 +402,8 @@ On Sonnet that's 20x the money.
    The plan as written: a `garrison_help` read tool that returns the real help text for
    a feature (what it does, where it lives, which plan has it, how to set it up), from one
    help file the dashboard can show too. Replies may run longer and use short lists when the
-   admin asks how something works or asks for written content. *Small.*
-6. **Server insight.** *Done 2026-11-19, not deployed (no migration).* One read tool,
+   admin asks how something works or asks for written content. _Small._
+6. **Server insight.** _Done 2026-11-19, not deployed (no migration)._ One read tool,
    `server_insight`, with fixed topics: activity for a week, a month or a year (a year is Pro;
    Free is held to 30 days, as on Insights), moderation (cases in 7 and 30 days by action and
    by who made them, and how many were undone: counts only, never who a case was against),
@@ -417,9 +417,9 @@ On Sonnet that's 20x the money.
    The plan as written: read tools for what the dashboard already shows: member counts and
    joins and leaves over time, activity and top channels, mod cases and warnings by week,
    open tickets, server health checks, leveling top members, giveaways and raids coming up.
-   Totals and lists the dashboard shows only; nothing new about any one member. *Medium.*
-7. **Writing content.** *Done 2026-11-19, not deployed: needs migration **0079**
-   (`qm_builds.writes`).* A plan's `writes` (at most 3, one change each): the welcome card,
+   Totals and lists the dashboard shows only; nothing new about any one member. _Medium._
+7. **Writing content.** _Done 2026-11-19, not deployed: needs migration **0079**
+   (`qm_builds.writes`)._ A plan's `writes` (at most 3, one change each): the welcome card,
    the leave card, the welcome DM (Pro), a new saved message, or a new version of a saved
    one. The model gives a title and a body in Discord markdown; paragraphs become the card's
    text blocks and the rest of its look stays (`withText` in `packages/db/src/qm-writes.ts`).
@@ -435,7 +435,7 @@ On Sonnet that's 20x the money.
    The plan as written: a plan can create and edit saved messages and embeds (Messages),
    welcome and leave card text, and a rules or info channel's message, written by the model
    and shown in full before it's applied. Everything goes through the dashboard's own checks.
-   Posting still needs the admin's yes. *Medium.*
+   Posting still needs the admin's yes. _Medium._
 8. **More modules.** Split in two.
    **8A, done 2026-11-19, not deployed (no migration).** Settings a plan can change now also
    cover Security's anti-raid and verification (join rate and window, lockdown or alert only,
@@ -453,7 +453,7 @@ On Sonnet that's 20x the money.
    staff), postable by ref in the same plan, undone through Settings history.
    Stream alerts, the economy (on/off, currency, shop items, staff channel), LFG templates,
    invite labels and server stats (on/off, counters, category) are settings. Their list fields
-   (`feeds`, `shop`, `templates`, `labels`, `counters`) *add* items: a change holds only the
+   (`feeds`, `shop`, `templates`, `labels`, `counters`) _add_ items: a change holds only the
    new ones (`from: null`, up to 5), each checked whole with the saved list by the page's own
    check (`checkAlertFeeds`, `checkEconomy`, `checkTemplates`, `checkInviteLabels`,
    `checkServerStats`). Applying re-checks against the list as it is then and saves the whole
@@ -479,11 +479,10 @@ On Sonnet that's 20x the money.
    roles), role menus (create, not just post), anti-raid and verification (never anti-nuke),
    stream alerts, giveaways, economy, raid and LFG templates, the warning ladder, level
    rewards and invite roles. Create forum and announcement channels. Each module uses its
-   page's own check function. *Large; split by module.*
+   page's own check function. _Large; split by module._
 
 Each phase ends with typecheck, tests, the eval (from phase 4) and a check on the local
 preview, and is committed before the next starts. Deploys only when the owner says so.
-
 
 ### Also proposed, not scheduled (2026-11-19)
 

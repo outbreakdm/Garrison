@@ -15,17 +15,17 @@ made"); the signals are what count.
 
 ## Where things stand (measured 2026-11-18)
 
-| | Today |
-|---|---|
-| Supabase compute | **Micro** (1 GB memory, shared 2-core ARM; matches `shared_buffers` 224 MB) |
-| Postgres `max_connections` | 60 |
-| Supavisor (shared pooler) pool size | 15 (per the 2026-11-17 incident notes; check Database Settings) |
-| Supavisor max clients | 200 |
-| Database size | 15 MB (Micro's recommended ceiling is 10 GB) |
-| Servers | 2 |
-| Slowest bot query, average | under 1 ms; busiest are the request queue's claims |
-| Hyperdrive (`garrison-web`) | origin: Supavisor **session** mode (5432), `origin_connection_limit` **60**, caching off |
-| Bot | one Cloudflare Container (`basic`), one Discord gateway connection, pool of 5 through Supavisor **transaction** mode (6543) |
+|                                     | Today                                                                                                                       |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Supabase compute                    | **Micro** (1 GB memory, shared 2-core ARM; matches `shared_buffers` 224 MB)                                                 |
+| Postgres `max_connections`          | 60                                                                                                                          |
+| Supavisor (shared pooler) pool size | 15 (per the 2026-11-17 incident notes; check Database Settings)                                                             |
+| Supavisor max clients               | 200                                                                                                                         |
+| Database size                       | 15 MB (Micro's recommended ceiling is 10 GB)                                                                                |
+| Servers                             | 2                                                                                                                           |
+| Slowest bot query, average          | under 1 ms; busiest are the request queue's claims                                                                          |
+| Hyperdrive (`garrison-web`)         | origin: Supavisor **session** mode (5432), `origin_connection_limit` **60**, caching off                                    |
+| Bot                                 | one Cloudflare Container (`basic`), one Discord gateway connection, pool of 5 through Supavisor **transaction** mode (6543) |
 
 The database itself is nowhere near a limit. What will limit Garrison first are the connection
 counts between each piece, and a few loops in the bot that do one database round trip per
@@ -35,26 +35,26 @@ server or per member.
 
 From the outside in. "Hit" says what a member sees when it's reached.
 
-| Limit | Value | Where it's set | Hit |
-|---|---|---|---|
-| Discord gateway shards | 1 (no sharding) | `apps/bot/src/index.ts` `new Client` | Discord **refuses to connect** a single shard at 2,500 servers |
-| Discord REST | 50 requests/s per bot, plus per-route buckets | Discord | discord.js waits and retries; dashboard reads retry once, then show "This page couldn't load" |
-| Dashboard Discord reads cache | 30 s, per Worker isolate | `apps/web/lib/discord.ts` `READ_TTL_MS` | More Discord calls per page view as traffic spreads over isolates |
-| Dashboard requests waiting per server | 10 | `MAX_PENDING_PER_GUILD`, `packages/db/src/repo/actions.ts` | "Garrison has 10 requests waiting for this server" |
-| Dashboard requests per person | 5 a minute | `MAX_PER_USER_PER_MINUTE`, same file | "That's a lot of requests at once" |
-| Requests the bot takes per pass | 10, every 5 s or on a poke | `claimDashboardActions(…, 10)`, `ACTIONS_INTERVAL_MS` | Requests wait longer in "Queued" |
-| Request lifetime | 10 min | `ACTION_TTL_MS` | "Garrison didn't get to this in time" |
-| AI assistant | 10 plan calls/h and 40 chat messages/h per server, a $2/day base budget for everyone, monthly supplies | `QM_ATTEMPTS_PER_HOUR`, `QM_CHAT_PER_HOUR`, `QM_DAILY_BUDGET_USD`, `docs/AI_SUPPLIES_V2.md` | Plain "try later" or "out of supplies" messages; the **daily budget pauses the assistant for every server** |
-| Claude API | your Anthropic account's rate limits for the model | Anthropic Console | "The AI assistant is busy. Try again in a minute." |
-| AI moderation (OpenAI) | 60 checks/min per server | `AI_PER_MINUTE`, `apps/bot/src/modules/watch/automod.ts` | Messages past it skip the AI check (rules still run) |
-| Dashboard database clients | 5 connections per request | `apps/web/lib/db.ts` | Queries on one page wait for each other |
-| Bot database pool | 5 connections | `createDb` default, `packages/db/src/client.ts` | Every bot feature waits for a free connection |
-| Billing database client | 1 connection | `apps/web/lib/billing.ts` | Stripe webhooks wait |
-| Hyperdrive to database | 60 connections | Cloudflare dashboard, Hyperdrive `garrison-web` | **Above the pooler's 15, so the pooler refuses the extras: pages fail** |
-| Supavisor pool size | 15 | Supabase → Database Settings → Connection pooling | Past it, session-mode clients are refused and transaction-mode clients queue |
-| Supavisor max clients | 200 | Compute size | New connections refused |
-| Postgres `max_connections` | 60 | Compute size | New connections refused (Supabase's own services use some) |
-| Compute memory and CPU | 1 GB, shared CPU | Compute size | Slower queries as tables outgrow memory |
+| Limit                                 | Value                                                                                                  | Where it's set                                                                              | Hit                                                                                                         |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Discord gateway shards                | 1 (no sharding)                                                                                        | `apps/bot/src/index.ts` `new Client`                                                        | Discord **refuses to connect** a single shard at 2,500 servers                                              |
+| Discord REST                          | 50 requests/s per bot, plus per-route buckets                                                          | Discord                                                                                     | discord.js waits and retries; dashboard reads retry once, then show "This page couldn't load"               |
+| Dashboard Discord reads cache         | 30 s, per Worker isolate                                                                               | `apps/web/lib/discord.ts` `READ_TTL_MS`                                                     | More Discord calls per page view as traffic spreads over isolates                                           |
+| Dashboard requests waiting per server | 10                                                                                                     | `MAX_PENDING_PER_GUILD`, `packages/db/src/repo/actions.ts`                                  | "Garrison has 10 requests waiting for this server"                                                          |
+| Dashboard requests per person         | 5 a minute                                                                                             | `MAX_PER_USER_PER_MINUTE`, same file                                                        | "That's a lot of requests at once"                                                                          |
+| Requests the bot takes per pass       | 10, every 5 s or on a poke                                                                             | `claimDashboardActions(…, 10)`, `ACTIONS_INTERVAL_MS`                                       | Requests wait longer in "Queued"                                                                            |
+| Request lifetime                      | 10 min                                                                                                 | `ACTION_TTL_MS`                                                                             | "Garrison didn't get to this in time"                                                                       |
+| AI assistant                          | 10 plan calls/h and 40 chat messages/h per server, a $2/day base budget for everyone, monthly supplies | `QM_ATTEMPTS_PER_HOUR`, `QM_CHAT_PER_HOUR`, `QM_DAILY_BUDGET_USD`, `docs/AI_SUPPLIES_V2.md` | Plain "try later" or "out of supplies" messages; the **daily budget pauses the assistant for every server** |
+| Claude API                            | your Anthropic account's rate limits for the model                                                     | Anthropic Console                                                                           | "The AI assistant is busy. Try again in a minute."                                                          |
+| AI moderation (OpenAI)                | 60 checks/min per server                                                                               | `AI_PER_MINUTE`, `apps/bot/src/modules/watch/automod.ts`                                    | Messages past it skip the AI check (rules still run)                                                        |
+| Dashboard database clients            | 5 connections per request                                                                              | `apps/web/lib/db.ts`                                                                        | Queries on one page wait for each other                                                                     |
+| Bot database pool                     | 5 connections                                                                                          | `createDb` default, `packages/db/src/client.ts`                                             | Every bot feature waits for a free connection                                                               |
+| Billing database client               | 1 connection                                                                                           | `apps/web/lib/billing.ts`                                                                   | Stripe webhooks wait                                                                                        |
+| Hyperdrive to database                | 60 connections                                                                                         | Cloudflare dashboard, Hyperdrive `garrison-web`                                             | **Above the pooler's 15, so the pooler refuses the extras: pages fail**                                     |
+| Supavisor pool size                   | 15                                                                                                     | Supabase → Database Settings → Connection pooling                                           | Past it, session-mode clients are refused and transaction-mode clients queue                                |
+| Supavisor max clients                 | 200                                                                                                    | Compute size                                                                                | New connections refused                                                                                     |
+| Postgres `max_connections`            | 60                                                                                                     | Compute size                                                                                | New connections refused (Supabase's own services use some)                                                  |
+| Compute memory and CPU                | 1 GB, shared CPU                                                                                       | Compute size                                                                                | Slower queries as tables outgrow memory                                                                     |
 
 ## What breaks first, and what to do: by stage
 
@@ -82,9 +82,9 @@ do one round trip at a time and slow down in a straight line as servers and memb
    - one upsert per server per hour for command reply times (`saveLatencyHour`), rewritten every
      minute for the current hour,
    - one upsert per member seen in the last 15 minutes (`markSeen`),
-   and only then the heartbeat. Make each a single multi-row `insert … on conflict do update`,
-   the way `addActivity` (`packages/db/src/repo/insights.ts`) already chunks its rows. One
-   round trip per table instead of one per row.
+     and only then the heartbeat. Make each a single multi-row `insert … on conflict do update`,
+     the way `addActivity` (`packages/db/src/repo/insights.ts`) already chunks its rows. One
+     round trip per table instead of one per row.
 2. **Write the heartbeat first, or on its own timer.** Today it's the flush's last write, so a
    slow flush delays it; past 3 minutes the status page and the dashboard show the bot as not
    running while it's working. (The watchdog from 2026-11-18
@@ -102,8 +102,8 @@ do one round trip at a time and slow down in a straight line as servers and memb
    - `qm_messages`: decide how long AI conversations are kept (privacy as much as size), e.g. 90 days.
    - `ai_usage`: keep at least the current and previous month (supplies are monthly), then
      roll up by month if cost reports are wanted.
-   Add them to an existing prune path (`ledger_prune` / `insights_prune` are SQL functions the
-   bot role may call but that only delete what's past retention; copy that pattern).
+     Add them to an existing prune path (`ledger_prune` / `insights_prune` are SQL functions the
+     bot role may call but that only delete what's past retention; copy that pattern).
 6. **Add the four foreign-key indexes** the Supabase performance advisor lists
    (`guild_plans.bundle_id`, `qm_builds.continues_id`, `qm_messages.build_id`,
    `ticket_notes.guild_id`). Cheap now, slow to add on big tables later.
@@ -187,12 +187,12 @@ from dashboard_actions where created_at > now() - interval '1 day' group by 1, 2
 
 Bot log lines (Cloudflare → Workers → `garrison-bot` → Logs, or `pnpm cf:bot:logs`):
 
-| Line | Means |
-|---|---|
-| `The database is slow to answer` | A round trip took over 300 ms. Now and then: the pooler. Often: the container is far from us-west-2, or the database is overloaded |
-| `Sweep step was slow` / `Sweep step is stuck` | A per-server loop outgrew its time: Stage 1 step 4 or Stage 2 step 3 |
-| `Dashboard requests pass is stuck` | A request (usually AI chat) took over 3 minutes |
-| `The database hasn't answered in minutes; restarting the bot` | The watchdog restarted the bot. Once is a blip; repeatedly means the pool is too small or the pooler is refusing connections |
+| Line                                                          | Means                                                                                                                              |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `The database is slow to answer`                              | A round trip took over 300 ms. Now and then: the pooler. Often: the container is far from us-west-2, or the database is overloaded |
+| `Sweep step was slow` / `Sweep step is stuck`                 | A per-server loop outgrew its time: Stage 1 step 4 or Stage 2 step 3                                                               |
+| `Dashboard requests pass is stuck`                            | A request (usually AI chat) took over 3 minutes                                                                                    |
+| `The database hasn't answered in minutes; restarting the bot` | The watchdog restarted the bot. Once is a blip; repeatedly means the pool is too small or the pooler is refusing connections       |
 
 Supabase → Observability: CPU, memory, and pooler client connections. Cloudflare → Hyperdrive →
 `garrison-web` → Metrics: query latency, and connection errors (which mean the Hyperdrive limit

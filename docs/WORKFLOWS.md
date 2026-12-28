@@ -6,11 +6,11 @@ When something happens → if these hold → do these. Planned as section 9 of `
 
 ## What one is made of
 
-| Part | Choices |
-|---|---|
-| When (one) | Joins, passes verification, gets a role, loses a role, boosts, reaches a level, links a proven game account, misses a raid, gets a moderation case, opens a ticket, sends an application, has one accepted |
-| If (up to 3, all must hold) | Has a role, doesn't have it, account younger or older than N days, level at least N, missed at least N raids in 30 days |
-| Then (up to 5, in order) | Give a role (for good or for some hours), take a role, post in a channel (can ping one role), DM the member |
+| Part                        | Choices                                                                                                                                                                                                    |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| When (one)                  | Joins, passes verification, gets a role, loses a role, boosts, reaches a level, links a proven game account, misses a raid, gets a moderation case, opens a ticket, sends an application, has one accepted |
+| If (up to 3, all must hold) | Has a role, doesn't have it, account younger or older than N days, level at least N, missed at least N raids in 30 days                                                                                    |
+| Then (up to 5, in order)    | Give a role (for good or for some hours), take a role, post in a channel (can ping one role), DM the member                                                                                                |
 
 Texts can use `{user}`, `{name}`, `{server}`, `{count}` and `{what}` (the level, the raid, the
 reason, the topic). Free keeps 3 workflows, Pro 25. Past the limit the extra ones pause.

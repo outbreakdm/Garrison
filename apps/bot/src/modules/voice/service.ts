@@ -61,6 +61,10 @@ async function makeRoom(ctx: BotContext, member: GuildMember, creatorId: string)
   const last = lastMade.get(key) ?? 0;
   if (Date.now() - last < COOLDOWN_MS) return;
   lastMade.set(key, Date.now());
+  if (lastMade.size > 20_000) {
+    for (const [k, at] of lastMade) if (Date.now() - at >= COOLDOWN_MS) lastMade.delete(k);
+    if (lastMade.size > 20_000) lastMade.clear();
+  }
 
   const me = guild.members.me ?? (await guild.members.fetchMe());
   if (!me.permissions.has([P.ManageChannels, P.MoveMembers, P.Connect])) {

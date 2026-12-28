@@ -34,6 +34,8 @@ async function automod(ctx: BotContext, guildId: string) {
   if (hit && Date.now() - hit.at < SETTINGS_TTL_MS) return hit.value;
   const value = await getAutomod(ctx.db, guildId);
   cache.set(guildId, { at: Date.now(), value });
+  if (cache.size > 5_000)
+    for (const [id, entry] of cache) if (Date.now() - entry.at >= SETTINGS_TTL_MS) cache.delete(id);
   return value;
 }
 
@@ -57,6 +59,10 @@ export function caseDue(guildId: string, userId: string, now = Date.now()) {
   const key = `${guildId}:${userId}`;
   if (now - (lastCase.get(key) ?? 0) < CASE_GAP_MS) return false;
   lastCase.set(key, now);
+  if (lastCase.size > 20_000) {
+    for (const [k, at] of lastCase) if (now - at >= CASE_GAP_MS) lastCase.delete(k);
+    if (lastCase.size > 20_000) lastCase.clear();
+  }
   return true;
 }
 /**
@@ -109,6 +115,8 @@ export async function moderateText(
 export function takeAiBudget(guildId: string, perMinute: number, now = Date.now()) {
   if (aiPaused(now)) return false;
   const minute = Math.floor(now / 60_000);
+  if (aiBudget.size > 5_000)
+    for (const [id, entry] of aiBudget) if (entry.minute !== minute) aiBudget.delete(id);
   const b = aiBudget.get(guildId);
   if (!b || b.minute !== minute) {
     aiBudget.set(guildId, { minute, used: 1 });

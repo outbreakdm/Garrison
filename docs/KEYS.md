@@ -138,6 +138,7 @@ Only once Garrison is listed (and approved) on each site. Each list is optional:
 both or neither.
 
 **Top.gg**
+
 1. On Garrison's Top.gg page → **Edit** → **Webhooks**. Webhook URL:
    `https://dash.garrisonbot.com/api/votes/topgg`. Copy the webhook secret (`whs_...`) into
    `TOPGG_WEBHOOK_SECRET`. Save, then **Send test**: the dashboard answers 204 (tests aren't
@@ -145,6 +146,7 @@ both or neither.
 2. Same page → **API token** (or Integrations → token): copy it into `TOPGG_TOKEN`.
 
 **discordbotlist.com**
+
 1. Garrison's page → **Edit** → **Webhooks**: URL `https://dash.garrisonbot.com/api/votes/dbl`,
    and a secret you make up (16+ random characters) into `DBL_WEBHOOK_SECRET`.
 2. Same page → **API token** into `DBL_TOKEN`.

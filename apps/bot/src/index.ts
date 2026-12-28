@@ -379,9 +379,10 @@ client.once(Events.ClientReady, async (ready) => {
       await step("Voice rooms sweep", () => sweepVoiceRooms(ctx, ready), SWEEP_INTERVAL_MS);
       await step("Stat roles", () => sweepStatRoles(ctx, ready), SWEEP_INTERVAL_MS);
       // Run on their own: a rename or a rule Discord makes wait mustn't hold up the rest.
-      sweepServerStats(ctx, ready);
-      sweepPatterns(ctx, ready);
-      sweepEconomy(ctx, ready);
+      // step() still tracks them for /staff/system and skips a run that's still going.
+      void step("Server stats", () => sweepServerStats(ctx, ready), SWEEP_INTERVAL_MS);
+      void step("Automod patterns", () => sweepPatterns(ctx, ready), SWEEP_INTERVAL_MS);
+      void step("Economy sweep", () => sweepEconomy(ctx, ready), SWEEP_INTERVAL_MS);
       await step("Scheduled messages", () => sweepMessages(ctx, ready), SWEEP_INTERVAL_MS);
       await step("Alert sweep", () => sweepAlerts(ctx, ready, alertKeys), SWEEP_INTERVAL_MS);
       await step("Subscriber roles", () => sweepSubRoles(ctx, ready), SWEEP_INTERVAL_MS);
@@ -662,5 +663,13 @@ async function shutdown(reason: string, code = 0) {
 }
 process.once("SIGINT", () => void shutdown("SIGINT"));
 process.once("SIGTERM", () => void shutdown("SIGTERM"));
+process.on("unhandledRejection", (reason) => {
+  logger.error("Unhandled promise rejection", { error: reason });
+  void shutdown("unhandledRejection", 1);
+});
+process.on("uncaughtException", (error) => {
+  logger.error("Uncaught exception", { error });
+  void shutdown("uncaughtException", 1);
+});
 
 await client.login(env.DISCORD_TOKEN);

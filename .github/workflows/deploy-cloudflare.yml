@@ -168,10 +168,17 @@ jobs:
           DBL_SLUG: ${{ secrets.DBL_SLUG }}
           # Optional: a Discord webhook for alerts to Garrison staff (docs/ROADMAP.md S5).
           STAFF_ALERT_WEBHOOK_URL: ${{ secrets.STAFF_ALERT_WEBHOOK_URL }}
+          # Optional AI tuning: GitHub vars first, then secrets of the same name.
+          QM_MODEL: ${{ vars.QM_MODEL || secrets.QM_MODEL }}
+          QM_SMART_MODEL: ${{ vars.QM_SMART_MODEL || secrets.QM_SMART_MODEL }}
+          QM_DAILY_BUDGET_USD: ${{ vars.QM_DAILY_BUDGET_USD || secrets.QM_DAILY_BUDGET_USD }}
         run: |
           printf '%s' "$DISCORD_TOKEN" | npx wrangler secret put DISCORD_TOKEN
           printf '%s' "$DATABASE_URL" | npx wrangler secret put DATABASE_URL
           if [ -n "$ANTHROPIC_API_KEY" ]; then printf '%s' "$ANTHROPIC_API_KEY" | npx wrangler secret put ANTHROPIC_API_KEY; fi
+          if [ -n "$QM_MODEL" ]; then printf '%s' "$QM_MODEL" | npx wrangler secret put QM_MODEL; fi
+          if [ -n "$QM_SMART_MODEL" ]; then printf '%s' "$QM_SMART_MODEL" | npx wrangler secret put QM_SMART_MODEL; fi
+          if [ -n "$QM_DAILY_BUDGET_USD" ]; then printf '%s' "$QM_DAILY_BUDGET_USD" | npx wrangler secret put QM_DAILY_BUDGET_USD; fi
           if [ -n "$TWITCH_CLIENT_ID" ]; then printf '%s' "$TWITCH_CLIENT_ID" | npx wrangler secret put TWITCH_CLIENT_ID; fi
           if [ -n "$TWITCH_CLIENT_SECRET" ]; then printf '%s' "$TWITCH_CLIENT_SECRET" | npx wrangler secret put TWITCH_CLIENT_SECRET; fi
           if [ -n "$KICK_CLIENT_ID" ]; then printf '%s' "$KICK_CLIENT_ID" | npx wrangler secret put KICK_CLIENT_ID; fi

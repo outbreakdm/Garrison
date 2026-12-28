@@ -26,7 +26,7 @@ packages/
 | Ledger        | Logs              | **Built** | `/logs`                                                                     |
 | Rally         | Looking for group | **Built** | `/lfg`                                                                      |
 | Ops           | Events            | **Built** | `/raid`                                                                     |
-| Barracks      | Members           | **Built** | `/link` `/roster`                                                 |
+| Barracks      | Members           | **Built** | `/link` `/roster`                                                           |
 | Ranks         | Leveling          | **Built** | `/rank` `/leaderboard`                                                      |
 | Insignia      | Role menus        | **Built** | (dashboard)                                                                 |
 | Herald        | Welcome           | **Built** | (dashboard)                                                                 |

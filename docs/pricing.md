@@ -7,15 +7,15 @@ checkout isn't available; the landing page always shows release pricing.
 
 ## The three plans
 
-| | Free | Pro | Agency |
-|---|---|---|---|
-| Servers | Any number | 1 server | Up to 5 servers, moved between them any time |
-| Monthly | $0 | **$8.99** | **$34.99** ($7.00 a server) |
-| Yearly | $0 | **$89.99** (save 17%; $79.99 until 2026-11-23) | **$349.99** ($5.83 a server a month) |
-| Safety (moderation, anti-raid, anti-nuke, verification, logs) | Everything | Everything | Everything |
+|                                                                                                                           | Free                                                   | Pro                      | Agency                                            |
+| ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ------------------------ | ------------------------------------------------- |
+| Servers                                                                                                                   | Any number                                             | 1 server                 | Up to 5 servers, moved between them any time      |
+| Monthly                                                                                                                   | $0                                                     | **$8.99**                | **$34.99** ($7.00 a server)                       |
+| Yearly                                                                                                                    | $0                                                     | **$89.99** (save 17%)    | **$349.99** ($5.83 a server a month)              |
+| Safety (moderation, anti-raid, anti-nuke, verification, logs)                                                             | Everything                                             | Everything               | Everything                                        |
 | AI assistant supplies a month (what each message's AI really costs, at $0.001 a supply; each change a plan makes costs 1) | 100 per person, across all their Free servers, on Fast | 2,500, on Fast and Smart | 11,000 shared by the 5 servers, on Fast and Smart |
-| Workflows | 3 | 25 | 25 on each server |
-| Everything in the Free and Pro table | Free column | Pro column | Pro column, on every seat |
+| Workflows                                                                                                                 | 3                                                      | 25                       | 25 on each server                                 |
+| Everything in the Free and Pro table                                                                                      | Free column                                            | Pro column               | Pro column, on every seat                         |
 
 Agency is the same Pro on each server. What it sells is the bundle price and one place to
 manage it: the owner of the subscription (a Discord user) puts any server they manage into one
@@ -57,15 +57,15 @@ price after Stripe (2.9% + $0.30 a charge) and every supply spent on AI. Set 202
 59% or more, leaving about 9 points for hosting, Stripe Managed Payments (an extra fee if kept
 on) and disputes:
 
-| Plan or pack | Price | After Stripe | Worst-case AI | Margin |
-|---|---|---|---|---|
-| Pro monthly | $8.99 | $8.43 | $2.50 | 66% |
-| Pro yearly | $7.50/mo | $7.26/mo | $2.50 | 63% (59% at $79.99) |
-| Agency monthly | $34.99 | $33.68 | $11.00 | 65% |
-| Agency yearly | $29.17/mo | $28.30/mo | $11.00 | 59% |
-| Pack, 800 supplies | $2.99 | $2.60 | $0.80 | 60% |
-| Pack, 4,000 supplies | $11.99 | $11.34 | $4.00 | 61% |
-| Free, a month per person | $0 | $0 | $0.10 | n/a |
+| Plan or pack             | Price     | After Stripe | Worst-case AI | Margin              |
+| ------------------------ | --------- | ------------ | ------------- | ------------------- |
+| Pro monthly              | $8.99     | $8.43        | $2.50         | 66%                 |
+| Pro yearly               | $7.50/mo  | $7.26/mo     | $2.50         | 63% (59% at $79.99) |
+| Agency monthly           | $34.99    | $33.68       | $11.00        | 65%                 |
+| Agency yearly            | $29.17/mo | $28.30/mo    | $11.00        | 59%                 |
+| Pack, 800 supplies       | $2.99     | $2.60        | $0.80         | 60%                 |
+| Pack, 4,000 supplies     | $11.99    | $11.34       | $4.00         | 61%                 |
+| Free, a month per person | $0        | $0           | $0.10         | n/a                 |
 
 Before this (3,000 and 13,000, packs of 1,000 and 5,000) yearly plans sat at 52%, and the
 packs at 53 to 54%. The pool sizes are the lever; the price per supply never changes.
@@ -94,29 +94,29 @@ bot sends today:
 - **Output is most of the bill.** Chat calls averaged 3,906 output tokens (mostly the model's
   reasoning, then the JSON answer), $0.0020 of an average $0.0026 a call: about 75%.
 
-| A message that… | Rounds | Cost |
-|---|---|---|
-| Drafts or revises a plan (measured average) | 1 | $0.0026 (highest seen $0.0032) |
-| Looks at settings, then answers or drafts (estimate) | 2 | about $0.004 |
-| Worst case: 4 rounds, each at the 6,000-token output cap | 4 | about $0.016 |
+| A message that…                                          | Rounds | Cost                           |
+| -------------------------------------------------------- | ------ | ------------------------------ |
+| Drafts or revises a plan (measured average)              | 1      | $0.0026 (highest seen $0.0032) |
+| Looks at settings, then answers or drafts (estimate)     | 2      | about $0.004                   |
+| Worst case: 4 rounds, each at the 6,000-token output cap | 4      | about $0.016                   |
 
 Supplies cap messages at a third of the day's supplies. A server that spends every supply on
 messages every day for a month costs:
 
-| Plan | Messages a day | Typical ($0.0026) | Worst case ($0.016) |
-|---|---|---|---|
-| Free, per person | 13 | $1.01 | $6.24 |
-| Pro | 100 | $7.80 | $48.00 |
-| Agency (5 servers) | 665 | $51.87 | $319.20 |
+| Plan               | Messages a day | Typical ($0.0026) | Worst case ($0.016) |
+| ------------------ | -------------- | ----------------- | ------------------- |
+| Free, per person   | 13             | $1.01             | $6.24               |
+| Pro                | 100            | $7.80             | $48.00              |
+| Agency (5 servers) | 665            | $51.87            | $319.20             |
 
 After Stripe (2.9% + $0.30 a charge), monthly billing:
 
-| Plan | Net | Typical at full use | Left | Worst case | Left |
-|---|---|---|---|---|---|
-| Pro monthly | $8.43 | $7.80 | **$0.63** | $48.00 | **-$39.57** |
-| Pro yearly | $6.45/mo | $7.80 | **-$1.35** | $48.00 | **-$41.55** |
-| Agency monthly | $33.68 | $51.87 | **-$18.19** | $319.20 | **-$285.52** |
-| Agency yearly | $28.30/mo | $51.87 | **-$23.57** | $319.20 | **-$290.90** |
+| Plan           | Net       | Typical at full use | Left        | Worst case | Left         |
+| -------------- | --------- | ------------------- | ----------- | ---------- | ------------ |
+| Pro monthly    | $8.43     | $7.80               | **$0.63**   | $48.00     | **-$39.57**  |
+| Pro yearly     | $6.45/mo  | $7.80               | **-$1.35**  | $48.00     | **-$41.55**  |
+| Agency monthly | $33.68    | $51.87              | **-$18.19** | $319.20    | **-$285.52** |
+| Agency yearly  | $28.30/mo | $51.87              | **-$23.57** | $319.20    | **-$290.90** |
 
 "Full use" means every supply spent on messages, every day, all month, which nobody does: an
 admin who sends 20 messages on 10 days of the month costs about $0.52. But at full use even
@@ -126,10 +126,10 @@ day across all servers, and it pauses the assistant for everyone when it's reach
 
 **Measured with supplies v2 and caching (2026-11-15, production, a Pro server):**
 
-| Message | Uncached in | Cache written | Cache read | Out | Cost | Charged |
-|---|---|---|---|---|---|---|
-| "What's missing on my server?" (looked at settings, 2 rounds) | 6 | 8,823 | 7,815 | 487 | $0.0014 | 2 supplies |
-| A staff-and-logs plan, 4 changes (1 round) | 4 | 448 | 7,517 | 1,189 | $0.0007 | 1 supply |
+| Message                                                       | Uncached in | Cache written | Cache read | Out   | Cost    | Charged    |
+| ------------------------------------------------------------- | ----------- | ------------- | ---------- | ----- | ------- | ---------- |
+| "What's missing on my server?" (looked at settings, 2 rounds) | 6           | 8,823         | 7,815      | 487   | $0.0014 | 2 supplies |
+| A staff-and-logs plan, 4 changes (1 round)                    | 4           | 448           | 7,517      | 1,189 | $0.0007 | 1 supply   |
 
 With caching, the instructions, tools and earlier rounds come back from the cache at a tenth
 of the price, so a message now costs a quarter to a half of the $0.0026 measured before.

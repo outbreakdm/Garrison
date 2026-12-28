@@ -20,6 +20,7 @@ import { getDb } from "@/lib/db";
 import { getServerLayout, listGuildRoles } from "@/lib/discord";
 import { flashBack } from "@/lib/flash";
 import { isDangerousRole } from "@/lib/permissions";
+import { maySaveQmFeature } from "@/lib/qm-feature";
 import { checkGuildAccess } from "@/lib/session";
 
 /** Delete one of your own server templates. Only ever the signed-in member's. */
@@ -64,6 +65,8 @@ export async function saveFeature(form: FormData) {
     | undefined;
   const kind = spec?.[name]?.kind;
   if (!kind) return back({ error: "That setting can't be changed here." });
+  // Same boundary as undo: Edit on the module's own area, and managers only for member pages.
+  if (!maySaveQmFeature(access, module)) return back({ error: "You can't change that setting." });
   const raw = String(form.get("value") ?? "").trim();
   let value: unknown;
   if (kind === "bool") value = raw === "true";

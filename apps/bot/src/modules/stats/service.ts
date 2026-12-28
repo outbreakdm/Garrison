@@ -256,10 +256,10 @@ async function rename(
  * Runs with the other sweeps but never holds them up: a rename Discord makes wait is
  * waited out here, on its own.
  */
-export function sweepServerStats(ctx: BotContext, client: Client<true>) {
+export async function sweepServerStats(ctx: BotContext, client: Client<true>) {
   if (running) return;
   running = true;
-  void (async () => {
+  try {
     const ids = await listStatsGuilds(ctx.db, [...client.guilds.cache.keys()]);
     for (const id of ids) {
       const guild = client.guilds.cache.get(id);
@@ -268,9 +268,7 @@ export function sweepServerStats(ctx: BotContext, client: Client<true>) {
         ctx.logger.warn("Server stats failed", { guildId: id, error }),
       );
     }
-  })()
-    .catch((error) => ctx.logger.error("Server stats sweep failed", { error }))
-    .finally(() => {
-      running = false;
-    });
+  } finally {
+    running = false;
+  }
 }

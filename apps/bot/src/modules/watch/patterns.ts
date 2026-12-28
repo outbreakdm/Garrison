@@ -150,10 +150,10 @@ async function syncGuild(ctx: BotContext, guild: Guild) {
 }
 
 /** Runs with the other sweeps, on its own, so a slow answer from Discord holds nothing up. */
-export function sweepPatterns(ctx: BotContext, client: Client<true>) {
+export async function sweepPatterns(ctx: BotContext, client: Client<true>) {
   if (running) return;
   running = true;
-  void (async () => {
+  try {
     const ids = await listPatternGuilds(ctx.db, [...client.guilds.cache.keys()]);
     for (const id of ids) {
       const guild = client.guilds.cache.get(id);
@@ -162,11 +162,9 @@ export function sweepPatterns(ctx: BotContext, client: Client<true>) {
         ctx.logger.warn("Automod patterns sync failed", { guildId: id, error }),
       );
     }
-  })()
-    .catch((error) => ctx.logger.error("Automod patterns sweep failed", { error }))
-    .finally(() => {
-      running = false;
-    });
+  } finally {
+    running = false;
+  }
 }
 
 /**

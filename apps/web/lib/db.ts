@@ -38,22 +38,24 @@ const perRequest = cache(async (): Promise<Db> => {
   return createDb(url, { max: 5, fetchTypes: false }).db;
 });
 
-let roleChecked: Promise<void> | undefined;
+/**
+ * True once this isolate has confirmed the login is garrison_web. A boolean, not an in-flight
+ * Promise: on Workers two cold-start requests must not share I/O from another request's context.
+ * Until it is set, each request checks for itself. A failed check is retried on the next request.
+ */
+let roleOk = false;
 
 /**
  * Fail closed, once per process or Worker isolate: refuse to serve if the
  * login isn't garrison_web, because the dashboard's write limits live in that
  * role's grants. A failed check is retried on the next request.
  */
-function checkRoleOnce(db: Db) {
-  roleChecked ??= describeDbRole(db).then((role) => {
-    const problem = roleProblem(role, "garrison_web");
-    if (problem) throw new Error(problem.replace("DATABASE_URL", "The dashboard's database login"));
-  });
-  roleChecked.catch(() => {
-    roleChecked = undefined;
-  });
-  return roleChecked;
+async function checkRoleOnce(db: Db) {
+  if (roleOk) return;
+  const role = await describeDbRole(db);
+  const problem = roleProblem(role, "garrison_web");
+  if (problem) throw new Error(problem.replace("DATABASE_URL", "The dashboard's database login"));
+  roleOk = true;
 }
 
 export async function getDb(): Promise<Db> {
