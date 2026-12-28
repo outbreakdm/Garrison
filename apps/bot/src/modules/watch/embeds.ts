@@ -71,12 +71,13 @@ export function confirmationCard(
   const blocks: Card["blocks"] = [
     { text: `**Reason:** ${reasonOf(c)}`, button: opts.undo ? undoButton(c) : undefined },
   ];
-  if (opts.dmSent === false) blocks.push({ text: "I couldn't DM them: their DMs are closed." });
+  if (opts.dmSent === false)
+    blocks.push({ text: "Garrison couldn't DM them: their DMs are closed." });
   if (opts.escalated) {
     const e = opts.escalated;
     const forDuration = e.durationSeconds ? ` for ${formatDuration(e.durationSeconds)}` : "";
     blocks.push({
-      text: `That reached an escalation rule (${e.reason}), so I also applied a ${actionNoun(e.action).toLowerCase()}${forDuration}. See ${caseRef(e)}.`,
+      text: `That reached an escalation rule (${e.reason}), so Garrison also applied a ${actionNoun(e.action).toLowerCase()}${forDuration}. See ${caseRef(e)}.`,
     });
   }
   return {

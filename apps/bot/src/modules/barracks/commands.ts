@@ -2,7 +2,7 @@ import { linkProviders } from "@garrison/brand";
 import { getRoster, groupLinks } from "@garrison/db";
 import { guildCommand } from "../../commands/builders.js";
 import type { Command } from "../../commands/types.js";
-import { capped, cardReply, notice } from "../../lib/card.js";
+import { capped, cardMessage, notice } from "../../lib/card.js";
 import { slash } from "../../lib/slash.js";
 import { describeGroup, providerLabel } from "./format.js";
 import {
@@ -125,32 +125,30 @@ export const roster: Command = {
     if (sub === "mine") return rosterMine(interaction, ctx);
     const provider = interaction.options.getString("game") ?? undefined;
     if (provider && !Object.hasOwn(linkProviders, provider)) return;
+    await interaction.deferReply();
     const members = await getRoster(ctx.db, interaction.guild.id, provider);
     const lines = members
       .slice(0, ROSTER_LIMIT)
       .flatMap((m) => groupLinks(m.links).map((g) => `<@${m.userId}> · ${describeGroup(g)}`));
-    await interaction.reply(
-      cardReply(
-        {
-          tone: "intel",
-          title: provider ? `Game accounts · ${providerLabel(provider)}` : "Game accounts",
-          lead: lines.length
-            ? undefined
-            : `Nobody has shared accounts here yet. Link yours with ${slash("link")}.`,
-          blocks: lines.length
-            ? [
-                {
-                  text: capped(lines, 40)
-                    .map((l) => `- ${l}`)
-                    .join("\n"),
-                },
-              ]
-            : [],
-          module: "barracks",
-          ref: `${members.length} ${members.length === 1 ? "member" : "members"}`,
-        },
-        { ephemeral: false },
-      ),
+    await interaction.editReply(
+      cardMessage({
+        tone: "intel",
+        title: provider ? `Game accounts · ${providerLabel(provider)}` : "Game accounts",
+        lead: lines.length
+          ? undefined
+          : `Nobody has shared accounts here yet. Link yours with ${slash("link")}.`,
+        blocks: lines.length
+          ? [
+              {
+                text: capped(lines, 40)
+                  .map((l) => `- ${l}`)
+                  .join("\n"),
+              },
+            ]
+          : [],
+        module: "barracks",
+        ref: `${members.length} ${members.length === 1 ? "member" : "members"}`,
+      }),
     );
   },
 };

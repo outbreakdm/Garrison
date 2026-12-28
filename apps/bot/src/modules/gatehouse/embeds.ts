@@ -27,7 +27,7 @@ export function lockdownStartedCard(
   const blocks: Card["blocks"] = [{ text: lines.join("\n") }];
   if (opts.failed)
     blocks.push({
-      text: `I couldn't change ${plural(opts.failed, "channel", "channels")}: check Garrison's permissions there.`,
+      text: `Garrison couldn't change ${plural(opts.failed, "channel", "channels")}: check its permissions there.`,
     });
   return {
     tone: "alert",
@@ -165,7 +165,7 @@ export function settingsCard(s: GatehouseSettings, saved: boolean): Card {
       group("Alerts", [
         {
           label: "Channel",
-          value: s.alertChannelId ? `<#${s.alertChannelId}>` : "Watch log channel",
+          value: s.alertChannelId ? `<#${s.alertChannelId}>` : "Moderation log channel",
         },
         {
           label: "Staff roles",

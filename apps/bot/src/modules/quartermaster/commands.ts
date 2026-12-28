@@ -9,7 +9,8 @@ import {
 import { ButtonBuilder, ButtonStyle, PermissionFlagsBits } from "discord.js";
 import { ephemeral, guildCommand } from "../../commands/builders.js";
 import type { ButtonHandler, Command } from "../../commands/types.js";
-import { type Card, cardEdit, cardMessage, cardReply, notice, ts } from "../../lib/card.js";
+import { type Card, cardEdit, cardMessage, notice, ts } from "../../lib/card.js";
+import { dashboardButton } from "../../lib/dashboard.js";
 import { slash } from "../../lib/slash.js";
 import { safeText } from "../../lib/text.js";
 import { describeEdits } from "./edits.js";
@@ -109,16 +110,19 @@ export const qm: Command = {
     const sub = interaction.options.getSubcommand();
 
     if (sub === "history") {
+      await interaction.deferReply(ephemeral);
       const builds = await listQmBuilds(ctx.db, guild.id, 10);
       const lines = builds.map(
         (b) =>
           `\`v${b.version}\` **${safeText(b.summary)}** · ${b.status.replace("_", " ")} · ${b.created.length} created · <@${b.requestedById}> ${ts(b.createdAt)}`,
       );
-      await interaction.reply(
-        cardReply({
+      const open = dashboardButton(ctx.appUrl, guild.id, "/quartermaster");
+      await interaction.editReply(
+        cardMessage({
           title: "AI assistant builds",
           lead: lines.length ? undefined : `No builds yet. Describe one with ${slash("qm build")}.`,
           blocks: lines.length ? [{ text: lines.join("\n") }] : [],
+          actions: open ? [open] : undefined,
           module: "quartermaster",
           ref: lines.length ? `latest ${lines.length}` : undefined,
         }),
@@ -127,13 +131,14 @@ export const qm: Command = {
     }
 
     if (sub === "undo") {
+      await interaction.deferReply(ephemeral);
       const build = await getQmBuildByVersion(
         ctx.db,
         guild.id,
         interaction.options.getInteger("version", true),
       );
       if (!build || (build.status !== "applied" && build.status !== "failed")) {
-        await interaction.reply(notice("There's no applied build with that version.", "intel"));
+        await interaction.editReply(notice("There's no applied build with that version.", "intel"));
         return;
       }
       const channels = build.created.filter(
@@ -142,8 +147,8 @@ export const qm: Command = {
       const roles = build.created.filter((c) => c.kind === "role").length;
       const edited = build.created.filter((c) => c.kind === "edit").length;
       const deleted = build.created.filter((c) => c.kind === "deleted").length;
-      await interaction.reply(
-        cardReply({
+      await interaction.editReply(
+        cardMessage({
           tone: "caution",
           title: `Undo v${build.version}?`,
           lead: safeText(build.summary),
@@ -186,7 +191,7 @@ export const qm: Command = {
       request,
     );
     if (!outcome.ok) {
-      await interaction.editReply(outcome.error);
+      await interaction.editReply(notice(outcome.error, "alert"));
       return;
     }
     await interaction.editReply(
@@ -301,10 +306,15 @@ export const qmButtons: ButtonHandler = {
       }
       const extra = [
         result.missing ? `${result.missing} were already gone` : null,
-        result.failed ? `${result.failed} couldn't be removed: check my role position` : null,
+        result.failed
+          ? `${result.failed} couldn't be removed: check Garrison's role position`
+          : null,
       ].filter(Boolean);
       await interaction.editReply(
-        `Undone v${build.version}. Removed ${result.removed}.${extra.length ? ` ${extra.join("; ")}.` : ""}${undoSettingsNote(result.settings, result.posts, result.deleted)}`,
+        notice(
+          `Undone v${build.version}. Removed ${result.removed}.${extra.length ? ` ${extra.join("; ")}.` : ""}${undoSettingsNote(result.settings, result.posts, result.deleted)}`,
+          result.failed ? "caution" : "go",
+        ),
       );
     }
   },

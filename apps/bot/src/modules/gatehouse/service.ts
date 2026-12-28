@@ -139,7 +139,7 @@ export async function lockGuild(
     return {
       ok: false,
       error:
-        "I can't lock channels: I'm missing Manage Channels or Manage Roles. Give Garrison both in Server Settings → Roles.",
+        "Garrison can't lock channels: it's missing Manage Channels or Manage Roles. Give Garrison both in Server Settings → Roles.",
     };
   }
 
@@ -153,7 +153,10 @@ export async function lockGuild(
     endsAt,
   });
   if (!lockdown)
-    return { ok: false, error: "A lockdown is already active. Lift it with /lockdown end." };
+    return {
+      ok: false,
+      error: `A lockdown is already active. Lift it with ${slash("lockdown end")}.`,
+    };
 
   const auditReason = `${req.actorTag}: lockdown${req.reason ? ` · ${req.reason}` : ""}`.slice(
     0,
@@ -378,7 +381,7 @@ export async function verifyReady(
   ) {
     return {
       ok: false,
-      message: `I can't give <@&${role.id}>: my role sits below it. Ask a moderator to drag Garrison above it in Server Settings → Roles.`,
+      message: `Garrison can't give <@&${role.id}>: its role sits below it. Ask a moderator to drag Garrison above it in Server Settings → Roles.`,
     };
   }
   return { ok: true, role, settings };

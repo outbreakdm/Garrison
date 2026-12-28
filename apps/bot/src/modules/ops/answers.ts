@@ -136,9 +136,10 @@ export async function answerButton(
   status: string,
 ) {
   if (!isAvailability(status)) return;
+  await interaction.deferReply(ephemeral);
   const event = await getOpsEvent(ctx.db, interaction.guild.id, eventId);
   if (event?.status !== "scheduled") {
-    await interaction.reply(notice("This raid is closed.", "alert"));
+    await interaction.editReply(notice("This raid is closed.", "alert"));
     return;
   }
   const userId = interaction.user.id;
@@ -157,7 +158,7 @@ export async function answerButton(
     null;
   const role = character ? null : before?.role || null;
   const reply = await settle(ctx, interaction.guild, event, userId, status, { character, role });
-  await interaction.reply({ ...reply, ...ephemeral });
+  await interaction.editReply(reply);
 }
 
 /** The dropdowns under an answer: bring another character, or pick the role. */
@@ -166,9 +167,10 @@ export const opsSelects: SelectHandler = {
   async execute(interaction: StringSelectMenuInteraction<"cached">, ctx: BotContext) {
     const [, kind, eventId, status, characterId] = interaction.customId.split(":");
     if (!eventId || !UUID.test(eventId) || !isAvailability(status)) return;
+    await interaction.deferUpdate();
     const event = await getOpsEvent(ctx.db, interaction.guild.id, eventId);
     if (event?.status !== "scheduled") {
-      await interaction.update({ content: "This raid is closed.", components: [] });
+      await interaction.editReply({ content: "This raid is closed.", components: [] });
       return;
     }
     const chars = await listRosterCharacters(ctx.db, interaction.guild.id, [interaction.user.id]);
@@ -183,6 +185,6 @@ export const opsSelects: SelectHandler = {
             character: chars.find((c) => c.id === characterId) ?? null,
             role: value,
           });
-    await interaction.update(reply);
+    await interaction.editReply(reply);
   },
 };

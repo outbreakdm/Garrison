@@ -14,7 +14,7 @@ import {
 import { PermissionFlagsBits } from "discord.js";
 import { ephemeral, guildCommand } from "../../commands/builders.js";
 import type { BotContext, ButtonHandler, Command } from "../../commands/types.js";
-import { cardReply, notice } from "../../lib/card.js";
+import { cardMessage, notice, publicNotice } from "../../lib/card.js";
 import { slash } from "../../lib/slash.js";
 import { safeText } from "../../lib/text.js";
 import { shopForm } from "./panel.js";
@@ -29,7 +29,7 @@ function tooFast(userId: string) {
   if (lastUse.size > 20_000) lastUse.clear();
   return false;
 }
-const SLOW = { content: "One at a time: try again in a few seconds.", ...ephemeral };
+const SLOW = notice("One at a time. Try again in a few seconds.", "caution");
 
 export const balance: Command = {
   data: guildCommand("balance", "See your balance, or another member's.", null)
@@ -37,14 +37,15 @@ export const balance: Command = {
     .toJSON(),
   async execute(interaction, ctx) {
     if (tooFast(interaction.user.id)) return void (await interaction.reply(SLOW));
+    await interaction.deferReply(ephemeral);
     const config = await economyOf(ctx, interaction.guildId);
-    if (!config.enabled) return void (await interaction.reply(notice(OFF, "intel")));
+    if (!config.enabled) return void (await interaction.editReply(notice(OFF, "intel")));
     const user = interaction.options.getUser("member") ?? interaction.user;
     const wallet = await getWallet(ctx.db, interaction.guildId, user.id);
     const rank = await walletRank(ctx.db, interaction.guildId, wallet.balance);
-    await interaction.reply(
-      cardReply({
-        title: user.id === interaction.user.id ? "Your balance" : `${user.username}'s balance`,
+    await interaction.editReply(
+      cardMessage({
+        title: user.id === interaction.user.id ? "Your balance" : `${user.displayName}'s balance`,
         status: money(config.currency, wallet.balance),
         lead: wallet.balance > 0 ? `#${coinNumber(rank)} in the server` : undefined,
         blocks:
@@ -68,10 +69,11 @@ export const daily: Command = {
   data: guildCommand("daily", "Claim today's coins.", null).toJSON(),
   async execute(interaction, ctx) {
     if (tooFast(interaction.user.id)) return void (await interaction.reply(SLOW));
+    await interaction.deferReply(ephemeral);
     const config = await economyOf(ctx, interaction.guildId);
-    if (!config.enabled) return void (await interaction.reply(notice(OFF, "intel")));
+    if (!config.enabled) return void (await interaction.editReply(notice(OFF, "intel")));
     if (!config.earn.daily.on)
-      return void (await interaction.reply(notice("This server has no daily claim.", "intel")));
+      return void (await interaction.editReply(notice("This server has no daily claim.", "intel")));
     const result = await claimDaily(
       ctx.db,
       interaction.guildId,
@@ -79,13 +81,13 @@ export const daily: Command = {
       config.earn.daily,
     );
     if (!result.ok)
-      return void (await interaction.reply(
+      return void (await interaction.editReply(
         notice(
           `You've claimed today's. Next one <t:${Math.floor(result.next.getTime() / 1000)}:R>.`,
           "caution",
         ),
       ));
-    await interaction.reply(
+    await interaction.editReply(
       notice(
         `+${money(config.currency, result.amount)}${result.streak > 1 ? ` · ${result.streak}-day streak` : ""}. You have ${money(config.currency, result.balance)}.`,
         "go",
@@ -103,10 +105,6 @@ export const pay: Command = {
     .toJSON(),
   async execute(interaction, ctx) {
     if (tooFast(interaction.user.id)) return void (await interaction.reply(SLOW));
-    const config = await economyOf(ctx, interaction.guildId);
-    if (!config.enabled) return void (await interaction.reply(notice(OFF, "intel")));
-    if (!config.earn.pay.on)
-      return void (await interaction.reply(notice("Paying other members is off here.", "alert")));
     const to = interaction.options.getUser("member", true);
     if (to.bot || to.id === interaction.user.id)
       return void (await interaction.reply(
@@ -115,6 +113,13 @@ export const pay: Command = {
     const amount = parseAmount(interaction.options.getString("amount", true));
     if (!amount)
       return void (await interaction.reply(notice("Pay a whole amount, 1 or more.", "caution")));
+    await interaction.deferReply();
+    const config = await economyOf(ctx, interaction.guildId);
+    if (!config.enabled) return void (await interaction.editReply(publicNotice(OFF, "intel")));
+    if (!config.earn.pay.on)
+      return void (await interaction.editReply(
+        publicNotice("Paying other members is off here.", "alert"),
+      ));
     const result = await payMember(ctx.db, {
       guildId: interaction.guildId,
       from: { id: interaction.user.id, name: interaction.user.username },
@@ -123,15 +128,15 @@ export const pay: Command = {
       dailyCap: config.earn.pay.dailyCap,
     });
     if (!result.ok)
-      return void (await interaction.reply(
-        notice(
+      return void (await interaction.editReply(
+        publicNotice(
           result.reason === "cap"
             ? `You can pay ${money(config.currency, result.left)} more today.`
             : `You have ${money(config.currency, result.balance)}.`,
           "intel",
         ),
       ));
-    await interaction.reply({
+    await interaction.editReply({
       content: `${interaction.user} paid ${to} ${money(config.currency, amount)}.`,
       allowedMentions: { users: [to.id] },
     });
@@ -141,12 +146,13 @@ export const pay: Command = {
 export const shop: Command = {
   data: guildCommand("shop", "See what the server's shop sells.", null).toJSON(),
   async execute(interaction, ctx) {
+    await interaction.deferReply(ephemeral);
     const config = await economyOf(ctx, interaction.guildId);
-    if (!config.enabled) return void (await interaction.reply(notice(OFF, "intel")));
+    if (!config.enabled) return void (await interaction.editReply(notice(OFF, "intel")));
     const limit = entitlements(await getGuildPlan(ctx.db, interaction.guildId))["economy.items"];
     const items = config.shop.slice(0, limit);
     if (!items.length)
-      return void (await interaction.reply(notice("The shop is empty for now.", "intel")));
+      return void (await interaction.editReply(notice("The shop is empty for now.", "intel")));
     const lines = items.map((i) => {
       const what =
         i.kind === "role"
@@ -155,8 +161,8 @@ export const shop: Command = {
       const note = i.description ? `\n-# ${safeText(i.description)}` : "";
       return `${i.emoji ? `${i.emoji} ` : ""}**${safeText(i.name)}** · ${money(config.currency, i.price)} · ${what}${note}`;
     });
-    await interaction.reply(
-      cardReply({
+    await interaction.editReply(
+      cardMessage({
         title: "Shop",
         lead: `Buy with ${slash("buy")}`,
         blocks: [{ text: lines.join("\n") }],
@@ -243,6 +249,7 @@ export const moneyCommand: Command = {
       return void (await interaction.reply(
         notice("A whole amount, to a member (not a bot).", "caution"),
       ));
+    await interaction.deferReply(ephemeral);
     const sign = interaction.options.getSubcommand() === "take" ? -1 : 1;
     const result = await staffAdjust(
       ctx,
@@ -255,7 +262,7 @@ export const moneyCommand: Command = {
       { id: interaction.user.id, name: interaction.user.username },
     );
     // Name who it went to: the shared message (also shown on the dashboard) says "They".
-    await interaction.reply(
+    await interaction.editReply(
       result.ok
         ? notice(
             `${sign > 0 ? "Gave" : "Took"} ${money(result.currency, amount)} ${sign > 0 ? "to" : "from"} <@${user.id}>. They have ${money(result.currency, result.balance)} now.`,

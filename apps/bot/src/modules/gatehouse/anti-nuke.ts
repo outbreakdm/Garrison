@@ -18,6 +18,7 @@ import {
 import type { BotContext } from "../../commands/types.js";
 import type { Card } from "../../lib/card.js";
 import { ensureGuild } from "../../lib/guild-registry.js";
+import { slash } from "../../lib/slash.js";
 import { safeText } from "../../lib/text.js";
 import {
   ActionRateTracker,
@@ -148,7 +149,7 @@ async function quarantineActor(ctx: BotContext, guild: Guild, userId: string, re
           alertCard(
             `Anti-nuke couldn't stop ${safeText(member.user.username)}`,
             reason,
-            "That bot's role sits above mine, so I can't kick it. Remove it in Server Settings → Integrations, then drag Garrison to the top of the role list.",
+            "That bot's role sits above Garrison's, so Garrison can't kick it. Remove it in Server Settings → Integrations, then drag Garrison to the top of the role list.",
           ),
         );
         return;
@@ -168,7 +169,7 @@ async function quarantineActor(ctx: BotContext, guild: Guild, userId: string, re
         alertCard(
           `Kicked the bot ${safeText(member.user.username)}`,
           reason,
-          "Bots that trip anti-nuke are kicked. Re-invite it only if you trust it, and add it with `/security trusted_add`.",
+          `Bots that trip anti-nuke are kicked. Re-invite it only if you trust it, and add it with ${slash("security")}.`,
         ),
       );
       return;
@@ -262,7 +263,7 @@ export async function restoreQuarantine(
     };
   }
   const q = await getQuarantine(ctx.db, guild.id, quarantineId);
-  if (!q) return { ok: false, error: "I can't find that quarantine." };
+  if (!q) return { ok: false, error: "That quarantine isn't here anymore." };
   if (q.kicked) return { ok: false, error: "That bot was kicked. Re-invite it if you trust it." };
 
   const member = await guild.members.fetch(q.userId).catch(() => null);
@@ -276,7 +277,8 @@ export async function restoreQuarantine(
   if (!me.permissions.has(PermissionFlagsBits.ManageRoles)) {
     return {
       ok: false,
-      error: "I'm missing Manage Roles, so I can't give the roles back. Restore them by hand.",
+      error:
+        "Garrison is missing Manage Roles, so it can't give the roles back. Restore them by hand.",
     };
   }
   const restorable = q.removedRoleIds.filter((id) => {

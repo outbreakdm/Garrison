@@ -10,6 +10,7 @@ import {
   getOpsTimezone,
   listSignups,
   listUpcomingOps,
+  scheduleNextWeekly,
   setOpsMessage,
   setOpsTimezone,
   signUp,
@@ -180,6 +181,23 @@ describe("ops events", () => {
       reason: "closed",
     });
     expect(await countScheduledOps(db, G)).toBe(before - 1);
+  });
+
+  it("posts next week after a weekly cancel unless repeating is stopped", async () => {
+    const weekly = await raid(new Date(Date.now() + 2 * 86_400_000), true);
+    if (!weekly) throw new Error("weekly raid missing");
+    const cancelled = await cancelOpsEvent(db, weekly.id);
+    if (!cancelled) throw new Error("cancel failed");
+    expect(cancelled.repeatWeekly).toBe(true);
+    const next = await scheduleNextWeekly(db, cancelled);
+    expect(next?.seriesId).toBe(weekly.seriesId);
+    expect(next?.status).toBe("scheduled");
+    expect(await scheduleNextWeekly(db, cancelled)).toBeNull();
+
+    if (!next) throw new Error("next week missing");
+    const stopped = await cancelOpsEvent(db, next.id);
+    expect(stopped?.status).toBe("cancelled");
+    expect((await listUpcomingOps(db, G)).map((e) => e.id)).not.toContain(next.id);
   });
 
   it("can't delete signups", async () => {

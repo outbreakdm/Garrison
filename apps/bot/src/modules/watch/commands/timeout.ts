@@ -32,7 +32,7 @@ export const timeout: Command = {
     if (!seconds) {
       await interaction.reply(
         notice(
-          `I can't read "${raw}" as a duration. Use a number and a unit, like 10m, 1h or 2d.`,
+          `Garrison can't read "${raw}" as a duration. Use a number and a unit, like 10m, 1h or 2d.`,
           "alert",
         ),
       );

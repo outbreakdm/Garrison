@@ -261,7 +261,7 @@ function thanks(ticket: Ticket, rating: number, comment: string | null): Card {
 
 const gone: Card = {
   tone: "caution",
-  title: "This ticket is gone",
+  title: "This ticket can't be rated",
   blocks: [{ text: "It was removed or reopened, so it can't be rated now." }],
   module: "parley",
 };

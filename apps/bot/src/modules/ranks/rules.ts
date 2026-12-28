@@ -37,11 +37,11 @@ export function rewardProblemText(problem: RewardProblem, role: RoleFacts) {
     case "everyone":
       return "@everyone can't be a reward.";
     case "managed":
-      return `<@&${role.id}> is managed by an integration, so I can't give it.`;
+      return `<@&${role.id}> is managed by an integration, so Garrison can't give it.`;
     case "dangerous":
       return `<@&${role.id}> has ${permissionNames(role.permissions & DANGEROUS_PERMISSIONS)}. Rewards can't carry moderation or admin powers: anyone could chat their way to them.`;
     case "above_bot":
-      return `I can't give <@&${role.id}>: my role sits below it. Drag Garrison above it in Server Settings → Roles.`;
+      return `Garrison can't give <@&${role.id}>: its role sits below it. Drag Garrison above it in Server Settings → Roles.`;
   }
 }
 

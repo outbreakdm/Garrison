@@ -211,7 +211,7 @@ export const ticket: Command = {
         .editReply(
           cardMessage({
             tone: result.ok ? "go" : "caution",
-            title: result.ok ? (sub === "hold" ? "On hold" : "Off hold") : "Not done",
+            title: result.ok ? (sub === "hold" ? "On hold" : "Off hold") : "Ticket not changed",
             blocks: [{ text: result.message }],
             module: "parley",
           }),

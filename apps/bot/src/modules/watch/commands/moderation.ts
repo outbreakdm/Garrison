@@ -1,7 +1,9 @@
 import { getWatchSettings, updateWatchSettings, type WatchSettingsPatch } from "@garrison/db";
 import { ChannelType, PermissionFlagsBits } from "discord.js";
+import { ephemeral } from "../../../commands/builders.js";
 import type { Command } from "../../../commands/types.js";
-import { cardReply } from "../../../lib/card.js";
+import { cardMessage } from "../../../lib/card.js";
+import { dashboardButton } from "../../../lib/dashboard.js";
 import { ensureGuild } from "../../../lib/guild-registry.js";
 import { DEFAULT_APPEAL_TEXT } from "../copy.js";
 import { watchCommand } from "./shared.js";
@@ -9,7 +11,7 @@ import { watchCommand } from "./shared.js";
 export const moderation: Command = {
   data: watchCommand(
     "moderation",
-    "View or change Watch settings for this server.",
+    "View or change moderation settings for this server.",
     PermissionFlagsBits.ManageGuild,
   )
     .addChannelOption((o) =>
@@ -30,6 +32,7 @@ export const moderation: Command = {
     .addBooleanOption((o) => o.setName("clear_log_channel").setDescription("Stop logging cases"))
     .toJSON(),
   async execute(interaction, ctx) {
+    await interaction.deferReply(ephemeral);
     await ensureGuild(ctx, interaction.guild);
     const patch: WatchSettingsPatch = {};
     const channel = interaction.options.getChannel("log_channel");
@@ -45,8 +48,9 @@ export const moderation: Command = {
       ? await updateWatchSettings(ctx.db, interaction.guild.id, patch)
       : await getWatchSettings(ctx.db, interaction.guild.id);
 
-    await interaction.reply(
-      cardReply({
+    const open = dashboardButton(ctx.appUrl, interaction.guild.id, "/watch");
+    await interaction.editReply(
+      cardMessage({
         tone: changed ? "go" : "volt",
         title: changed ? "Moderation settings saved" : "Moderation settings",
         facts: [
@@ -61,6 +65,7 @@ export const moderation: Command = {
             text: `**Appeal text**\n${settings.appealText ?? `${DEFAULT_APPEAL_TEXT} (the default)`}`,
           },
         ],
+        actions: open ? [open] : undefined,
         module: "watch",
       }),
     );

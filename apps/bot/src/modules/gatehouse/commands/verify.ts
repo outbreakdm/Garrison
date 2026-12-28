@@ -1,14 +1,9 @@
 import { getGatehouseSettings, updateGatehouseSettings, waitingVerifyAnswers } from "@garrison/db";
-import {
-  ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle,
-  ChannelType,
-  PermissionFlagsBits,
-} from "discord.js";
+import { ButtonBuilder, ButtonStyle, ChannelType, PermissionFlagsBits } from "discord.js";
 import { ephemeral, guildCommand } from "../../../commands/builders.js";
 import type { ButtonHandler, Command } from "../../../commands/types.js";
-import { notice } from "../../../lib/card.js";
+import { cardReply, notice } from "../../../lib/card.js";
+import { dashboardButton } from "../../../lib/dashboard.js";
 import { ensureGuild } from "../../../lib/guild-registry.js";
 import { VERIFY_BUTTON_ID, verifyPanel } from "../embeds.js";
 import { questionsForm, questionsOf } from "../questions.js";
@@ -47,11 +42,12 @@ export const verify: Command = {
     )
     .toJSON(),
   async execute(interaction, ctx) {
+    await interaction.deferReply(ephemeral);
     await ensureGuild(ctx, interaction.guild);
     if (interaction.options.getSubcommand() === "off") {
       await updateGatehouseSettings(ctx.db, interaction.guild.id, { verifyRoleId: null });
       invalidateGatehouseSettings(interaction.guild.id);
-      await interaction.reply(
+      await interaction.editReply(
         notice("Verification is off. Delete the old Verify message when you're ready.", "go"),
       );
       return;
@@ -63,7 +59,7 @@ export const verify: Command = {
     const me = interaction.guild.members.me ?? (await interaction.guild.members.fetchMe());
 
     if (role.managed || role.id === interaction.guild.roles.everyone.id) {
-      await interaction.reply(
+      await interaction.editReply(
         notice(
           `<@&${role.id}> is managed by Discord or an integration. Pick a normal role.`,
           "alert",
@@ -75,9 +71,9 @@ export const verify: Command = {
       !me.permissions.has(PermissionFlagsBits.ManageRoles) ||
       role.position >= me.roles.highest.position
     ) {
-      await interaction.reply(
+      await interaction.editReply(
         notice(
-          `I can't give <@&${role.id}>: my role sits below it. Drag Garrison above it in Server Settings → Roles.`,
+          `Garrison can't give <@&${role.id}>: its role sits below it. Drag Garrison above it in Server Settings → Roles.`,
           "alert",
         ),
       );
@@ -88,9 +84,9 @@ export const verify: Command = {
         .permissionsFor(me)
         ?.has([PermissionFlagsBits.SendMessages, PermissionFlagsBits.EmbedLinks])
     ) {
-      await interaction.reply(
+      await interaction.editReply(
         notice(
-          `I can't post in <#${channel.id}>. Give Garrison Send Messages and Embed Links there.`,
+          `Garrison can't post in <#${channel.id}>. Give it Send Messages and Embed Links there.`,
           "alert",
         ),
       );
@@ -104,8 +100,19 @@ export const verify: Command = {
     invalidateGatehouseSettings(interaction.guild.id);
     const settings = await getGatehouseSettings(ctx.db, interaction.guild.id);
     await channel.send(verifyPanel(settings));
-    await interaction.reply(
-      notice(`Saved. The Verify button is up in <#${channel.id}> and gives <@&${role.id}>.`, "go"),
+    const open = dashboardButton(ctx.appUrl, interaction.guild.id, "/gatehouse?tab=verification");
+    await interaction.editReply(
+      cardReply({
+        tone: "go",
+        title: "Verification saved",
+        blocks: [
+          {
+            text: `The Verify button is up in <#${channel.id}> and gives <@&${role.id}>.`,
+          },
+        ],
+        actions: open ? [open] : undefined,
+        module: "gatehouse",
+      }),
     );
   },
 };
@@ -116,18 +123,19 @@ export const verifyButton: ButtonHandler = {
     const settings = await getGatehouseSettings(ctx.db, interaction.guildId);
     // Website verification: a link to the page, where a captcha may run first.
     if (settings.verifyWeb && settings.verifyRoleId && ctx.appUrl) {
-      await interaction.reply({
-        content: "Verify on Garrison's website: sign in with Discord and you're in.",
-        components: [
-          new ActionRowBuilder<ButtonBuilder>().addComponents(
+      await interaction.reply(
+        cardReply({
+          title: "Verify on the website",
+          blocks: [{ text: "Sign in with Discord and you're in." }],
+          actions: [
             new ButtonBuilder()
               .setStyle(ButtonStyle.Link)
               .setLabel("Verify on the website")
               .setURL(`${ctx.appUrl}/verify/${interaction.guildId}`),
-          ),
-        ],
-        ...ephemeral,
-      });
+          ],
+          module: "gatehouse",
+        }),
+      );
       return;
     }
     // Questions first: checked before the form opens, so nobody answers for nothing.
@@ -150,6 +158,9 @@ export const verifyButton: ButtonHandler = {
       return;
     }
     await interaction.deferReply(ephemeral);
-    await interaction.editReply(await verifyMember(ctx, interaction.member));
+    const result = await verifyMember(ctx, interaction.member);
+    await interaction.editReply(
+      notice(result, result === "Verified. Welcome in." ? "go" : "intel"),
+    );
   },
 };

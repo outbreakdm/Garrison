@@ -103,35 +103,39 @@ export async function hostButton(
   action: string,
   postId: string,
 ) {
+  if (action === "manage") await interaction.deferReply(ephemeral);
+  else await interaction.deferUpdate();
   const post = await getLfgPost(ctx.db, interaction.guild.id, postId);
   if (!post || (post.status !== "open" && post.status !== "full")) {
-    await interaction.reply(notice("This group is closed.", "alert"));
+    if (action === "manage") await interaction.editReply(notice("This group is closed.", "alert"));
+    else await interaction.followUp(notice("This group is closed.", "alert"));
     return;
   }
   if (!mayManage(interaction, post)) {
-    await interaction.reply(notice(NOT_HOST, "alert"));
+    if (action === "manage") await interaction.editReply(notice(NOT_HOST, "alert"));
+    else await interaction.followUp(notice(NOT_HOST, "alert"));
     return;
   }
   if (action === "manage") {
-    await interaction.reply({ ...(await panel(interaction, ctx, post)), ...ephemeral });
+    await interaction.editReply(await panel(interaction, ctx, post));
     return;
   }
   if (action === "lock") {
     const updated = await setLfgLocked(ctx.db, post.id, !post.locked);
     if (!updated) {
-      await interaction.update({ content: "This group is closed.", components: [] });
+      await interaction.editReply({ content: "This group is closed.", components: [] });
       return;
     }
     await refreshCard(ctx, interaction.guild, updated);
     const note = updated.locked ? "Locked. Nobody new can join." : "Unlocked.";
-    await interaction.update(await panel(interaction, ctx, updated, note));
+    await interaction.editReply(await panel(interaction, ctx, updated, note));
     return;
   }
   if (action === "ping") {
     const pinged = await claimLfgPing(ctx.db, post.id);
     if (!pinged) {
       const note = "You pinged the group in the last 10 minutes.";
-      await interaction.update(await panel(interaction, ctx, post, note));
+      await interaction.editReply(await panel(interaction, ctx, post, note));
       return;
     }
     const members = (await listActiveMembers(ctx.db, post.id)).filter(
@@ -147,7 +151,7 @@ export async function hostButton(
           allowedMentions: { users: members.map((m) => m.userId), roles: [], parse: [] },
         })
         .catch(() => {});
-    await interaction.update(await panel(interaction, ctx, pinged, "Pinged the group."));
+    await interaction.editReply(await panel(interaction, ctx, pinged, "Pinged the group."));
   }
 }
 
@@ -157,13 +161,14 @@ export const rallySelects: SelectHandler = {
   async execute(interaction, ctx) {
     const [, action, postId] = interaction.customId.split(":");
     if (!postId || !UUID.test(postId)) return;
+    await interaction.deferUpdate();
     const post = await getLfgPost(ctx.db, interaction.guild.id, postId);
     if (!post || (post.status !== "open" && post.status !== "full")) {
-      await interaction.update({ content: "This group is closed.", components: [] });
+      await interaction.editReply({ content: "This group is closed.", components: [] });
       return;
     }
     if (!mayManage(interaction, post)) {
-      await interaction.reply(notice(NOT_HOST, "alert"));
+      await interaction.followUp(notice(NOT_HOST, "alert"));
       return;
     }
     const target = interaction.values[0] ?? "";
@@ -171,12 +176,14 @@ export const rallySelects: SelectHandler = {
       if (target === post.hostId) return;
       const result = await leaveLfg(ctx.db, post.id, target);
       if (!result.ok) {
-        await interaction.update(await panel(interaction, ctx, post, "They already left."));
+        await interaction.editReply(await panel(interaction, ctx, post, "They already left."));
         return;
       }
       await refreshCard(ctx, interaction.guild, result.post, result.members);
       await syncVoiceAccess(interaction.guild, result.post, target, false);
-      await interaction.update(await panel(interaction, ctx, result.post, `Removed <@${target}>.`));
+      await interaction.editReply(
+        await panel(interaction, ctx, result.post, `Removed <@${target}>.`),
+      );
       return;
     }
     if (action === "host") {
@@ -186,12 +193,12 @@ export const rallySelects: SelectHandler = {
           result.reason === "hosts_another"
             ? "They already host another open group here."
             : "They're not in the group anymore.";
-        await interaction.update(await panel(interaction, ctx, post, note));
+        await interaction.editReply(await panel(interaction, ctx, post, note));
         return;
       }
       await refreshCard(ctx, interaction.guild, result.post);
       // The old host's panel is done: the new host manages it now.
-      await interaction.update({
+      await interaction.editReply({
         content: `<@${target}> hosts **${safeText(result.post.title)}** now.`,
         components: [],
         allowedMentions: { parse: [] },

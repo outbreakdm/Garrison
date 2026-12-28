@@ -57,7 +57,9 @@ export const lockdown: Command = {
       await interaction.deferReply(ephemeral);
       const result = await unlockGuild(ctx, interaction.guild, actor);
       await interaction.editReply(
-        result.ok ? cardMessage(lockdownEndedCard(result.lockdown, result)) : result.error,
+        result.ok
+          ? cardMessage(lockdownEndedCard(result.lockdown, result))
+          : notice(result.error, "alert"),
       );
       return;
     }
