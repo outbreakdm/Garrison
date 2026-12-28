@@ -10,6 +10,7 @@ import {
   type SupplyPack,
   setAgencyBilling,
   setGuildBilling,
+  supplyPackOffer,
 } from "@garrison/db";
 import Stripe from "stripe";
 import { packSupplies, readMetadata, subscriptionState } from "./billing-state";
@@ -18,7 +19,7 @@ export type { PlanMetadata } from "./billing-state";
 export { readMetadata, subscriptionState } from "./billing-state";
 
 /**
- * Stripe billing for Pro (one server) and Agency (up to 5 servers). Everything here
+ * Stripe billing for Pro (one server) and Agency (up to 15 servers). Everything here
  * reads its settings from the environment and does nothing until they are all set:
  * until then the pages show launch prices and no buy buttons.
  *
@@ -246,10 +247,10 @@ export async function applySubscription(db: Db, sub: Stripe.Subscription) {
 export async function applySupplyPack(db: Db, session: Stripe.Checkout.Session) {
   if (session.payment_status !== "paid") return "waiting" as const;
   const meta = session.metadata ?? {};
-  const pack = meta.pack as SupplyPack;
-  if (meta.kind !== "supplies" || !Object.hasOwn(SUPPLY_PACKS, pack) || !meta.guildId)
-    return "ignored" as const;
-  if (session.currency !== "usd" || session.amount_subtotal !== packCents(pack))
+  const pack = meta.pack ?? "";
+  const offer = supplyPackOffer(pack);
+  if (meta.kind !== "supplies" || !offer || !meta.guildId) return "ignored" as const;
+  if (session.currency !== "usd" || session.amount_subtotal !== offer.cents)
     return "ignored" as const;
   const intent = session.payment_intent;
   return grantSupplyPack(db, {
@@ -257,8 +258,8 @@ export async function applySupplyPack(db: Db, session: Stripe.Checkout.Session) 
     guildId: meta.guildId,
     pack,
     // What the Checkout page sold (written by Garrison when it made the session), else today's.
-    supplies: packSupplies(meta.supplies) ?? SUPPLY_PACKS[pack].supplies,
-    amountCents: session.amount_total ?? packCents(pack),
+    supplies: packSupplies(meta.supplies) ?? offer.supplies,
+    amountCents: session.amount_total ?? offer.cents,
     paymentIntent: typeof intent === "string" ? intent : (intent?.id ?? null),
     buyerId: meta.userId ?? null,
   });

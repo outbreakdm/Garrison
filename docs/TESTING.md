@@ -281,7 +281,7 @@ Each line below is: what to do → what should happen.
 ### 28. Plan and billing (real card, then refund)
 
 - [ ] Plan page → Upgrade to Pro → Stripe checkout → back on the dashboard, Pro is on.
-- [ ] Buy a small supply pack → the supplies show on the AI assistant page.
+- [ ] Buy a Starter supply pack → the supplies show on the AI assistant page.
 - [ ] **Manage billing** opens Stripe's portal; switch monthly and yearly.
 - [ ] In the Stripe dashboard, refund the payments and cancel the subscription → the server is
   back on Free (paused extras stay saved).

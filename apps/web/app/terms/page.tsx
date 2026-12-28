@@ -160,8 +160,8 @@ const sections: LegalSection[] = [
       <>
         <p>
           Garrison has a Free plan and paid plans: <strong>Pro</strong>, for one server, and{" "}
-          <strong>Agency</strong>, which gives Pro to up to 5 servers you choose. Current prices and
-          features are shown on our website and in the dashboard before you buy.
+          <strong>Agency</strong>, which gives Pro to up to 15 servers you choose. Current prices
+          and features are shown on our website and in the dashboard before you buy.
         </p>
         <ul>
           <li>

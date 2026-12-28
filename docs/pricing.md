@@ -9,17 +9,17 @@ checkout isn't available; the landing page always shows release pricing.
 
 |                                                                                                                           | Free                                                   | Pro                      | Agency                                            |
 | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ------------------------ | ------------------------------------------------- |
-| Servers                                                                                                                   | Any number                                             | 1 server                 | Up to 5 servers, moved between them any time      |
-| Monthly                                                                                                                   | $0                                                     | **$8.99**                | **$34.99** ($7.00 a server)                       |
-| Yearly                                                                                                                    | $0                                                     | **$89.99** (save 17%)    | **$349.99** ($5.83 a server a month)              |
+| Servers                                                                                                                   | Any number                                             | 1 server                 | Up to 15 servers, moved between them any time     |
+| Monthly                                                                                                                   | $0                                                     | **$8.99**                | **$29.99** ($2.00 a server)                       |
+| Yearly                                                                                                                    | $0                                                     | **$69.99** (save 35%)    | **$239.99** ($1.33 a server a month)              |
 | Safety (moderation, anti-raid, anti-nuke, verification, logs)                                                             | Everything                                             | Everything               | Everything                                        |
-| AI assistant supplies a month (what each message's AI really costs, at $0.001 a supply; each change a plan makes costs 1) | 100 per person, across all their Free servers, on Fast | 2,500, on Fast and Smart | 11,000 shared by the 5 servers, on Fast and Smart |
+| AI assistant supplies a month (what each message's AI really costs, at $0.001 a supply; each change a plan makes costs 1) | 100 per person, across all their Free servers, on Fast | 2,000, on Fast and Smart | 7,000 shared by the 15 servers, on Fast and Smart |
 | Workflows                                                                                                                 | 3                                                      | 25                       | 25 on each server                                 |
 | Everything in the Free and Pro table                                                                                      | Free column                                            | Pro column               | Pro column, on every seat                         |
 
 Agency is the same Pro on each server. What it sells is the bundle price and one place to
 manage it: the owner of the subscription (a Discord user) puts any server they manage into one
-of the 5 seats from that server's Plan page, and takes it out again. A seat moves instantly;
+of the 15 seats from that server's Plan page, and takes it out again. A seat moves instantly;
 nothing set up on a server is lost when it leaves a seat (it pauses, as with any downgrade).
 
 ## Why Pro at $8.99 is worth it
@@ -39,8 +39,8 @@ them together. Below $8 it reads as a hobby add-on; above $10 it competes with M
 
 AI is the only cost that grows with use (`docs/ai-costs.md`). Since supplies v2 (2026-11-15,
 `docs/AI_SUPPLIES_V2.md`) the AI assistant runs on **supplies** from a monthly pool
-(`AI_SUPPLIES_PER_MONTH` in `packages/db/src/plans.ts`): Free 100 per person (200 until 2026-11-20; Fast only), Pro 2,500 per
-server, Agency 11,000 shared (3,000 and 13,000 until 2026-11-20). A supply is $0.001 of AI:
+(`AI_SUPPLIES_PER_MONTH` in `packages/db/src/plans.ts`): Free 100 per person (200 until 2026-11-20; Fast only), Pro 2,000 per
+server, Agency 7,000 shared (2,500 and 11,000 until 2026-12-28; 3,000 and 13,000 until 2026-11-20). A supply is $0.001 of AI:
 every AI call is charged what it really cost, rounded up, and every change a plan makes costs
 1\. So a pool can never cost more than its size in tenths of a cent, whatever the use.
 
@@ -48,27 +48,37 @@ every AI call is charged what it really cost, rounded up, and every change a pla
 tokens) and Smart (Claude Sonnet 5.5, $2/$10) are each charged at their own real price, so a
 pool's worst-case AI is the same on either; Smart just uses a pool about 20 to 25 times faster.
 Measured in production (2026-11-20): a Fast message costs about $0.002 to $0.003 (2 to 3
-supplies); a Smart one about $0.045 to $0.075 (45 to 75), so 2,500 supplies is roughly 800
-Fast messages or 35 to 55 Smart ones. The plan cards say supplies only; the picker under the
+supplies); a Smart one about $0.045 to $0.075 (45 to 75), so 2,000 supplies is roughly 670
+Fast messages or 25 to 45 Smart ones. The plan cards say supplies only; the picker under the
 chat shows messages left for the mode chosen.
 
+**Supply packs** (`SUPPLY_PACKS` in `packages/db/src/plans.ts`), any server, Free included:
+
+| Pack     | Supplies | Price                     |
+| -------- | -------- | ------------------------- |
+| Starter  | 1,500    | **$4.99**                 |
+| Builder  | 5,000    | **$14.99** (Most Popular) |
+| Alliance | 11,000   | **$29.99**                |
+
+Checkout no longer sells the old `small` ($2.99 / 800) and `large` ($11.99 / 4,000) packs.
+A paid session whose metadata still names those packs is granted what that page sold.
+
 **Target: at least 50% margin, worst case, before hosting.** Margin is what's left of the
-price after Stripe (2.9% + $0.30 a charge) and every supply spent on AI. Set 2026-11-20 at
-59% or more, leaving about 9 points for hosting, Stripe Managed Payments (an extra fee if kept
-on) and disputes:
+price after Stripe Managed Payments and Billing and every supply spent on AI. Domestic
+subscriptions: **7.1% + $0.30**. One-time packs: **6.4% + $0.30**. Updated 2026-12-28:
 
-| Plan or pack             | Price     | After Stripe | Worst-case AI | Margin              |
-| ------------------------ | --------- | ------------ | ------------- | ------------------- |
-| Pro monthly              | $8.99     | $8.43        | $2.50         | 66%                 |
-| Pro yearly               | $7.50/mo  | $7.26/mo     | $2.50         | 63% (59% at $79.99) |
-| Agency monthly           | $34.99    | $33.68       | $11.00        | 65%                 |
-| Agency yearly            | $29.17/mo | $28.30/mo    | $11.00        | 59%                 |
-| Pack, 800 supplies       | $2.99     | $2.60        | $0.80         | 60%                 |
-| Pack, 4,000 supplies     | $11.99    | $11.34       | $4.00         | 61%                 |
-| Free, a month per person | $0        | $0           | $0.10         | n/a                 |
+| Plan or pack              | Price     | After Stripe | Worst-case AI | Margin |
+| ------------------------- | --------- | ------------ | ------------- | ------ |
+| Pro monthly               | $8.99     | $8.05        | $2.00         | 67%    |
+| Pro yearly                | $5.83/mo  | $5.39/mo     | $2.00         | 58%    |
+| Agency monthly            | $29.99    | $27.56       | $7.00         | 69%    |
+| Agency yearly             | $20.00/mo | $18.55/mo    | $7.00         | 58%    |
+| Starter, 1,500 supplies   | $4.99     | $4.37        | $1.50         | 58%    |
+| Builder, 5,000 supplies   | $14.99    | $13.73       | $5.00         | 58%    |
+| Alliance, 11,000 supplies | $29.99    | $27.77       | $11.00        | 56%    |
+| Free, a month per person  | $0        | $0           | $0.10         | n/a    |
 
-Before this (3,000 and 13,000, packs of 1,000 and 5,000) yearly plans sat at 52%, and the
-packs at 53 to 54%. The pool sizes are the lever; the price per supply never changes.
+The pool sizes are the lever; the price per supply never changes.
 
 A message holds the most it can cost while it runs (Fast 14 supplies, Smart 270: 3 rounds of
 12,000 tokens in at the cache-write rate and 6,000 out) and gives back what it didn't use.
@@ -155,8 +165,8 @@ of the price, so a message now costs a quarter to a half of the $0.0026 measured
 **Free** brings in nothing, so it's counted per person, and runs on Fast only: 100 supplies a month (200 until 2026-11-20) across every Free
 server someone asks from (and the same per server), so making more servers doesn't make more
 free AI. At worst that's $0.10 a month per active person. The global daily budget is a circuit
-breaker for a runaway, not an allowance: `QM_DAILY_BUDGET_USD` (default $2) plus $0.25 a day per
-Pro server, $1.10 per Agency plan and everything in packs bought that week, so normal use can't
+breaker for a runaway, not an allowance: `QM_DAILY_BUDGET_USD` (default $2) plus $0.20 a day per
+Pro server, $0.70 per Agency plan and everything in packs bought that week, so normal use can't
 trip it. If Free ever crowds paid servers out of it, split it into a Free pool and a paid pool;
 not built, as per-person limits make it unlikely.
 
@@ -179,8 +189,8 @@ Checkout is built (2026-11-14). It stays off, and every page shows launch prices
 buttons, until all of these are set. Do it in Stripe's test mode first, then repeat with live
 keys.
 
-1. **Products in Stripe:** "Garrison Pro" with a monthly ($8.99) and a yearly ($89.99) price,
-   and "Garrison Agency" with a monthly ($34.99) and a yearly ($349.99) price. Give both
+1. **Products in Stripe:** "Garrison Pro" with a monthly ($8.99) and a yearly ($69.99) price,
+   and "Garrison Agency" with a monthly ($29.99) and a yearly ($239.99) price. Give both
    products the tax code `txcd_10103000` (Software as a service, personal use): Stripe now
    refuses checkout for a product without one. Copy the four price IDs (price_...).
 2. **Webhook in Stripe:** endpoint `https://dash.garrisonbot.com/api/stripe/webhook`, events

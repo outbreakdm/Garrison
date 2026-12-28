@@ -95,15 +95,15 @@ describe("billing: only the Stripe webhook's role writes paid plans", () => {
 
   it("creates, updates and removes a paid Agency plan", async () => {
     await as("garrison_billing");
-    expect(await setAgencyBilling(db, BUYER, 5, sub("sub_agency"))).toBe("agency");
+    expect(await setAgencyBilling(db, BUYER, 15, sub("sub_agency"))).toBe("agency");
     expect(
-      await setAgencyBilling(db, BUYER, 5, { ...sub("sub_agency"), cancelAtPeriodEnd: true }),
+      await setAgencyBilling(db, BUYER, 15, { ...sub("sub_agency"), cancelAtPeriodEnd: true }),
     ).toBe("agency");
     await as("garrison_web");
     const paid = (await listAgencyPlans(db, BUYER)).find((p) => p.source === "stripe");
-    expect(paid).toMatchObject({ seats: 5, cancelAtPeriodEnd: true });
+    expect(paid).toMatchObject({ seats: 15, cancelAtPeriodEnd: true });
     await as("garrison_billing");
-    expect(await setAgencyBilling(db, BUYER, 5, sub("sub_agency", false))).toBe("removed");
+    expect(await setAgencyBilling(db, BUYER, 15, sub("sub_agency", false))).toBe("removed");
     await as("garrison_web");
     expect((await listAgencyPlans(db, BUYER)).some((p) => p.source === "stripe")).toBe(false);
   });
@@ -112,9 +112,9 @@ describe("billing: only the Stripe webhook's role writes paid plans", () => {
     const purchase = {
       sessionId: "cs_test_1",
       guildId: G1,
-      pack: "small",
-      supplies: 1000,
-      amountCents: 299,
+      pack: "starter",
+      supplies: 1500,
+      amountCents: 499,
       paymentIntent: "pi_test_1",
       buyerId: BUYER,
     };
@@ -131,7 +131,7 @@ describe("billing: only the Stripe webhook's role writes paid plans", () => {
       "ignored",
     );
     await as("garrison_bot");
-    expect(await packsLeft(db, G1)).toBe(1000);
+    expect(await packsLeft(db, G1)).toBe(1500);
     // The bot counts what packs pay for; it can't give a server more.
     expect(await refused(db.update(supplyGrants).set({ supplies: 99_999 }))).toMatch(
       /permission denied/,
@@ -140,5 +140,33 @@ describe("billing: only the Stripe webhook's role writes paid plans", () => {
     expect(await revokeSupplyPack(db, "pi_test_1")).toBe(true);
     await as("garrison_bot");
     expect(await packsLeft(db, G1)).toBe(0);
+  });
+
+  it("still grants a historical small or large pack a paid session already sold", async () => {
+    await as("garrison_billing");
+    expect(
+      await grantSupplyPack(db, {
+        sessionId: "cs_legacy_small",
+        guildId: G1,
+        pack: "small",
+        supplies: 800,
+        amountCents: 299,
+        paymentIntent: "pi_legacy_small",
+        buyerId: BUYER,
+      }),
+    ).toBe("granted");
+    expect(
+      await grantSupplyPack(db, {
+        sessionId: "cs_legacy_large",
+        guildId: G1,
+        pack: "large",
+        supplies: 4000,
+        amountCents: 1199,
+        paymentIntent: "pi_legacy_large",
+        buyerId: BUYER,
+      }),
+    ).toBe("granted");
+    await as("garrison_bot");
+    expect(await packsLeft(db, G1)).toBe(4800);
   });
 });

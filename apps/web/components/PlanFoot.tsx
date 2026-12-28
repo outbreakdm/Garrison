@@ -1,13 +1,13 @@
 "use client";
 
-import type { AiTier } from "@garrison/db";
+import { AI_SUPPLIES_PER_MONTH, type AiTier } from "@garrison/db/cards";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const LINES: Record<AiTier, { name: string; line: string; action: string }> = {
   free: {
     name: "Free plan",
-    line: "Pro adds your own look, higher limits and 2,500 AI supplies a month.",
+    line: `Pro adds your own look, higher limits and ${AI_SUPPLIES_PER_MONTH.pro.toLocaleString("en-US")} AI supplies a month.`,
     action: "See Pro",
   },
   pro: { name: "Pro", line: "Everything unlocked on this server.", action: "Manage plan" },

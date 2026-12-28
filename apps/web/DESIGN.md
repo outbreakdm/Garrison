@@ -348,7 +348,7 @@ Discord's own dark theme inside a framed pane, sticky beside its editor, labelle
 Garrison speaks in plain text beside its gem mark; your messages are raised bubbles. The plan panel's head carries the counts and Apply build; tabs switch Channels, Roles and Settings; its foot shows "+N new · ~N settings" and Discard. A draft has no time limit and there's one per person per server: every message, from any conversation (or `/qm build` in Discord), adds to it, and nothing in it goes unless the admin asks (the AI names it in `drop`; whatever it leaves out is carried over). It says "held until it's applied or discarded. Every message adds to this draft.", and the Overview lists it under Needs attention with when it was drafted. From the last tenth of the month's supplies, a caution-edged line above the message box says when they renew and offers a pack (and Pro, with Smart, on a Free server): one sentence, two buttons. The write card is a plain hairline card, not a coloured side stripe.
 
 ### Upgrade paths
-The landing's Pro button ("Upgrade a server") and Agency button go to the server picker in upgrade mode (`/servers?upgrade=pro`): a note says what Pro is, and each server you run opens its Plan page. A Free server that has bought packs sees, above the packs' fine print, that Pro's monthly supplies cost about what three small packs do.
+The landing's Pro button ("Upgrade a server") and Agency button go to the server picker in upgrade mode (`/servers?upgrade=pro`): a note says what Pro is, and each server you run opens its Plan page. A Free server that has bought packs sees, above the packs' fine print, that Pro's monthly supplies cost about what two Starter packs do.
 
 ## Do's and Don'ts
 

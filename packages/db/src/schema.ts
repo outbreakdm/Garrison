@@ -1804,7 +1804,7 @@ export const guildPlan = pgEnum("guild_plan", ["free", "pro"]);
 
 /**
  * Where a server's plan came from: a Stripe subscription, given free by staff, or a seat
- * of an Agency plan (one subscription that makes up to 5 servers Pro).
+ * of an Agency plan (one subscription that makes up to 15 servers Pro).
  */
 export const planSource = pgEnum("plan_source", ["stripe", "comp", "bundle"]);
 
@@ -1820,7 +1820,7 @@ export const planBundles = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     /** Discord user ID of whoever pays for (or was given) the plan. */
     ownerId: text("owner_id").notNull(),
-    seats: integer("seats").notNull().default(5),
+    seats: integer("seats").notNull().default(15),
     /** `stripe` or `comp`; a bundle is never itself a `bundle`. */
     source: planSource("source").notNull().default("stripe"),
     grantedBy: text("granted_by"),

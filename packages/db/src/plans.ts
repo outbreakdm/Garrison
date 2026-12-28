@@ -28,14 +28,16 @@ export const QM_CHANGES_PER_PLAN = 80;
  * Free counts per server and also per person across every Free server they ask from, so
  * extra servers don't add free AI, and renews on the 1st (UTC). Worst case (every supply
  * spent on AI, on either model, since a supply is $0.001 of AI whichever runs), a paid pool's
- * AI is at most 39% of what the plan brings in after Stripe, so every plan keeps a margin of
- * at least 59% before hosting (docs/pricing.md, 2026-11-20; it was 52% on yearly plans).
+ * AI stays under half of what the plan brings in after Stripe Managed Payments
+ * (docs/pricing.md).
  */
 export const AI_SUPPLIES_PER_MONTH = {
   // 100 since 2026-11-20 (from 200): Free brings in nothing, and runs on Fast only.
   free: 100,
-  pro: 2500,
-  agency: 11_000,
+  // 2,000 since 2026-12-28 (from 2,500).
+  pro: 2000,
+  // 7,000 since 2026-12-28 (from 11,000), shared by the plan's servers.
+  agency: 7000,
 } as const satisfies Record<AiTier, number>;
 /** What a typical message costs, for "about N messages". */
 export const AI_SUPPLIES_PER_MESSAGE = 3;
@@ -44,14 +46,52 @@ export const AI_SUPPLIES_PER_CHANGE = 1;
 /**
  * Supply packs: AI supplies a server buys once, used after its monthly pool runs out,
  * oldest first, for SUPPLY_PACK_DAYS. Any server can buy them, Free included. Worst case,
- * a pack's AI is at most 35% of what it brings in after Stripe's fee, a margin of at least
- * 60% (docs/pricing.md). Prices in US dollars.
+ * a pack's AI stays under half of what it brings in after Stripe Managed Payments
+ * (docs/pricing.md). Prices in US dollars.
  */
 export const SUPPLY_PACKS = {
-  small: { supplies: 800, price: 2.99 },
-  large: { supplies: 4000, price: 11.99 },
+  starter: { name: "Starter", supplies: 1500, price: 4.99 },
+  builder: { name: "Builder", supplies: 5000, price: 14.99, popular: true },
+  alliance: { name: "Alliance", supplies: 11_000, price: 29.99 },
 } as const;
 export type SupplyPack = keyof typeof SUPPLY_PACKS;
+/**
+ * Packs sold before 2026-12-28. Checkout no longer offers them; a paid session whose
+ * metadata still says `small` or `large` is granted what that page sold.
+ */
+export const LEGACY_SUPPLY_PACKS = {
+  small: { supplies: 800, price: 2.99, sizes: [800, 1000] },
+  large: { supplies: 4000, price: 11.99, sizes: [4000, 5000] },
+} as const;
+export type LegacySupplyPack = keyof typeof LEGACY_SUPPLY_PACKS;
+
+/** A pack Checkout still sells, or a historical small/large pack the webhook may still grant. */
+export function supplyPackOffer(name: string): {
+  supplies: number;
+  price: number;
+  cents: number;
+  legacy: boolean;
+} | null {
+  if (Object.hasOwn(SUPPLY_PACKS, name)) {
+    const pack = SUPPLY_PACKS[name as SupplyPack];
+    return {
+      supplies: pack.supplies,
+      price: pack.price,
+      cents: Math.round(pack.price * 100),
+      legacy: false,
+    };
+  }
+  if (Object.hasOwn(LEGACY_SUPPLY_PACKS, name)) {
+    const pack = LEGACY_SUPPLY_PACKS[name as LegacySupplyPack];
+    return {
+      supplies: pack.supplies,
+      price: pack.price,
+      cents: Math.round(pack.price * 100),
+      legacy: true,
+    };
+  }
+  return null;
+}
 export const SUPPLY_PACK_DAYS = 365;
 /** An unused pack is refunded in full within this many days. */
 export const SUPPLY_PACK_REFUND_DAYS = 14;
@@ -101,12 +141,12 @@ export const PRICING = {
   pro: {
     name: "Pro",
     monthly: 8.99,
-    yearly: 89.99,
+    yearly: 69.99,
     servers: 1,
     pitch: "Your server's own look, higher limits and history. Replaces three or four paid bots.",
     highlights: [
       "Branded cards: your colors, images, emoji and footer",
-      "AI assistant on Fast and Smart, for whole-server designs: 2,500 supplies a month",
+      "AI assistant on Fast and Smart, for whole-server designs: 2,000 supplies a month",
       "Welcome DMs, and welcome images with each new member's avatar",
       "Ticket forms, auto-assign, stats and a year of transcripts",
       "Custom rank cards, XP boosts and seasons",
@@ -117,21 +157,21 @@ export const PRICING = {
   },
   agency: {
     name: "Agency",
-    monthly: 34.99,
-    yearly: 349.99,
-    servers: 5,
-    pitch: "Pro on up to 5 servers you run, under one subscription. Move a seat any time.",
+    monthly: 29.99,
+    yearly: 239.99,
+    servers: 15,
+    pitch: "Pro on up to 15 servers you run, under one subscription. Move a seat any time.",
     highlights: [
-      "Everything in Pro, on each of 5 servers",
+      "Everything in Pro, on each of 15 servers",
       "Put a server in a seat, or free it, from its Plan page",
-      "AI assistant on Fast and Smart: 11,000 supplies a month, shared by your servers",
-      "One bill: $7.00 a server a month",
+      "AI assistant on Fast and Smart: 7,000 supplies a month, shared by your servers",
+      "One bill: $2.00 a server a month, or $1.33/server/mo billed yearly",
     ],
   },
 } as const;
 export type PlanTier = keyof typeof PRICING;
 
-/** "save 17%": what paying yearly saves against twelve monthly payments. */
+/** "save 35%": what paying yearly saves against twelve monthly payments. */
 export const yearlySaving = (monthly: number, yearly: number) =>
   `save ${Math.round((1 - yearly / (monthly * 12)) * 100)}%`;
 
@@ -470,7 +510,7 @@ export const FEATURES = {
   "qm.supplies": {
     module: "qm",
     about:
-      "AI assistant supplies a month: a message costs what its AI really uses, on Fast or Smart, and each change a plan makes costs 1 (Agency: 11,000 shared by its servers; Free: 100 per person across all their servers, Fast only)",
+      "AI assistant supplies a month: a message costs what its AI really uses, on Fast or Smart, and each change a plan makes costs 1 (Pro: 2,000; Agency: 7,000 shared by its servers; Free: 100 per person across all their servers, Fast only)",
     free: AI_SUPPLIES_PER_MONTH.free,
     pro: AI_SUPPLIES_PER_MONTH.pro,
   },
