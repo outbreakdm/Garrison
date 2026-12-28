@@ -48,6 +48,14 @@ be bought. Full steps in `docs/pricing.md`, "Turning checkout on". In **live** m
   the Plan page shows $89.99 and Pro yearly checkout pauses itself ("That price is being
   updated"): checkout compares Stripe's amount with the page before charging. Monthly,
   Agency and packs are unaffected.
+- [ ] **Prices from 2026-12-28:** Pro yearly **$69.99**, Agency **$29.99/mo** and **$239.99/yr**
+  (Pro monthly stays $8.99). A Stripe price can't change, so add the new prices, move the
+  lookup keys `garrison_pro_yearly`, `garrison_agency_monthly` and `garrison_agency_yearly`,
+  archive the old ones, put the new `price_...` IDs in `STRIPE_PRICE_PRO_YEARLY`,
+  `STRIPE_PRICE_AGENCY_MONTHLY` and `STRIPE_PRICE_AGENCY_YEARLY`, then deploy. Until then
+  those checkouts pause themselves ("That price is being updated"). Supply packs are priced
+  in `plans.ts`, not as Stripe prices: Starter $4.99 / 1,500, Builder $14.99 / 5,000,
+  Alliance $29.99 / 11,000.
 - [x] Webhook "Garrison dashboard: plans and billing" to
   `https://dash.garrisonbot.com/api/stripe/webhook`, the ten events, API version
   `2026-10-28.endive`. Its signing secret is under Developers, Webhooks, that endpoint,

@@ -1,5 +1,12 @@
 import { brand } from "@garrison/brand";
-import { cleanRef, FEATURES, formatPrice, recordReferral, SUPPLY_PACKS } from "@garrison/db";
+import {
+  cleanRef,
+  FEATURES,
+  formatPrice,
+  recordReferral,
+  SUPPLY_PACKS,
+  type SupplyPack,
+} from "@garrison/db";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
@@ -244,7 +251,7 @@ const FAQ: { q: string; a: string }[] = [
   },
 ];
 
-const COST_ANSWER = `Every module works on Free, for any number of servers, and everything a server needs to stay safe stays free. Pro adds your own look, higher limits and history for one server; Agency covers up to five you run. A new subscription can be refunded within ${LEGAL.refundDays} days, as the Refund Policy explains.`;
+const COST_ANSWER = `Every module works on Free, for any number of servers, and everything a server needs to stay safe stays free. Pro adds your own look, higher limits and history for one server; Agency covers up to 15 you run. A new subscription can be refunded within ${LEGAL.refundDays} days, as the Refund Policy explains.`;
 
 /** The Discord shot: real commands, as Discord's picker lists them after a "/". */
 const DEMO_COMMANDS: [name: string, what: string][] = [
@@ -1022,11 +1029,29 @@ export default async function Home({
               </table>
             </div>
           </details>
-          <p className="lp-price__packs">
-            <strong>Need more AI?</strong> Supply packs from {formatPrice(SUPPLY_PACKS.small.price)}{" "}
-            for {SUPPLY_PACKS.small.supplies.toLocaleString("en-US")} supplies, on any server, Free
-            included. They're used after the month's supplies and last a year.
-          </p>
+          <div className="lp-price__packs">
+            <p>
+              <strong>Need more AI?</strong> Supply packs for any server, Free included. They're
+              used after the month's supplies and last a year.
+            </p>
+            <ul className="lp-packs" aria-label="Supply packs">
+              {(Object.keys(SUPPLY_PACKS) as SupplyPack[]).map((key) => {
+                const pack = SUPPLY_PACKS[key];
+                const popular = "popular" in pack && pack.popular;
+                return (
+                  <li key={key} className={`lp-pack${popular ? " lp-pack--popular" : ""}`}>
+                    <strong>
+                      {pack.name}
+                      {popular ? " · Most Popular" : ""}
+                    </strong>
+                    <span>
+                      {pack.supplies.toLocaleString("en-US")} supplies · {formatPrice(pack.price)}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
           <p className="lp-price__foot">
             Prices in US dollars, before tax. Plans belong to servers, so moderators share them.
             Going back to Free never deletes anything: extras pause until you upgrade again.

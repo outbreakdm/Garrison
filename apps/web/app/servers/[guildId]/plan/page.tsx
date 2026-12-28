@@ -369,10 +369,15 @@ export default async function PlanPage({
         <ul className="packs" aria-label="Supply packs">
           {(Object.keys(SUPPLY_PACKS) as SupplyPack[]).map((key) => {
             const pack = SUPPLY_PACKS[key];
+            const popular = "popular" in pack && pack.popular;
             return (
-              <li key={key} className="pack">
+              <li key={key} className={`pack${popular ? " pack--popular" : ""}`}>
                 <div className="pack__what">
-                  <strong className="pack__size">{num(pack.supplies)} supplies</strong>
+                  <strong className="pack__name">
+                    {pack.name}
+                    {popular ? <span className="g-badge g-badge--accent">Most Popular</span> : null}
+                  </strong>
+                  <span className="pack__size">{num(pack.supplies)} supplies</span>
                 </div>
                 <span className="pack__price">{formatPrice(pack.price)}</span>
                 {selling ? (
@@ -395,7 +400,7 @@ export default async function PlanPage({
               Pro gives this server {num(AI_SUPPLIES_PER_MONTH.pro)} supplies every month for{" "}
               {formatPrice(PRICING.pro.monthly)}
             </strong>
-            , about what three small packs cost, plus Smart mode and everything else in Pro.{" "}
+            , about what two Starter packs cost, plus Smart mode and everything else in Pro.{" "}
             <a href="#plans">Compare plans</a>
           </p>
         ) : null}

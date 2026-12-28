@@ -427,7 +427,7 @@ describe("Quartermaster end to end", () => {
     if (last.ok) await applyBuild(ctx, f.guild, last.build);
     const none = await planBuild(ctx, stub(rolesPlan(1)), f.guild, a, "x");
     expect(!none.ok && none.error).toMatch(
-      /this month's 100 AI assistant supplies on Free servers\. They renew <t:\d+:R>.*Garrison Pro gives a server 2,500 supplies a month/,
+      /this month's 100 AI assistant supplies on Free servers\. They renew <t:\d+:R>.*Garrison Pro gives a server 2,000 supplies a month/,
     );
   });
 
@@ -503,7 +503,7 @@ describe("Quartermaster end to end", () => {
     expect(!eleventh.ok && eleventh.error).toMatch(/this month's 100 AI assistant supplies/);
   });
 
-  it("gives an Agency plan one pool of 11,000 a month, shared by its servers", async () => {
+  it("gives an Agency plan one pool of 7,000 a month, shared by its servers", async () => {
     const { planBundles } = schema;
     const f = fakeGuild("q11");
     await upsertGuild(ctx.db, { id: "q11", name: "q11" });
@@ -516,16 +516,16 @@ describe("Quartermaster end to end", () => {
       .values({ guildId: "q11", plan: "pro", bundleId: bundle?.id });
     expect(await aiAllowance(ctx.db, "q11", "98100")).toEqual({
       tier: "agency",
-      pool: 11_000,
-      suppliesLeft: 11_000,
-      poolLeft: 11_000,
+      pool: 7000,
+      suppliesLeft: 7000,
+      poolLeft: 7000,
       packLeft: 0,
       perPerson: false,
       shared: true,
       resetsAt: expect.any(Date),
     });
     const first = await planBuild(ctx, stub(sectionPlan), f.guild, asker(f), "x");
-    expect(first).toMatchObject({ ok: true, suppliesLeft: 10_993 });
+    expect(first).toMatchObject({ ok: true, suppliesLeft: 6993 });
   });
 
   it("revises a waiting plan into the next version, which keeps it and adds on", async () => {

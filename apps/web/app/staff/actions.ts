@@ -39,7 +39,7 @@ export async function staffAgencyAction(form: FormData) {
     redirect("/staff?done=agency_removed#agency");
   }
   const ownerId = String(form.get("ownerId") ?? "").trim();
-  const seats = Number(form.get("seats") ?? 5);
+  const seats = Number(form.get("seats") ?? 15);
   if (!isSnowflake(ownerId) || !Number.isInteger(seats) || seats < 1 || seats > 25)
     redirect("/staff?done=agency_bad#agency");
   const note = String(form.get("note") ?? "").slice(0, 200) || null;

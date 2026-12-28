@@ -240,7 +240,7 @@ export default async function ServersPage({
                 <span className="build-note__idea">
                   {upgrade === "pro"
                     ? "Pro is per server: its own look, higher limits, a year of history and Smart AI."
-                    : "Agency covers up to 5 of your servers; start it on one, then add the others."}
+                    : "Agency covers up to 15 of your servers; start it on one, then add the others."}
                 </span>
               </p>
               <a className="g-btn g-btn--ghost g-btn--sm" href="/servers">

@@ -287,7 +287,7 @@ export default async function StaffPage({
               type="number"
               min={1}
               max={25}
-              defaultValue={5}
+              defaultValue={15}
             />
           </label>
           <label className="g-field" htmlFor="agency-note">

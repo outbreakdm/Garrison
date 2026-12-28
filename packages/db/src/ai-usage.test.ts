@@ -181,9 +181,9 @@ describe("AI supplies", () => {
     await finish(before.id);
     expect(await aiAllowance(db, "p1", "107", { now: at(1) })).toEqual({
       tier: "pro",
-      pool: 2500,
-      suppliesLeft: 2500,
-      poolLeft: 2500,
+      pool: 2000,
+      suppliesLeft: 2000,
+      poolLeft: 2000,
       packLeft: 0,
       perPerson: false,
       shared: false,
@@ -194,8 +194,8 @@ describe("AI supplies", () => {
     await finish(agency.id);
     expect(await aiAllowance(db, "g2", "109", { now: at(1) })).toMatchObject({
       tier: "agency",
-      pool: 11_000,
-      suppliesLeft: 10_997,
+      pool: 7000,
+      suppliesLeft: 6997,
       shared: true,
     });
   });
@@ -288,9 +288,9 @@ describe("AI supplies", () => {
   });
 
   it("grows the global daily budget with each paying server", async () => {
-    // $2, plus $0.25 a day for the Pro server and $1.10 for the Agency plan, plus the 2,000
+    // $2, plus $0.20 a day for the Pro server and $0.70 for the Agency plan, plus the 2,000
     // supplies in packs bought this week ($2.00).
-    expect(await aiDailyBudgetMicros(db, 2, at(121))).toBe(5_350_000);
+    expect(await aiDailyBudgetMicros(db, 2, at(121))).toBe(4_900_000);
   });
 
   it("stops at the day's budget, counting running calls at their hold", async () => {

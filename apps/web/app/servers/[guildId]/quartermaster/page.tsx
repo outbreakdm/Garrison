@@ -762,8 +762,8 @@ export default async function QuartermasterPage({
                   </strong>
                   <span>
                     {smartAllowed
-                      ? `They renew ${renews}. A pack adds ${num(SUPPLY_PACKS.small.supplies)} for ${formatPrice(SUPPLY_PACKS.small.price)}, used once the month's run out and kept a year.`
-                      : `They renew ${renews}. Pro gives this server ${num(AI_SUPPLIES_PER_MONTH.pro)} a month and Smart mode for ${formatPrice(PRICING.pro.monthly)}, or a pack adds ${num(SUPPLY_PACKS.small.supplies)} for ${formatPrice(SUPPLY_PACKS.small.price)}.`}
+                      ? `They renew ${renews}. A pack adds ${num(SUPPLY_PACKS.starter.supplies)} for ${formatPrice(SUPPLY_PACKS.starter.price)}, used once the month's run out and kept a year.`
+                      : `They renew ${renews}. Pro gives this server ${num(AI_SUPPLIES_PER_MONTH.pro)} a month and Smart mode for ${formatPrice(PRICING.pro.monthly)}, or a pack adds ${num(SUPPLY_PACKS.starter.supplies)} for ${formatPrice(SUPPLY_PACKS.starter.price)}.`}
                   </span>
                 </p>
                 <div className="qm-offer__do">

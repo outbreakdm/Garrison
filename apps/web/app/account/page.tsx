@@ -748,7 +748,7 @@ export default async function AccountPage({
             {paysFor ? null : (
               <section className="g-card" id="no-plan" aria-label="Plans">
                 <EmptyState mark="server" title="You don't pay for a plan" headingLevel={2} compact>
-                  Pro is for one server, Agency for up to five.{" "}
+                  Pro is for one server, Agency for up to 15.{" "}
                   <Link href="/servers?upgrade=pro">Pick a server to upgrade</Link>. Plans you buy
                   are managed and canceled here.
                 </EmptyState>

@@ -1069,7 +1069,7 @@
   border-top: 1px solid var(--lp-line);
 }
 .lp-price__packs {
-  max-width: 640px;
+  max-width: 720px;
   margin: 28px auto 0;
   color: var(--lp-muted, var(--text-muted));
   font-size: 15px;
@@ -1078,6 +1078,34 @@
 }
 .lp-price__packs strong {
   color: var(--text);
+}
+.lp-packs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.lp-pack {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--lp-line, var(--line));
+  border-radius: 12px;
+  text-align: left;
+}
+.lp-pack--popular {
+  border-color: var(--text);
+}
+.lp-pack span {
+  color: var(--lp-muted, var(--text-muted));
+  font-size: 14px;
+}
+@media (max-width: 720px) {
+  .lp-packs {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .lp-price__packs + .lp-price__foot {
   margin-top: 12px;
