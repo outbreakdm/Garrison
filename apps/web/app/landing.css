@@ -45,6 +45,9 @@
   font-family: var(--font-display);
   text-wrap: balance;
 }
+.lp-nowrap {
+  white-space: nowrap;
+}
 .lp p {
   text-wrap: pretty;
 }
@@ -1512,6 +1515,11 @@
 /* A recording: 16:9, its poster until it plays, and a quiet pause button. */
 .demo-clip {
   position: relative;
+}
+.lp-feature__visual .demo-clip {
+  overflow: hidden;
+  border: 1px solid var(--lp-line);
+  border-radius: 12px;
 }
 .demo-clip__video {
   display: block;

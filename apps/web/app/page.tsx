@@ -7,7 +7,6 @@ import type { ReactNode } from "react";
 import { BuildBox } from "@/components/BuildBox";
 import { DemoClip } from "@/components/DemoClip";
 import { HeroApp } from "@/components/HeroApp";
-import { Chart } from "@/components/insights/Chart";
 import { Logo } from "@/components/Logo";
 import { NavIcon, type NavIconName } from "@/components/NavIcon";
 import { PlanCards } from "@/components/PlanCards";
@@ -24,10 +23,22 @@ import { SeatLine } from "./servers/[guildId]/rally/Seats";
 import { Branch, Card, Line } from "./servers/[guildId]/workflows/FlowMap";
 import "./landing.css";
 
+const LANDING_TITLE = "Garrison · The AI all-in-one Discord bot for gaming communities";
+const LANDING_DESCRIPTION =
+  "Garrison is the AI all-in-one Discord bot for guilds, clans, LFG hubs and raid teams. Quartermaster builds the server, Rally fills squads, Ops runs raid rosters, and safety tools stay free.";
+
 export const metadata: Metadata = {
-  title: { absolute: "Garrison · The AI builder for Discord servers" },
-  description: brand.oneLiner,
+  title: { absolute: LANDING_TITLE },
+  description: LANDING_DESCRIPTION,
   robots: { index: true, follow: true },
+  openGraph: {
+    title: LANDING_TITLE,
+    description: LANDING_DESCRIPTION,
+  },
+  twitter: {
+    title: LANDING_TITLE,
+    description: LANDING_DESCRIPTION,
+  },
 };
 
 type Tint = "cobalt" | "orchid" | "volt" | "steel";
@@ -43,7 +54,7 @@ const CATALOG: { group: string; tint: Tint; items: [NavIconName, string, string]
       [
         "ai",
         "AI assistant",
-        "Describe channels and roles, see them on your server, then build. Any build can be undone.",
+        "Quartermaster: describe the server, review the plan, then apply. Free servers can build too, and any build can be undone.",
       ],
       [
         "workflows",
@@ -96,7 +107,7 @@ const CATALOG: { group: string; tint: Tint; items: [NavIconName, string, string]
       [
         "accounts",
         "Game accounts",
-        "Members link their game accounts, and you see which ones are verified.",
+        "Barracks: members link Steam, Xbox, WoW and more. WoW is proven through Battle.net; RuneScape names show as claimed.",
       ],
       [
         "utilities",
@@ -177,7 +188,7 @@ const CATALOG: { group: string; tint: Tint; items: [NavIconName, string, string]
       [
         "groups",
         "Groups and raids",
-        "LFG posts with role slots, and raid rosters with caps, a bench and reminders.",
+        "Rally LFG with auto-voice when the squad fills, and Ops raid rosters with caps, a bench and reminders.",
       ],
       [
         "voice",
@@ -223,24 +234,17 @@ const FAQ: { q: string; a: string }[] = [
     q: "Can players use it too?",
     a: "Yes. Players join groups, sign up for raids and check their rank from Discord or the dashboard, and link their game accounts on their Account page.",
   },
+  {
+    q: "Can a Free server use the AI builder?",
+    a: "Yes. Quartermaster is on every plan. Free servers get 100 supplies a month on Fast: describe the layout, review the channels and roles, apply what you approve, and undo the build if you need to.",
+  },
+  {
+    q: "Does Garrison replace a raid bot and an LFG bot?",
+    a: "Yes. Rally posts LFG cards with role slots and opens a voice channel when the squad fills. Ops runs raid signups and rosters, with a bench that promotes itself. Game accounts live in the same bot, so a guild does not need a separate stack for groups, raids and linking.",
+  },
 ];
 
 const COST_ANSWER = `Every module works on Free, for any number of servers, and everything a server needs to stay safe stays free. Pro adds your own look, higher limits and history for one server; Agency covers up to five you run. A new subscription can be refunded within ${LEGAL.refundDays} days, as the Refund Policy explains.`;
-
-/** The Insights shot: a month on an example server, with the month before behind it. */
-const DEMO_STATS = [
-  { label: "Messages", value: "48,210", delta: 18, sub: "1,607 a day" },
-  { label: "Active members", value: "1,284", delta: 9, sub: "312 a day" },
-  { label: "Joined, net", value: "+212", sub: "486 joined · 274 left" },
-];
-const DEMO_DAYS = [
-  1210, 1340, 1290, 1480, 1420, 1890, 1960, 1380, 1310, 1450, 1520, 1490, 2010, 2080, 1430, 1360,
-  1510, 1580, 1620, 2050, 2140, 1470, 1440, 1590, 1660, 1610, 2120, 2230, 1540, 1630,
-].map((value, i) => ({
-  label: `Day ${i + 1}`,
-  value,
-  before: Math.round(value * (0.8 + ((i * 7) % 5) * 0.03)),
-}));
 
 /** The Discord shot: real commands, as Discord's picker lists them after a "/". */
 const DEMO_COMMANDS: [name: string, what: string][] = [
@@ -267,9 +271,9 @@ const WATCH: {
 }[] = [
   {
     id: "ai",
-    tab: "Ask the AI assistant",
-    title: "Say what you need. See it before it happens.",
-    line: "Type it in plain words and pick Fast or Smart. Your server marks every channel and role the draft adds, and nothing changes in Discord until you press Apply.",
+    tab: "Ask Quartermaster",
+    title: "Say what the guild needs. See it before it happens.",
+    line: "Type it in plain words and pick Fast or Smart. Your server marks every channel and role the draft adds, and nothing changes in Discord until you press Apply. Free servers can do this too.",
     video: "/media/garrison-ai-assistant.mp4",
     poster: "/media/garrison-ai-assistant.webp",
     alt: "On the AI assistant page, a request for a Valorant section is typed and sent with Bastion v1 Smart. The reply describes the plan, and the Your server panel beside the chat marks the new Valorant category, its three channels and the Gold+ role as New. The pointer presses Apply 5 changes, and the panel says the 5 changes were made.",
@@ -529,11 +533,13 @@ export default async function Home({
                 ) : null}
               </a>
             ) : null}
-            <h1 id="lp-title">Describe your Discord server. Garrison builds it.</h1>
+            <h1 id="lp-title">
+              The AI <span className="lp-nowrap">all-in-one</span> bot for gaming communities.
+            </h1>
             <p className="lp-lede">
-              Tell the AI assistant what your server is for. It drafts the channels and roles, shows
-              you each one before anything changes, and any build can be undone. Moderation,
-              anti-raid, logs, tickets and raid signups come ready too.
+              Built for guilds, clans, LFG hubs and raid teams. Describe the server and
+              Quartermaster drafts channels and roles you can apply or undo. Rally fills squads, Ops
+              runs raid rosters, and moderation, anti-raid and logs stay free.
             </p>
             <BuildBox action={`${app}/build`} signedIn={signedIn} />
             <div className="lp-actions lp-hero__actions">
@@ -549,7 +555,9 @@ export default async function Home({
                 Open dashboard
               </Link>
             </div>
-            <p className="lp-assure">Every module free to start · Never asks for Administrator</p>
+            <p className="lp-assure">
+              Safety tools stay free · AI builder on Free · Never asks for Administrator
+            </p>
           </div>
 
           <HeroApp />
@@ -604,186 +612,38 @@ export default async function Home({
         <section className="lp-section" id="features" aria-labelledby="lp-features">
           <div className="lp-section__head">
             <h2 className="lp-h2" id="lp-features">
-              One bot instead of five
+              Replace <span className="lp-nowrap">3–4</span> bots with one
             </h2>
             <p>
-              {MODULE_COUNT} modules share one dashboard: no second bot for logs, no stats bot, no
-              spreadsheet for raids, no settings commands to remember.
+              Gaming servers often stitch together a moderation and leveling bot, a raid or LFG bot,
+              and a ticket bot. Garrison puts {MODULE_COUNT} modules on one dashboard: Quartermaster
+              to build the server, Rally and Ops for groups and raids, Barracks for game accounts,
+              and the safety tools generic bots still paywall or skip.
             </p>
           </div>
 
           <div className="lp-features">
             <Feature
-              id="workflows"
-              icon="workflows"
-              tint="steel"
-              wide
-              title="Draw it once. It runs by itself."
-              visual={
-                <Shot label="a workflow for missed raids" tint="steel">
-                  <div className="lp-flow flow-map">
-                    <Card
-                      kind="start"
-                      icon="raid"
-                      words={{ title: "Misses a raid", line: "Signed up, didn't show" }}
-                    />
-                    <Line />
-                    <Card
-                      kind="if"
-                      icon="clock"
-                      words={{ title: "Missed raids", line: "Missed 2 or more in 30 days" }}
-                    />
-                    <Branch />
-                    <Card
-                      kind="step"
-                      icon="hash"
-                      words={{ title: "Post", chip: "#officers", line: "{user} missed {what}." }}
-                    />
-                  </div>
-                </Shot>
-              }
-            >
-              <p>
-                Pick what starts it, what has to be true, and what Garrison does: give or take a
-                role, post in a channel, send a DM. Start from a preset, and see every run and why
-                it stopped. Welcome and Verification are drawn the same way.
-              </p>
-            </Feature>
-
-            <Feature
-              id="insights"
-              icon="insights"
-              tint="steel"
-              title="Know what your server is doing"
-              visual={
-                <Shot label="the Insights page" tint="steel">
-                  <div className="lp-stack">
-                    <div className="ins-bar">
-                      <span className="ins-tabs">
-                        <span className="ins-tab" aria-current="page">
-                          Overview
-                        </span>
-                        <span className="ins-tab">Activity</span>
-                        <span className="ins-tab">Members</span>
-                      </span>
-                      <span className="list-head__filters lp-hide-sm">
-                        <span className="list-pill">7 days</span>
-                        <span className="list-pill" aria-current="true">
-                          30 days
-                        </span>
-                        <span className="list-pill">90 days</span>
-                        <span className="list-pill">1 year</span>
-                      </span>
-                    </div>
-                    <div className="stat-tiles lp-stats">
-                      {DEMO_STATS.map((t) => (
-                        <div className="g-card stat-tile" key={t.label}>
-                          <span className="stat-tile__label">{t.label}</span>
-                          <span className="stat-tile__value">{t.value}</span>
-                          <span className="stat-tile__foot">
-                            {t.delta ? (
-                              <span className="stat-tile__delta tone-go">▲ {t.delta}%</span>
-                            ) : null}
-                            <span className="g-help">{t.sub}</span>
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="g-card">
-                      <div className="card-head">
-                        <h3 className="card-title">Messages</h3>
-                        <span className="g-help">Against the month before</span>
-                      </div>
-                      <Chart
-                        label="Example: messages by day over a month"
-                        points={DEMO_DAYS}
-                        names={{ value: "Messages", before: "Month before" }}
-                        kind="line"
-                        height={130}
-                        empty=""
-                      />
-                    </div>
-                  </div>
-                </Shot>
-              }
-            >
-              <p>
-                Messages, active members, joins against leaves and who stayed a week, each with its
-                trend over the range you pick. See which channels are alive and when people show up,
-                without adding a stats bot.
-              </p>
-            </Feature>
-
-            <Feature
-              id="from-discord"
+              id="quartermaster"
               icon="ai"
               tint="steel"
-              title="Run it from Discord too"
+              wide
+              title="Quartermaster builds the server. You approve it."
               visual={
-                <figure
-                  className="lp-dc lp-slash"
-                  aria-label="Example: Garrison's commands in Discord"
-                >
-                  <div className="lp-dc__bar" aria-hidden="true">
-                    <span className="lp-dc__hash">#</span>
-                    staff-room
-                  </div>
-                  <div className="lp-slash__picker">
-                    <div className="lp-slash__head">Garrison</div>
-                    <ul className="lp-slash__list">
-                      {DEMO_COMMANDS.map(([name, what], i) => (
-                        <li
-                          key={name}
-                          className={i === 0 ? "lp-slash__row is-on" : "lp-slash__row"}
-                        >
-                          <span className="lp-slash__name">/{name}</span>
-                          <span className="lp-slash__what">{what}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                  <div className="lp-slash__input" aria-hidden="true">
-                    <span className="lp-slash__typed">/</span>
-                    <span className="lp-slash__caret" />
-                  </div>
-                </figure>
+                <DemoClip
+                  src="/media/garrison-ai-assistant.mp4"
+                  poster="/media/garrison-ai-assistant.webp"
+                  width={1920}
+                  height={1080}
+                  label="Quartermaster plans a Valorant section"
+                  description="On the AI assistant page, a request for a Valorant section is typed and sent with Bastion v1 Smart. The reply describes the plan, and the Your server panel beside the chat marks the new Valorant category, its three channels and the Gold+ role as New. The pointer presses Apply 5 changes, and the panel says the 5 changes were made."
+                />
               }
             >
               <p>
-                Lock the server, warn a member, post a group or schedule a raid with a slash
-                command. Discord's own permissions decide who sees each one, Garrison checks them
-                again before acting, and /health says what to fix when something's off.
-              </p>
-            </Feature>
-
-            <Feature
-              id="moderation"
-              icon="moderation"
-              tint="cobalt"
-              title="Every action is a case, and every case can be undone"
-              visual={
-                <Shot label="the Moderation page" tint="cobalt">
-                  <div className="lp-stack">
-                    <div className="g-card">
-                      <div className="card-head">
-                        <h3 className="card-title">Escalation ladder</h3>
-                        <span className="g-btn g-btn--secondary g-btn--sm">Edit</span>
-                      </div>
-                      <SettingRows>
-                        <SettingRow name="1 or 2 warnings" value="Recorded" off />
-                        <SettingRow name="3 warnings in 24 hours" value="Timeout, 1 hour" />
-                        <SettingRow name="5 warnings in 7 days" value="Ban" />
-                      </SettingRows>
-                    </div>
-                  </div>
-                </Shot>
-              }
-            >
-              <p>
-                Warn, time out, kick or ban from a member's page, or with /warn and friends in
-                Discord. Cases are numbered and never reused, members can get a neutral DM with how
-                to appeal, and the ladder you set handles repeat offenders. Automod removes scam
-                links and blocked words before anyone has to.
+                Describe the guild, clan or raid team in plain words. Quartermaster drafts channels,
+                roles and features, shows the plan on your server, and applies only what you
+                approve. Free servers can plan and build too, on Fast, and any build can be undone.
               </p>
             </Feature>
 
@@ -791,7 +651,7 @@ export default async function Home({
               id="groups"
               icon="groups"
               tint="volt"
-              title="From LFG post to full squad"
+              title="Rally fills the squad. Ops runs the raid."
               visual={
                 <Shot label="a group looking for players" tint="volt">
                   <div className="lp-stack">
@@ -841,10 +701,144 @@ export default async function Home({
               }
             >
               <p>
-                Players post a group with role slots and join with one button, from Discord or the
-                dashboard. When the squad fills, Garrison opens a voice channel only they can join.
-                Raids get rosters with caps, a bench that promotes itself, and reminders that ping
-                only the roster.
+                Rally posts LFG cards with role slots. When the squad fills, Garrison opens a voice
+                channel only they can join. Ops runs raid signups and rosters with caps, a bench
+                that promotes itself, and reminders that ping only the roster.
+              </p>
+            </Feature>
+
+            <Feature
+              id="accounts"
+              icon="accounts"
+              tint="orchid"
+              title="Barracks links the accounts that matter"
+              visual={
+                <DiscordWindow channel="roster">
+                  <Embed
+                    tone="volt"
+                    title="Game accounts"
+                    lines={[
+                      "kestrel · World of Warcraft · Verified",
+                      "ostara · Steam · Verified",
+                      "ravn · Old School RuneScape · Claimed",
+                    ]}
+                    foot="Barracks · /link"
+                  />
+                </DiscordWindow>
+              }
+            >
+              <p>
+                Members link Steam, Xbox, Battle.net, WoW and more. WoW characters are proven
+                through Battle.net. RuneScape names are found on the hiscores and show as claimed,
+                because RuneScape can't prove whose they are.
+              </p>
+            </Feature>
+
+            <Feature
+              id="moderation"
+              icon="moderation"
+              tint="cobalt"
+              title="Safety stays free, including anti-raid and anti-nuke"
+              visual={
+                <Shot label="the Moderation page" tint="cobalt">
+                  <div className="lp-stack">
+                    <div className="g-card">
+                      <div className="card-head">
+                        <h3 className="card-title">Escalation ladder</h3>
+                        <span className="g-btn g-btn--secondary g-btn--sm">Edit</span>
+                      </div>
+                      <SettingRows>
+                        <SettingRow name="1 or 2 warnings" value="Recorded" off />
+                        <SettingRow name="3 warnings in 24 hours" value="Timeout, 1 hour" />
+                        <SettingRow name="5 warnings in 7 days" value="Ban" />
+                      </SettingRows>
+                    </div>
+                  </div>
+                </Shot>
+              }
+            >
+              <p>
+                Moderation, verification, anti-raid lockdowns, owner-only anti-nuke and logs stay
+                free. Cases are numbered, every action can be undone, and automod removes scam links
+                before anyone has to.
+              </p>
+            </Feature>
+
+            <Feature
+              id="workflows"
+              icon="workflows"
+              tint="steel"
+              title="Draw Welcome, Verification and Workflows once"
+              visual={
+                <Shot label="a workflow for missed raids" tint="steel">
+                  <div className="lp-flow flow-map">
+                    <Card
+                      kind="start"
+                      icon="raid"
+                      words={{ title: "Misses a raid", line: "Signed up, didn't show" }}
+                    />
+                    <Line />
+                    <Card
+                      kind="if"
+                      icon="clock"
+                      words={{ title: "Missed raids", line: "Missed 2 or more in 30 days" }}
+                    />
+                    <Branch />
+                    <Card
+                      kind="step"
+                      icon="hash"
+                      words={{ title: "Post", chip: "#officers", line: "{user} missed {what}." }}
+                    />
+                  </div>
+                </Shot>
+              }
+            >
+              <p>
+                Welcome, Verification and Workflows are drawn on the same canvas: pick what starts
+                it, what has to be true, and what Garrison does. A missed raid can post to officers
+                without a second bot watching the roster.
+              </p>
+            </Feature>
+
+            <Feature
+              id="from-discord"
+              icon="ai"
+              tint="steel"
+              title="Run raids and LFG from Discord too"
+              visual={
+                <figure
+                  className="lp-dc lp-slash"
+                  aria-label="Example: Garrison's commands in Discord"
+                >
+                  <div className="lp-dc__bar" aria-hidden="true">
+                    <span className="lp-dc__hash">#</span>
+                    staff-room
+                  </div>
+                  <div className="lp-slash__picker">
+                    <div className="lp-slash__head">Garrison</div>
+                    <ul className="lp-slash__list">
+                      {DEMO_COMMANDS.map(([name, what], i) => (
+                        <li
+                          key={name}
+                          className={i === 0 ? "lp-slash__row is-on" : "lp-slash__row"}
+                        >
+                          <span className="lp-slash__name">/{name}</span>
+                          <span className="lp-slash__what">{what}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div className="lp-slash__input" aria-hidden="true">
+                    <span className="lp-slash__typed">/</span>
+                    <span className="lp-slash__caret" />
+                  </div>
+                </figure>
+              }
+            >
+              <p>
+                Lock the server, warn a member, post a group or schedule a raid with a slash
+                command. Discord's own permissions decide who sees each one, Garrison checks them
+                again before acting, and /health says what to fix when something's off.
               </p>
             </Feature>
           </div>
@@ -886,10 +880,10 @@ export default async function Home({
         <section className="lp-section lp-wall" id="ideas" aria-labelledby="lp-ideas">
           <div className="lp-section__head">
             <h2 className="lp-h2" id="lp-ideas">
-              Start from an idea
+              Start from a gaming server idea
             </h2>
             <p>
-              Pick one and the AI assistant takes it from there: it plans the channels and roles,
+              Pick a guild, clan, LFG hub or raid team. Quartermaster plans the channels and roles,
               shows your server with the changes, and builds only what you approve.
             </p>
           </div>
@@ -987,8 +981,8 @@ export default async function Home({
               Pricing
             </h2>
             <p>
-              Everything a server needs to stay safe is free. Pay for the look, the limits and the
-              history.
+              Everything a gaming server needs to stay safe is free. Pay for the look, the limits
+              and the history.
             </p>
           </div>
           <PlanCards
@@ -1071,7 +1065,7 @@ export default async function Home({
         <section className="lp-cta" aria-labelledby="lp-cta">
           <div className="lp-cta__copy">
             <h2 className="lp-h2" id="lp-cta">
-              Add Garrison to your server
+              Add Garrison to your guild, clan or raid team
             </h2>
             <p>
               Free to start, on as many servers as you like. It asks only for the permissions it

@@ -26,7 +26,7 @@ export function BuildBox({ action, signedIn }: { action: string; signedIn: boole
         maxLength={BUILD_PROMPT_MAX}
         required
         enterKeyHint="send"
-        placeholder="raid guild with signups, a bench, officer chat and a rules channel"
+        placeholder="WoW raid guild with signups, a bench, officer chat and a rules channel"
         onKeyDown={send}
       />
       <div className="lp-build__foot">
