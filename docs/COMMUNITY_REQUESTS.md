@@ -13,16 +13,16 @@ share link **built**, not deployed (need migrations `0069_invite_labels` and
 `0070_insights_shares`). 8. Economy **built** (`docs/ECONOMY.md`), not deployed: migration
 `0071_economy` and registering the new slash commands.
 
-| # | Request | Garrison today | Size |
-|---|---|---|---|
-| 1 | Server stats: channels whose names show counts (members, staff, channels, roles, bots) | Nothing | S |
-| 2 | Regex moderation, matching Discord's AutoMod regex | Blocked words (plain text) | M |
-| 3 | Verification questions: open text boxes ("What's your in-game name?"), formatted descriptions | A Verify button and a website check | M |
-| 4 | Messages into threads and forum posts (by link or ID), richer embeds | Text channels only | M |
-| 5 | Invite tracker: name, color, description, category and an auto-role per invite, and adding invites made elsewhere (Disboard, socials) | Which invite each member joined with, top inviters in Logs | M |
-| 6 | Partnerships: partner servers and what they bring, across your servers on Agency | Nothing | M |
-| 7 | Share Insights as a link, or embed it in Notion | CSV download | S |
-| 8 | Economy: server currency with a custom name and icon, earning, a shop | Nothing | L |
+| #   | Request                                                                                                                               | Garrison today                                             | Size |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ---- |
+| 1   | Server stats: channels whose names show counts (members, staff, channels, roles, bots)                                                | Nothing                                                    | S    |
+| 2   | Regex moderation, matching Discord's AutoMod regex                                                                                    | Blocked words (plain text)                                 | M    |
+| 3   | Verification questions: open text boxes ("What's your in-game name?"), formatted descriptions                                         | A Verify button and a website check                        | M    |
+| 4   | Messages into threads and forum posts (by link or ID), richer embeds                                                                  | Text channels only                                         | M    |
+| 5   | Invite tracker: name, color, description, category and an auto-role per invite, and adding invites made elsewhere (Disboard, socials) | Which invite each member joined with, top inviters in Logs | M    |
+| 6   | Partnerships: partner servers and what they bring, across your servers on Agency                                                      | Nothing                                                    | M    |
+| 7   | Share Insights as a link, or embed it in Notion                                                                                       | CSV download                                               | S    |
+| 8   | Economy: server currency with a custom name and icon, earning, a shop                                                                 | Nothing                                                    | L    |
 
 ## 1. Server stats (built)
 
@@ -162,5 +162,5 @@ A server currency with its own name and icon (an emoji):
 3. Verification questions.
 4. Messages into threads and forums.
 5. Invite tracker, then 6. Partnerships on top of it.
-7. Share Insights.
-8. Economy (the largest: its own design pass first).
+6. Share Insights.
+7. Economy (the largest: its own design pass first).

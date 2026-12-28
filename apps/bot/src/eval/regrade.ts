@@ -21,7 +21,11 @@ for (const r of rows) {
   const c = byId.get(r.case);
   if (!c) continue;
   const now = grade(c, { reply: r.reply, plan: r.plan });
-  const t = (tally[r.model] ??= { was: 0, now: 0, n: 0 });
+  let t = tally[r.model];
+  if (!t) {
+    t = { was: 0, now: 0, n: 0 };
+    tally[r.model] = t;
+  }
   t.n++;
   if (r.grade.pass) t.was++;
   if (now.pass) t.now++;

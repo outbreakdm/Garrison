@@ -36,6 +36,8 @@ async function funSettings(ctx: BotContext, guildId: string) {
   if (hit && Date.now() - hit.at < SETTINGS_TTL_MS) return hit.settings;
   const settings = await getFunSettings(ctx.db, guildId);
   cache.set(guildId, { at: Date.now(), settings });
+  if (cache.size > 5_000)
+    for (const [id, entry] of cache) if (Date.now() - entry.at >= SETTINGS_TTL_MS) cache.delete(id);
   return settings;
 }
 
@@ -51,11 +53,13 @@ export async function onCountingMessage(ctx: BotContext, message: Message) {
   const run = (queues.get(message.guildId) ?? Promise.resolve()).then(() =>
     judge(ctx, message, number),
   );
-  queues.set(
-    message.guildId,
-    run.catch(() => null),
-  );
-  await run;
+  const queued = run.catch(() => null);
+  queues.set(message.guildId, queued);
+  try {
+    await run;
+  } finally {
+    if (queues.get(message.guildId) === queued) queues.delete(message.guildId);
+  }
 }
 
 async function judge(ctx: BotContext, message: Message<true>, number: number) {

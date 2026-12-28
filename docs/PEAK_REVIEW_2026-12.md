@@ -50,15 +50,15 @@ A step's settings open in a side panel: picture cards for choices, − / + numbe
 
 ## Measured style
 
-| | Peak | Garrison (DESIGN.md) |
-|---|---|---|
-| Floor / page / card / control | #0a0a0a / #111 / #171717 / #262626 | #0a0a0a / none / #171717 / #1f1f1f |
-| Corners (card, control, chip) | 12 / 8 / 6 | 12 / 8 / 6 |
-| Card header | 52px | 52px |
-| Card padding | 20px | 16px |
-| Font | Inter | Archivo |
-| Motion | .12s, .16s, .2s, one curve (.2,.8,.2,1) | not compared |
-| Popup | sheen on top edge, 1px line, deep shadow, blurred dark backdrop | two dialogs only (invite, Pro) |
+|                               | Peak                                                            | Garrison (DESIGN.md)               |
+| ----------------------------- | --------------------------------------------------------------- | ---------------------------------- |
+| Floor / page / card / control | #0a0a0a / #111 / #171717 / #262626                              | #0a0a0a / none / #171717 / #1f1f1f |
+| Corners (card, control, chip) | 12 / 8 / 6                                                      | 12 / 8 / 6                         |
+| Card header                   | 52px                                                            | 52px                               |
+| Card padding                  | 20px                                                            | 16px                               |
+| Font                          | Inter                                                           | Archivo                            |
+| Motion                        | .12s, .16s, .2s, one curve (.2,.8,.2,1)                         | not compared                       |
+| Popup                         | sheen on top edge, 1px line, deep shadow, blurred dark backdrop | two dialogs only (invite, Pro)     |
 
 Base greys, corners and headers already match. The difference is structure: the page set in one
 rounded #111 sheet beside the menu, the popups, and charts on every page.

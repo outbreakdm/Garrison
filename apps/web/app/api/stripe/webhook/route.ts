@@ -1,11 +1,11 @@
-import { recordBillingEvent, revokeSupplyPack } from "@garrison/db";
+import { type Db, recordBillingEvent, revokeSupplyPack } from "@garrison/db";
 import type Stripe from "stripe";
 import {
   applySubscription,
   applySupplyPack,
-  getBillingDb,
   stripe,
   verifyEvent,
+  withBillingDb,
 } from "@/lib/billing";
 import { watchWebhook } from "@/lib/webhooks";
 
@@ -62,7 +62,7 @@ async function riskPayment(event: Stripe.Event): Promise<string | null> {
  * A risk event's effect on a supply pack: a full refund, a dispute or a fraud warning stops
  * what's left of it. A partial refund is a goodwill gesture and leaves the pack alone.
  */
-async function revokePack(db: Awaited<ReturnType<typeof getBillingDb>>, event: Stripe.Event) {
+async function revokePack(db: Db, event: Stripe.Event) {
   if (event.type === "charge.refunded") {
     const charge = event.data.object as Stripe.Charge;
     if (!charge.refunded) return;
@@ -112,26 +112,27 @@ async function receive(request: Request): Promise<Response> {
   const lifecycle = LIFECYCLE.has(event.type);
   if (!lifecycle && !RISK.has(event.type)) return Response.json({ received: true });
 
-  const db = await getBillingDb();
-  // A supply pack: a one-time payment, granted only once Stripe says it's paid (at once for
-  // cards, or later for a payment method that settles afterwards).
-  const session = event.data.object as Stripe.Checkout.Session;
-  if (event.type.startsWith("checkout.session.") && session.mode === "payment") {
-    await applySupplyPack(db, session);
+  return withBillingDb(async (db) => {
+    // A supply pack: a one-time payment, granted only once Stripe says it's paid (at once for
+    // cards, or later for a payment method that settles afterwards).
+    const session = event.data.object as Stripe.Checkout.Session;
+    if (event.type.startsWith("checkout.session.") && session.mode === "payment") {
+      await applySupplyPack(db, session);
+      await recordBillingEvent(db, event.id, event.type);
+      return Response.json({ received: true });
+    }
+    if (!lifecycle) await revokePack(db, event);
+    const id = lifecycle ? lifecycleSubscription(event) : await riskSubscription(event);
+    if (id) {
+      let sub = await stripe().subscriptions.retrieve(id);
+      if (CANCELS.has(event.type) && sub.status !== "canceled") {
+        sub = await stripe().subscriptions.cancel(id, { prorate: false });
+      }
+      await applySubscription(db, sub);
+    }
     await recordBillingEvent(db, event.id, event.type);
     return Response.json({ received: true });
-  }
-  if (!lifecycle) await revokePack(db, event);
-  const id = lifecycle ? lifecycleSubscription(event) : await riskSubscription(event);
-  if (id) {
-    let sub = await stripe().subscriptions.retrieve(id);
-    if (CANCELS.has(event.type) && sub.status !== "canceled") {
-      sub = await stripe().subscriptions.cancel(id, { prorate: false });
-    }
-    await applySubscription(db, sub);
-  }
-  await recordBillingEvent(db, event.id, event.type);
-  return Response.json({ received: true });
+  });
 }
 
 /** Every delivery counts toward /staff/system (lib/webhooks.ts). */

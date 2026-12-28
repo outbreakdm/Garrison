@@ -49,6 +49,8 @@ export async function economyOf(ctx: BotContext, guildId: string): Promise<Econo
   if (hit && Date.now() - hit.at < TTL_MS) return hit.config;
   const config = await getEconomy(ctx.db, guildId);
   cache.set(guildId, { at: Date.now(), config });
+  if (cache.size > 5_000)
+    for (const [id, entry] of cache) if (Date.now() - entry.at >= TTL_MS) cache.delete(id);
   return config;
 }
 
@@ -158,21 +160,19 @@ let lastPrune = 0;
 let running = false;
 
 /** With the other sweeps, on its own so a slow Discord answer holds nothing up. */
-export function sweepEconomy(ctx: BotContext, client: Client<true>) {
+export async function sweepEconomy(ctx: BotContext, client: Client<true>) {
   if (running) return;
   running = true;
-  void (async () => {
+  try {
     await earnVoice(ctx, client);
     await expireRoles(ctx, client);
     if (Date.now() - lastPrune > 60 * 60_000) {
       lastPrune = Date.now();
       await pruneEconomyLedger(ctx.db, new Date(Date.now() - 400 * 86_400_000));
     }
-  })()
-    .catch((error) => ctx.logger.error("Economy sweep failed", { error }))
-    .finally(() => {
-      running = false;
-    });
+  } finally {
+    running = false;
+  }
 }
 
 /** The staff card for a hand-delivered item, with Done and Refund while it waits. */

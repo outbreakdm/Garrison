@@ -12,5 +12,8 @@ export default defineConfig({
       "packages/*/src/**/*.test.ts",
     ],
     testTimeout: 20_000,
+    // PGlite applies every migration in beforeAll/beforeEach. Under a full parallel run that
+    // can take longer than Vitest's 10 s default, and the suite then skips the file.
+    hookTimeout: 30_000,
   },
 });

@@ -117,8 +117,8 @@ then updates **Status** and the **Log** before stopping.
      don't); request kinds map to an area and a switch; the menu shows only areas they can view.
   3. [x] Members' view: the server list includes servers where a group gives access, a "What you
      can do here" panel on the Overview, and `/access` in Discord (private, read-only).
-  All three built and committed, not deployed. Deploying: apply **migration 0103** (after 0099 to
-  0102), then deploy **everything with register_commands** (`/access`).
+     All three built and committed, not deployed. Deploying: apply **migration 0103** (after 0099 to
+     0102), then deploy **everything with register_commands** (`/access`).
 
 - **Raid rosters and lineups (2026-11-24), in order, one phase per commit.** The owner's choices:
   any game, with WoW presets; new raids start Simple (today's first come, first served); lineups
@@ -143,9 +143,9 @@ then updates **Status** and the **Log** before stopping.
      `ops_signups.group_no`; `ops_lineups`; request kind `post_lineup`).
   4. [x] Group (LFG) host controls: remove someone, lock the group, hand over host, ping the group.
      Built, not deployed: **migration 0102** (`lfg_posts.locked`, `pinged_at`).
-  All four phases built and committed, not deployed. Deploying them: apply **migrations 0099 to
+     All four phases built and committed, not deployed. Deploying them: apply **migrations 0099 to
   0102** in order (Supabase MCP, recording each in `drizzle.__drizzle_migrations`), then deploy
-  **everything with register_commands** (`/roster` subcommands, `/raid create style: team:`).
+     **everything with register_commands** (`/roster` subcommands, `/raid create style: team:`).
 - **Best bot list (2026-11-20), in order, one item per step** (from the release audit's "What to
   add to be the best bot", ranked by value for effort). Commit each before the next.
   1. [x] Free AI moderation: on every plan with the standard set (harassment, hate, sexual,
@@ -200,29 +200,29 @@ then updates **Status** and the **Log** before stopping.
      Free, 100 on Pro. Off, unknown and left servers are all a plain 404. **Migration 0084**
      (member_pages columns, a unique name, grants).
   10. [x] Twitch subscriber roles (Pro), on Stream alerts: a manager connects their channel;
-     members whose Twitch (linked from Discord Connections, now offered) subscribes get the role,
-     every 5 minutes. The streamer's token is used once and never stored: Twitch EventSub
-     webhooks (`/api/twitch/eventsub`, HMAC-checked, 10-minute window) report new and ended
-     subscriptions, and a revoke stops it. **Migration 0085**. **Owner:** dashboard secrets
-     `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`, `TWITCH_EVENTSUB_SECRET`, and
-     `APP_URL/auth/twitch/callback` added as a redirect URL in the Twitch console. **Not built:
+      members whose Twitch (linked from Discord Connections, now offered) subscribes get the role,
+      every 5 minutes. The streamer's token is used once and never stored: Twitch EventSub
+      webhooks (`/api/twitch/eventsub`, HMAC-checked, 10-minute window) report new and ended
+      subscriptions, and a revoke stops it. **Migration 0085**. **Owner:** dashboard secrets
+      `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`, `TWITCH_EVENTSUB_SECRET`, and
+      `APP_URL/auth/twitch/callback` added as a redirect URL in the Twitch console. **Not built:
      Patreon.** It needs a Patreon client of the owner's and its own creator connection and
-     webhooks, and Patreon already gives Discord roles itself; worth deciding whether it's wanted.
+      webhooks, and Patreon already gives Discord roles itself; worth deciding whether it's wanted.
   11. [x] Other languages, first pass: Spanish, Portuguese (Brazil), German and French. Every
-     slash command is described in all four (Discord shows each member their own Discord
-     language; **deploy with register_commands** to send them). A server picks the language
-     Garrison speaks to members in (Settings → Server): level-up messages, alert headings and
-     buttons, and the public page, numbers included. **Migration 0086** (`ops_settings.language`).
-     **Not translated yet:** the dashboard, bot replies to staff, cards and prompts (verification,
-     tickets, giveaways, applications), and subcommand and option descriptions: the strings are
-     inline everywhere, so each needs moving into `packages/db/src/i18n.ts`. Translations were
-     written here, not by a native speaker; worth a check before announcing them.
+      slash command is described in all four (Discord shows each member their own Discord
+      language; **deploy with register_commands** to send them). A server picks the language
+      Garrison speaks to members in (Settings → Server): level-up messages, alert headings and
+      buttons, and the public page, numbers included. **Migration 0086** (`ops_settings.language`).
+      **Not translated yet:** the dashboard, bot replies to staff, cards and prompts (verification,
+      tickets, giveaways, applications), and subcommand and option descriptions: the strings are
+      inline everywhere, so each needs moving into `packages/db/src/i18n.ts`. Translations were
+      written here, not by a native speaker; worth a check before announcing them.
   12. [x] Fun extras, on a new Fun page under Engagement: birthdays (`/birthday set|remove|list`,
-     a greeting that pings them at midnight in the server's time zone, an optional role for the
-     day; Feb 29 celebrated on Feb 28 in other years), a counting channel (one number at a time,
-     never twice in a row, a wrong number restarts from 1, best kept), and `/trivia` (40
-     questions, four buttons, 30 seconds, one guess each, first right answer wins; English only).
-     Free. **Migration 0087**; **deploy with register_commands** for /birthday and /trivia.
+      a greeting that pings them at midnight in the server's time zone, an optional role for the
+      day; Feb 29 celebrated on Feb 28 in other years), a counting channel (one number at a time,
+      never twice in a row, a wrong number restarts from 1, best kept), and `/trivia` (40
+      questions, four buttons, 30 seconds, one guess each, first right answer wins; English only).
+      Free. **Migration 0087**; **deploy with register_commands** for /birthday and /trivia.
 - **All twelve deployed 2026-11-20** (`c5db134`, run #64; migrations 0080 to 0087 applied to
   production and recorded; 37 commands registered with their translations; the bot restarted on
   it at 21:36 UTC). Still off until the owner adds keys: see below.
@@ -334,27 +334,27 @@ then updates **Status** and the **Log** before stopping.
 
 ## Status
 
-| Phase | What | State |
-|---|---|---|
-| 0 | This roadmap | **Done** |
-| 1 | Plans foundation: one feature list, one entitlement check, owner bypass, comps, Plan page | **Done**: migration 0022 and the staff row are in production; code not deployed yet |
-| 2 | Stripe in test mode: Checkout, customer portal, webhook, then live keys | **Code done and tested in test mode** (2026-11-14); live keys and migration 0051 in production wait on the owner (`docs/pricing.md`) |
-| 3 | Shared card editor (field editor + live preview + Pro-locked styling) | **Done** (not deployed) |
-| 4 | Role menus (first module on the card editor) | **Code done**, not deployed: needs migration 0023 |
-| 5 | Bot profile per server (name, avatar, banner, bio, card colors) | **Code done** (not deployed); card color and footer defaults moved to later |
-| 6 | Welcome (messages, leave messages, roles on join) | **Code done**, not deployed: needs migration 0024 |
-| 7 | Tickets / modmail | **Code done**, not deployed: needs migration 0026 and the Message Content intent |
-| 8 | Message builder (post now or on a schedule) | **Code done**, not deployed: needs migration 0025 |
-| 9 | Custom rank cards with character details | **Code done**, not deployed: needs migration 0028 |
-| 10 | Stream and video alerts (Twitch, YouTube, Kick) | **Code done**, not deployed: needs migration 0029; Twitch needs the owner's keys; Kick later |
-| 11 | Giveaways and starboard | **Code done**, not deployed: needs migrations 0030 and 0031 |
-| — | Depth for current modules (backlog below), slotted between phases | Not started |
-| — | Final polish (2026-11-23): critique fixes, Pro yearly $89.99, selling points, drafts that build up until applied, bulk actions | **Deployed** 2026-11-23 (migration 0089 applied); the owner swaps the Stripe yearly price (`docs/RELEASE.md`) |
-| — | Ticket inbox and analytics (2026-11-28): inbox, hold, dashboard replies, ratings, analytics | **Deployed** 2026-11-28 (migration 0104 applied); the owner updates the Guild Install permissions to `1547114508022` |
-| — | Vote rewards (2026-11-28): /vote, Top.gg and DBL webhooks, coins per vote, 10 AI supplies a vote (100 a month a server), opt-in reminders, server count | **Deployed** 2026-11-29 (migration 0105 applied); the list keys come after the listings |
-| S1–S6 | Staff support tools (2026-12-02): error log with reference codes, server and user lookup, system health, kill switches, banner, alerts, blocklist, notes, privacy tools | **Deployed** 2026-12-03 (migrations 0106–0112 applied; run 47210463939) |
-| — | Dashboard revamp (2026-12-26): every page redone (`docs/REVAMP_V3.md`), plus Workflows (`docs/WORKFLOWS.md`) | **Deployed** 2026-12-26 (migration 0114 applied, run 52011698892); the Workflows canvas followed the same day (run 52015316266); the Verification canvas in run 52024454580; the Welcome canvas in run 52027511845; the landing page and plan fixes in run 52045817086 |
-| — | Security review (2026-11-23): who can reach each page, action and route, and whether plans can be skipped | **Done**: no gaps found; a test now guards every entry point (not deployed: test only) |
+| Phase | What                                                                                                                                                                    | State                                                                                                                                                                                                                                                                  |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0     | This roadmap                                                                                                                                                            | **Done**                                                                                                                                                                                                                                                               |
+| 1     | Plans foundation: one feature list, one entitlement check, owner bypass, comps, Plan page                                                                               | **Done**: migration 0022 and the staff row are in production; code not deployed yet                                                                                                                                                                                    |
+| 2     | Stripe in test mode: Checkout, customer portal, webhook, then live keys                                                                                                 | **Code done and tested in test mode** (2026-11-14); live keys and migration 0051 in production wait on the owner (`docs/pricing.md`)                                                                                                                                   |
+| 3     | Shared card editor (field editor + live preview + Pro-locked styling)                                                                                                   | **Done** (not deployed)                                                                                                                                                                                                                                                |
+| 4     | Role menus (first module on the card editor)                                                                                                                            | **Code done**, not deployed: needs migration 0023                                                                                                                                                                                                                      |
+| 5     | Bot profile per server (name, avatar, banner, bio, card colors)                                                                                                         | **Code done** (not deployed); card color and footer defaults moved to later                                                                                                                                                                                            |
+| 6     | Welcome (messages, leave messages, roles on join)                                                                                                                       | **Code done**, not deployed: needs migration 0024                                                                                                                                                                                                                      |
+| 7     | Tickets / modmail                                                                                                                                                       | **Code done**, not deployed: needs migration 0026 and the Message Content intent                                                                                                                                                                                       |
+| 8     | Message builder (post now or on a schedule)                                                                                                                             | **Code done**, not deployed: needs migration 0025                                                                                                                                                                                                                      |
+| 9     | Custom rank cards with character details                                                                                                                                | **Code done**, not deployed: needs migration 0028                                                                                                                                                                                                                      |
+| 10    | Stream and video alerts (Twitch, YouTube, Kick)                                                                                                                         | **Code done**, not deployed: needs migration 0029; Twitch needs the owner's keys; Kick later                                                                                                                                                                           |
+| 11    | Giveaways and starboard                                                                                                                                                 | **Code done**, not deployed: needs migrations 0030 and 0031                                                                                                                                                                                                            |
+| —     | Depth for current modules (backlog below), slotted between phases                                                                                                       | Not started                                                                                                                                                                                                                                                            |
+| —     | Final polish (2026-11-23): critique fixes, Pro yearly $89.99, selling points, drafts that build up until applied, bulk actions                                          | **Deployed** 2026-11-23 (migration 0089 applied); the owner swaps the Stripe yearly price (`docs/RELEASE.md`)                                                                                                                                                          |
+| —     | Ticket inbox and analytics (2026-11-28): inbox, hold, dashboard replies, ratings, analytics                                                                             | **Deployed** 2026-11-28 (migration 0104 applied); the owner updates the Guild Install permissions to `1547114508022`                                                                                                                                                   |
+| —     | Vote rewards (2026-11-28): /vote, Top.gg and DBL webhooks, coins per vote, 10 AI supplies a vote (100 a month a server), opt-in reminders, server count                 | **Deployed** 2026-11-29 (migration 0105 applied); the list keys come after the listings                                                                                                                                                                                |
+| S1–S6 | Staff support tools (2026-12-02): error log with reference codes, server and user lookup, system health, kill switches, banner, alerts, blocklist, notes, privacy tools | **Deployed** 2026-12-03 (migrations 0106–0112 applied; run 47210463939)                                                                                                                                                                                                |
+| —     | Dashboard revamp (2026-12-26): every page redone (`docs/REVAMP_V3.md`), plus Workflows (`docs/WORKFLOWS.md`)                                                            | **Deployed** 2026-12-26 (migration 0114 applied, run 52011698892); the Workflows canvas followed the same day (run 52015316266); the Verification canvas in run 52024454580; the Welcome canvas in run 52027511845; the landing page and plan fixes in run 52045817086 |
+| —     | Security review (2026-11-23): who can reach each page, action and route, and whether plans can be skipped                                                               | **Done**: no gaps found; a test now guards every entry point (not deployed: test only)                                                                                                                                                                                 |
 
 ## How plans work
 
@@ -386,23 +386,23 @@ member (the owner bypass) gets Pro limits everywhere.
 
 ### Free vs Pro, feature by feature (draft: tune before Stripe goes live)
 
-| Feature | Free | Pro |
-|---|---|---|
-| Bot profile per server | Nickname | Avatar, banner and bio in this server; accent color on every card; footer without "Garrison" |
-| Role menus | 3 menus, buttons or dropdown, template editor with live preview | Unlimited menus, accent color, images and banners, custom emoji, max picks, required roles, temporary roles |
-| Welcome | Text welcome and leave messages, 1 role on join | Image welcome cards, colors, DM welcome, roles on join by condition |
-| Tickets / modmail | 1 panel, 3 categories, claim, close, transcripts kept 30 days | Many panels, forms before opening, auto-assign, transcripts 365 days, branding, ticket stats |
-| Message builder | Post cards with the standard look, 3 scheduled | Colors, images, link buttons, repeating schedules, 50 scheduled |
-| Stream and video alerts | 3 feeds | 25 feeds, custom message and color |
-| Giveaways and starboard | Basic giveaways, starboard | Entry requirements (role, level), bonus entries, custom look |
-| Ranks | XP, levels, rewards, default rank card, voice XP | Custom rank cards (background, colors, character details), XP boosts by role or channel, seasons |
-| Rally | 3 templates (exists) | 25 templates, notify a role (exists), custom card color |
-| Ops | 25 scheduled raids, calendar view, calendar feed, web signup | Attendance history and reliability, custom card color, more raids |
-| Watch (safety) | Everything: cases, undo, escalation, automod, mod notes, appeals, temporary bans | Bigger automod word lists and per-channel rules, appeal form branding |
-| Gatehouse (safety) | Everything: anti-raid, anti-nuke, verification, web captcha, alt warnings, 1 manual backup | Scheduled backups, 30 backups kept |
-| Ledger | 30 days, invite tracking, voice and nickname events | Up to 365 days, CSV export |
-| Barracks | Link accounts, roster | Roles that follow game stats |
-| Quartermaster | 3 plans a day | 15 plans a day, server templates |
+| Feature                 | Free                                                                                       | Pro                                                                                                         |
+| ----------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| Bot profile per server  | Nickname                                                                                   | Avatar, banner and bio in this server; accent color on every card; footer without "Garrison"                |
+| Role menus              | 3 menus, buttons or dropdown, template editor with live preview                            | Unlimited menus, accent color, images and banners, custom emoji, max picks, required roles, temporary roles |
+| Welcome                 | Text welcome and leave messages, 1 role on join                                            | Image welcome cards, colors, DM welcome, roles on join by condition                                         |
+| Tickets / modmail       | 1 panel, 3 categories, claim, close, transcripts kept 30 days                              | Many panels, forms before opening, auto-assign, transcripts 365 days, branding, ticket stats                |
+| Message builder         | Post cards with the standard look, 3 scheduled                                             | Colors, images, link buttons, repeating schedules, 50 scheduled                                             |
+| Stream and video alerts | 3 feeds                                                                                    | 25 feeds, custom message and color                                                                          |
+| Giveaways and starboard | Basic giveaways, starboard                                                                 | Entry requirements (role, level), bonus entries, custom look                                                |
+| Ranks                   | XP, levels, rewards, default rank card, voice XP                                           | Custom rank cards (background, colors, character details), XP boosts by role or channel, seasons            |
+| Rally                   | 3 templates (exists)                                                                       | 25 templates, notify a role (exists), custom card color                                                     |
+| Ops                     | 25 scheduled raids, calendar view, calendar feed, web signup                               | Attendance history and reliability, custom card color, more raids                                           |
+| Watch (safety)          | Everything: cases, undo, escalation, automod, mod notes, appeals, temporary bans           | Bigger automod word lists and per-channel rules, appeal form branding                                       |
+| Gatehouse (safety)      | Everything: anti-raid, anti-nuke, verification, web captcha, alt warnings, 1 manual backup | Scheduled backups, 30 backups kept                                                                          |
+| Ledger                  | 30 days, invite tracking, voice and nickname events                                        | Up to 365 days, CSV export                                                                                  |
+| Barracks                | Link accounts, roster                                                                      | Roles that follow game stats                                                                                |
+| Quartermaster           | 3 plans a day                                                                              | 15 plans a day, server templates                                                                            |
 
 **Custom rank cards (Pro).** Players fill in character details on their own card: in-game
 name, class or main, server/realm, a short bio, and anything linked in Barracks (OSRS
@@ -463,113 +463,113 @@ needs a sign-in from the last 12 hours. No message content is shown anywhere (no
 transcripts, no message text): settings, metadata and logs only.
 
 - [x] **S1. Error log with reference codes.** `error_events` (30 days, pruned by
-      `operations_prune()`): source (bot, web), level, message, fingerprint, context
-      (command, button, sweep step or page), server, user, redacted detail, release, code.
-      The bot's logger keeps every warning and error that carries a server, user or command
-      (rate-limited per fingerprint) and writes them in batches; a failed command tells the
-      member "Ref `K7QX2M`". The dashboard records server errors with Next's digest (already
-      shown on the error card as "Reference"). `/staff/errors`: grouped by fingerprint with
-      counts and filters; `/staff/errors/[code]` for one. Done 2026-12-02 (migration 0106;
-      not deployed). Failed dashboard requests also carry a reference in their message.
-      "New since the last release" moved to S4, which records releases.
+  `operations_prune()`): source (bot, web), level, message, fingerprint, context
+  (command, button, sweep step or page), server, user, redacted detail, release, code.
+  The bot's logger keeps every warning and error that carries a server, user or command
+  (rate-limited per fingerprint) and writes them in batches; a failed command tells the
+  member "Ref `K7QX2M`". The dashboard records server errors with Next's digest (already
+  shown on the error card as "Reference"). `/staff/errors`: grouped by fingerprint with
+  counts and filters; `/staff/errors/[code]` for one. Done 2026-12-02 (migration 0106;
+  not deployed). Failed dashboard requests also carry a reference in their message.
+  "New since the last release" moved to S4, which records releases.
 - [x] **S2. Server lookup.** Staff layout with tabs (Overview, Errors, System, Controls,
-      Audit) and one search box (server ID or name, user ID, error code).
-      `/staff/servers/[id]`: in the server or not, joined and left, plan and where it came
-      from, the latest health check (failing first), modules on, a **live Discord check**
-      (the bot's permissions and top role now, asked of Discord), recent settings changes
-      with **Undo**, dashboard requests with **Retry** and **Cancel**, recent errors, AI usage,
-      backups with **Restore**, **Re-run health check**. Done 2026-12-02 (migration 0107; not
-      deployed): `/staff/find`, `/staff/servers/[id]`, `/staff/audit`, `staff_audit`, request
-      kind `staff_health` (the bot checks `platform_staff`), `staff_cancel_action()`. Backups
-      are listed but **not restorable by staff**: a restore recreates roles and channels and
-      stays owner-only, as on the dashboard. Retry sends the request again as its requester
-      (the bot re-checks their access). Tabs: Overview, Errors, Audit (more as phases land).
+  Audit) and one search box (server ID or name, user ID, error code).
+  `/staff/servers/[id]`: in the server or not, joined and left, plan and where it came
+  from, the latest health check (failing first), modules on, a **live Discord check**
+  (the bot's permissions and top role now, asked of Discord), recent settings changes
+  with **Undo**, dashboard requests with **Retry** and **Cancel**, recent errors, AI usage,
+  backups with **Restore**, **Re-run health check**. Done 2026-12-02 (migration 0107; not
+  deployed): `/staff/find`, `/staff/servers/[id]`, `/staff/audit`, `staff_audit`, request
+  kind `staff_health` (the bot checks `platform_staff`), `staff_cancel_action()`. Backups
+  are listed but **not restorable by staff**: a restore recreates roles and channels and
+  stays owner-only, as on the dashboard. Retry sends the request again as its requester
+  (the bot re-checks their access). Tabs: Overview, Errors, Audit (more as phases land).
 - [x] **S3. Users, billing and entitlements.** `/staff/users/[id]`: dashboard sign-ins, linked
-      accounts, votes, Agency plans, servers they acted on. On the server page: plan timeline,
-      link to the Stripe customer, the plan's limits next to what the server uses, **Give AI
+  accounts, votes, Agency plans, servers they acted on. On the server page: plan timeline,
+  link to the Stripe customer, the plan's limits next to what the server uses, **Give AI
       supplies** (`staff_grant_supplies()`), and the top AI spenders this month on Overview.
-      Done 2026-12-02 (migration 0108; not deployed). There is no per-server log of plan
-      changes in the database (Stripe keeps the subscription history), so the server page shows
-      the current plan, the Stripe customer link and every supply grant (packs, votes, staff
-      gifts) instead of a timeline. Limits are shown for every feature; usage only for the AI
-      assistant (pool and packs left). Staff gifts: 1 to 1,000 supplies, 30 days, why kept in
-      the audit.
+  Done 2026-12-02 (migration 0108; not deployed). There is no per-server log of plan
+  changes in the database (Stripe keeps the subscription history), so the server page shows
+  the current plan, the Stripe customer link and every supply grant (packs, votes, staff
+  gifts) instead of a timeline. Limits are shown for every feature; usage only for the AI
+  assistant (pool and packs left). Staff gifts: 1 to 1,000 supplies, 30 days, why kept in
+  the audit.
 - [x] **S4. System health.** `job_runs` (every sweep step: last run, last success, last
-      error, duration; overdue when not run in 3× its period), `webhook_health` (Stripe,
-      Twitch, Top.gg, DBL: last success, last failure, failures in a row), `releases` (each
-      bot and dashboard version as it starts). `/staff/system`: heartbeat, response times,
-      waiting dashboard requests, errors per hour against releases, jobs, webhooks.
-      Done 2026-12-02 (migration 0109; not deployed). The deploy fills `GARRISON_RELEASE` with
-      the commit (scripts/cf-config.mjs) for both Workers; the bot records its version at start,
-      the dashboard when staff next open a page. The error log marks problems first seen after
-      the newest version "New". Webhook "bad" includes refused signatures and "not set up".
+  error, duration; overdue when not run in 3× its period), `webhook_health` (Stripe,
+  Twitch, Top.gg, DBL: last success, last failure, failures in a row), `releases` (each
+  bot and dashboard version as it starts). `/staff/system`: heartbeat, response times,
+  waiting dashboard requests, errors per hour against releases, jobs, webhooks.
+  Done 2026-12-02 (migration 0109; not deployed). The deploy fills `GARRISON_RELEASE` with
+  the commit (scripts/cf-config.mjs) for both Workers; the bot records its version at start,
+  the dashboard when staff next open a page. The error log marks problems first seen after
+  the newest version "New". Webhook "bad" includes refused signatures and "not set up".
 - [x] **S5. Controls.** `platform_switches`: pause an area (AI assistant, economy, tickets,
-      giveaways, alerts, voice rooms, LFG and raids, ranks, verification, everything) for all
-      servers or one; the bot answers paused commands, buttons and dashboard requests with a
-      polite "paused" line and skips that area's sweeps. `platform_notice`: one banner on the
-      dashboard and `/status`. `platform_blocks`: servers or users the bot refuses (it leaves a
-      blocked server and ignores a blocked user), plus **Leave this server**. Alerts to the
-      owner's Discord webhook (`STAFF_ALERT_WEBHOOK_URL`): error spike, dashboard requests
-      waiting, a job overdue, a webhook failing (from the bot), and the bot not answering
-      (from the Cloudflare Worker's minute cron).
-      Done 2026-12-02 (migration 0110; not deployed): `/staff/controls`, switch areas in
-      `packages/db/src/staff.ts` (moderation and safety are never pausable), banner on every
-      page, blocks (the bot leaves a blocked server and refuses a blocked person; the dashboard
-      itself doesn't refuse them yet), **Leave this server** (type its name), and alerts. Owner
-      step: the `STAFF_ALERT_WEBHOOK_URL` secret (`docs/KEYS.md` section 8).
+  giveaways, alerts, voice rooms, LFG and raids, ranks, verification, everything) for all
+  servers or one; the bot answers paused commands, buttons and dashboard requests with a
+  polite "paused" line and skips that area's sweeps. `platform_notice`: one banner on the
+  dashboard and `/status`. `platform_blocks`: servers or users the bot refuses (it leaves a
+  blocked server and ignores a blocked user), plus **Leave this server**. Alerts to the
+  owner's Discord webhook (`STAFF_ALERT_WEBHOOK_URL`): error spike, dashboard requests
+  waiting, a job overdue, a webhook failing (from the bot), and the bot not answering
+  (from the Cloudflare Worker's minute cron).
+  Done 2026-12-02 (migration 0110; not deployed): `/staff/controls`, switch areas in
+  `packages/db/src/staff.ts` (moderation and safety are never pausable), banner on every
+  page, blocks (the bot leaves a blocked server and refuses a blocked person; the dashboard
+  itself doesn't refuse them yet), **Leave this server** (type its name), and alerts. Owner
+  step: the `STAFF_ALERT_WEBHOOK_URL` secret (`docs/KEYS.md` section 8).
 - [x] **S6. Support workflow and privacy.** Staff notes on a server or user, saved replies
-      (each with its help page), **Download a user's data** (the same file as Download your
-      data), **Erase a user's data** and **Erase a server's data** (typed confirmation), the
-      12-hour sign-in rule for writes, and one line in the Privacy page: Garrison staff can see
-      a server's settings and logs to help with a problem, never message content.
-      Done 2026-12-02 (migration 0111; not deployed): `staff_notes` (never edited),
-      `staff_replies` with five starters on `/staff/replies`, Download and Erase on the person
-      page (the same export and erase as the Account page), Erase on the server page once
-      Garrison left (`staff_erase_guild()`: everything keyed by the server except payment and
-      AI cost records, which stay with a tombstone row named "Erased server"; refused while a
-      Stripe subscription is active), the 12-hour sign-in rule in `staffActor` with a note on
-      every staff page, and the Privacy page line (updated December 2, 2026).
+  (each with its help page), **Download a user's data** (the same file as Download your
+  data), **Erase a user's data** and **Erase a server's data** (typed confirmation), the
+  12-hour sign-in rule for writes, and one line in the Privacy page: Garrison staff can see
+  a server's settings and logs to help with a problem, never message content.
+  Done 2026-12-02 (migration 0111; not deployed): `staff_notes` (never edited),
+  `staff_replies` with five starters on `/staff/replies`, Download and Erase on the person
+  page (the same export and erase as the Account page), Erase on the server page once
+  Garrison left (`staff_erase_guild()`: everything keyed by the server except payment and
+  AI cost records, which stay with a tombstone row named "Erased server"; refused while a
+  Stripe subscription is active), the 12-hour sign-in rule in `staffActor` with a note on
+  every staff page, and the Privacy page line (updated December 2, 2026).
 
 ### Phase 1: plans foundation
 
 - [x] `packages/db/src/plans.ts`: the feature list (Free value, Pro value, description) and
-      `entitlements()`. Rally's `PLAN_LIMITS` is now derived from it (callers unchanged).
+  `entitlements()`. Rally's `PLAN_LIMITS` is now derived from it (callers unchanged).
 - [x] Test (`plans.test.ts`): Free never exceeds Pro, Rally stays in step, staff get Pro.
-      Keys used in code are checked by TypeScript (`FeatureKey`).
+  Keys used in code are checked by TypeScript (`FeatureKey`).
 - [x] Staff and comps in the database (migration `0022_plans_comps`): `platform_staff`,
-      `guild_plans.source` (`stripe` | `comp`), `granted_by`, `note`, and
-      `plan_set_comp(actor, guild, comp, why)`. Repo: `isStaff`, `setComp`, `getPlanDetails`,
-      `listServerPlans` in `packages/db/src/repo/plans.ts`, tested against RLS.
-      (Replaced the earlier env-secret idea: a personal bypass can't apply to things the
-      bot does later with nobody acting, so the bypass is server-level.)
+  `guild_plans.source` (`stripe` | `comp`), `granted_by`, `note`, and
+  `plan_set_comp(actor, guild, comp, why)`. Repo: `isStaff`, `setComp`, `getPlanDetails`,
+  `listServerPlans` in `packages/db/src/repo/plans.ts`, tested against RLS.
+  (Replaced the earlier env-secret idea: a personal bypass can't apply to things the
+  bot does later with nobody acting, so the bypass is server-level.)
 - [x] Apply migration `0022_plans_comps` to production and add the owner's row to
-      `platform_staff` (done by the owner, checked 2026-11-11).
+  `platform_staff` (done by the owner, checked 2026-11-11).
 - [x] Dashboard **Plan** page per server (`/servers/:id/plan`, in the nav after Settings):
-      current plan, the Free vs Pro table from `FEATURES`, and for staff a "Give this server
-      Pro for free" / "Put back on Free" form (`plan/actions.ts`, re-checks access and staff).
-      Checked in the local preview at desktop and phone width (no sideways scroll).
+  current plan, the Free vs Pro table from `FEATURES`, and for staff a "Give this server
+  Pro for free" / "Put back on Free" form (`plan/actions.ts`, re-checks access and staff).
+  Checked in the local preview at desktop and phone width (no sideways scroll).
 - [x] Staff page (`/staff`, 404 for everyone else): every server's plan with paid/free-Pro
-      counts, and Give Pro free / Put back on Free per server. Staff see a link to it on the
-      server picker. Checked in the local preview.
+  counts, and Give Pro free / Put back on Free per server. Staff see a link to it on the
+  server picker. Checked in the local preview.
 
 ### Phase 3: shared card editor
 
 - [x] Dashboard component (`apps/web/components/cards/`): `CardEditor` edits title, text
-      blocks and dividers (reorder, remove), accent color, thumbnail, banner image and
-      footer; `CardPreview` draws it like Discord (dark theme, accent bar, heading, Discord
-      markdown, mentions by name, image, the module's buttons or dropdown, footer). Styles in
-      `app/cards.css`. Side by side with a sticky preview on desktop, preview first on phones.
+  blocks and dividers (reorder, remove), accent color, thumbnail, banner image and
+  footer; `CardPreview` draws it like Discord (dark theme, accent bar, heading, Discord
+  markdown, mentions by name, image, the module's buttons or dropdown, footer). Styles in
+  `app/cards.css`. Side by side with a sticky preview on desktop, preview first on phones.
 - [x] Pro-locked controls: Pro tag on Free, still usable so the preview shows the look;
-      `ProNotice` explains and offers "Use the standard look". Saving is refused on the server
-      (`lockedCardFields`); values already saved survive a downgrade, and the bot draws the
-      standard look meanwhile (`cardForPlan`). Plan keys: `cards.accent`, `cards.images`,
-      `cards.footer`.
+  `ProNotice` explains and offers "Use the standard look". Saving is refused on the server
+  (`lockedCardFields`); values already saved survive a downgrade, and the bot draws the
+  standard look meanwhile (`cardForPlan`). Plan keys: `cards.accent`, `cards.images`,
+  `cards.footer`.
 - [x] One saved shape: `CustomCard` in `packages/db/src/cards.ts` (browser-safe import
-      `@garrison/db/cards`), parsed by `parseCard` on both sides. The bot draws it with
-      `customCardMessage` in `lib/card.ts`. Decision: the bot's own system `Card` type stays in
-      the bot, because it holds discord.js button builders; designed cards are plain data.
+  `@garrison/db/cards`), parsed by `parseCard` on both sides. The bot draws it with
+  `customCardMessage` in `lib/card.ts`. Decision: the bot's own system `Card` type stays in
+  the bot, because it holds discord.js button builders; designed cards are plain data.
 - [x] Tests: `cards.test.ts`, bot `card.test.ts` (Pro and Free look), the preview's markdown
-      (`components/cards/markdown.test.tsx`, including that typed text can't become markup).
+  (`components/cards/markdown.test.tsx`, including that typed text can't become markup).
 - Limits: the dashboard's CSP only loads images from Discord's CDN, so other image links show
   a marked stand-in with the host in the preview (Discord itself loads them). Image upload
   (R2) would remove that; not planned yet.
@@ -577,51 +577,51 @@ transcripts, no message text): settings, metadata and logs only.
 ### Phase 4: role menus (module "Insignia", plain label "Role menus")
 
 - [x] Rules, shared by bot and dashboard (`packages/db/src/role-menus.ts`): a menu is a
-      `CustomCard` plus buttons (up to 15) or a dropdown (up to 25), one standard emoji per
-      role, "any number" or "just one" picks on Free; "up to N" picks and a needed role on Pro
-      (`roles.limits`). Free runs 3 menus, Pro 25 (`roles.menus`). Over the limit after a
-      downgrade, the last menus pause (saved, buttons answer "paused"); nothing is deleted.
-      Limits a Pro server set keep applying after a downgrade: access never loosens.
+  `CustomCard` plus buttons (up to 15) or a dropdown (up to 25), one standard emoji per
+  role, "any number" or "just one" picks on Free; "up to N" picks and a needed role on Pro
+  (`roles.limits`). Free runs 3 menus, Pro 25 (`roles.menus`). Over the limit after a
+  downgrade, the last menus pause (saved, buttons answer "paused"); nothing is deleted.
+  Limits a Pro server set keep applying after a downgrade: access never loosens.
 - [x] Storage (migration `0023_role_menus`): `role_menu_settings` (the menu list, edited by
-      the dashboard with Settings history and undo, read by the bot) and `role_menu_posts`
-      (where each menu is posted, written only by the bot). New request kind
-      `post_role_menu`. Tested under each role's grants.
+  the dashboard with Settings history and undo, read by the bot) and `role_menu_posts`
+  (where each menu is posted, written only by the bot). New request kind
+  `post_role_menu`. Tested under each role's grants.
 - [x] Bot (`apps/bot/src/modules/roles/`): posts or updates the menu (posting elsewhere
-      moves it and deletes the old message), buttons toggle a role, the dropdown sets the
-      member's roles from that menu, "just one" swaps. Every click is checked against the
-      menu as saved now; a role is never handed out if it's @everyone, managed, has
-      moderation or admin powers, or sits above Garrison. Answers are private cards.
-      Dropdowns are routed through a new `SelectHandler` registry.
+  moves it and deletes the old message), buttons toggle a role, the dropdown sets the
+  member's roles from that menu, "just one" swaps. Every click is checked against the
+  menu as saved now; a role is never handed out if it's @everyone, managed, has
+  moderation or admin powers, or sits above Garrison. Answers are private cards.
+  Dropdowns are routed through a new `SelectHandler` registry.
 - [x] Dashboard (`/servers/:id/insignia`, nav "Insignia · Role menus"): starting points
-      (Notifications, Games, Name color, blank), the card editor plus roles, picks and who
-      can use it, the live preview with the real buttons or dropdown, Save (blocked in the
-      browser when the server would refuse, so edits are never lost), Post/Update/Move in a
-      channel (only the saved menu, never unsaved edits), Remove (undoable). Roles a menu
-      can't give are left out of the picker; roles above Garrison are marked with how to fix.
-      Search, Overview links, Settings history ("Role menus: Added Games") and the Settings
-      map know about it.
+  (Notifications, Games, Name color, blank), the card editor plus roles, picks and who
+  can use it, the live preview with the real buttons or dropdown, Save (blocked in the
+  browser when the server would refuse, so edits are never lost), Post/Update/Move in a
+  channel (only the saved menu, never unsaved edits), Remove (undoable). Roles a menu
+  can't give are left out of the picker; roles above Garrison are marked with how to fix.
+  Search, Overview links, Settings history ("Role menus: Added Games") and the Settings
+  map know about it.
 - [x] Checked in the local preview (desktop, phone, light theme; no sideways scroll):
-      add, edit, Pro refusal and undo, save, queue a post, history. Not checked: the bot
-      posting and answering clicks against real Discord.
+  add, edit, Pro refusal and undo, save, queue a post, history. Not checked: the bot
+  posting and answering clicks against real Discord.
 - Later: server (custom) emoji on Pro, temporary roles on Pro, button colors, the landing
   page still says "Eight modules" (Insignia makes nine; copy change for the owner to approve).
 
 ### Phase 5: bot profile per server
 
 - [x] Checked Discord's docs: `PATCH /guilds/{id}/members/@me` takes `nick`, `avatar`,
-      `banner` (base64 data URIs) and `bio`. Nickname needs Change Nickname, now in the invite
-      and `/health` (Profile row).
+  `banner` (base64 data URIs) and `bio`. Nickname needs Change Nickname, now in the invite
+  and `/health` (Profile row).
 - [x] Rules (`packages/db/src/profile.ts`, browser-safe): nickname on Free; avatar, banner and
-      bio on Pro (`profile.identity`); putting any part back to Garrison's own is always
-      allowed. Images are PNG, JPEG or GIF data URIs up to 400 KB, resized in the browser
-      (avatar 256 px square, banner 960 × 384).
+  bio on Pro (`profile.identity`); putting any part back to Garrison's own is always
+  allowed. Images are PNG, JPEG or GIF data URIs up to 400 KB, resized in the browser
+  (avatar 256 px square, banner 960 × 384).
 - [x] Request kind `bot_profile` (added to migration 0023, so there's still one migration
-      to apply). Only the fields that changed are sent; the bot checks the plan again and
-      applies them. Request lists leave image data out of what pages load.
+  to apply). Only the fields that changed are sent; the bot checks the plan again and
+  applies them. Request lists leave image data out of what pages load.
 - [x] Dashboard: Settings → "Garrison in this server", with a live Discord profile card
-      (banner, avatar, name, App tag, bio). Discord doesn't share a member's bio, so the bio
-      field says it replaces what's there. Checked in the local preview (Free refusal, a
-      nickname-only request queued, phone width).
+  (banner, avatar, name, App tag, bio). Discord doesn't share a member's bio, so the bio
+  field says it replaces what's there. Checked in the local preview (Free refusal, a
+  nickname-only request queued, phone width).
 - No settings history for the profile: Discord holds it, and undo is "Garrison's own" per
   part. Image data stays in that request's row; prune old image payloads later.
 - Later: server-wide card accent color and footer defaults (they must never recolour
@@ -630,137 +630,137 @@ transcripts, no message text): settings, metadata and logs only.
 ### Phase 6: welcome (module "Herald", plain label "Welcome")
 
 - [x] Rules (`packages/db/src/welcome.ts`, browser-safe): a welcome card in a channel, a leave
-      card, a welcome DM (Pro, `welcome.dm`), and roles on join (1 on Free, 5 on Pro,
-      `welcome.roles`). Placeholders `{user}` (mentions them; the only ping a welcome makes),
-      `{name}`, `{server}`, `{count}`; on the leave card `{user}` becomes their name. Saved Pro
-      values survive a downgrade and pause.
+  card, a welcome DM (Pro, `welcome.dm`), and roles on join (1 on Free, 5 on Pro,
+  `welcome.roles`). Placeholders `{user}` (mentions them; the only ping a welcome makes),
+  `{name}`, `{server}`, `{count}`; on the leave card `{user}` becomes their name. Saved Pro
+  values survive a downgrade and pause.
 - [x] Storage: migration `0024_welcome`, `welcome_settings` (one row, per-field Settings
-      history and undo; the bot only reads).
+  history and undo; the bot only reads).
 - [x] Bot (`apps/bot/src/modules/welcome/`): runs after Gatehouse has judged the join; nothing
-      is posted or given during a raid or an active lockdown; at most 10 cards a minute per
-      server; roles on join skip anything @everyone, managed, powerful or above Garrison;
-      closed DMs are skipped quietly; bots are ignored.
+  is posted or given during a raid or an active lockdown; at most 10 cards a minute per
+  server; roles on join skip anything @everyone, managed, powerful or above Garrison;
+  closed DMs are skipped quietly; bots are ignored.
 - [x] Dashboard (`/servers/:id/herald`, nav "Herald · Welcome"): welcome card, roles on join,
-      leave card and welcome DM, each a panel with the card editor and a preview filled as if
-      you had just joined. Settings history reads "Roles on join: none → @Raiders". Checked
-      in the local preview (save, Pro refusal of the DM, roles, phone width).
+  leave card and welcome DM, each a panel with the card editor and a preview filled as if
+  you had just joined. Settings history reads "Roles on join: none → @Raiders". Checked
+  in the local preview (save, Pro refusal of the DM, roles, phone width).
 - Later: image welcome cards with the member's avatar (needs rendering), roles on join by
   condition (Pro), and checking real joins against a live server after deploy.
 
 ### Phase 7: tickets (module "Parley", plain label "Tickets")
 
 - [x] Decision (owner, 2026-11-12): store message content. Garrison now requests the Message
-      Content intent (preflight fails without it). Message text is stored only in ticket
-      transcripts so far; the landing page, README and SECURITY.md say so.
+  Content intent (preflight fails without it). Message text is stored only in ticket
+  transcripts so far; the landing page, README and SECURITY.md say so.
 - [x] Rules (`packages/db/src/tickets.ts`, browser-safe): a panel is a `CustomCard` plus topics
-      (one button each). Free: 1 panel, 3 topics (`tickets.panels`, `tickets.topics`); Pro: 10
-      of 10, a form of up to 5 questions before a ticket opens (`tickets.forms`), auto-assign
-      (`tickets.autoAssign`), stats (`tickets.stats`). Transcripts kept 30 or 365 days after
-      closing (`tickets.historyDays`). Saved Pro values pause on Free; nothing is deleted.
+  (one button each). Free: 1 panel, 3 topics (`tickets.panels`, `tickets.topics`); Pro: 10
+  of 10, a form of up to 5 questions before a ticket opens (`tickets.forms`), auto-assign
+  (`tickets.autoAssign`), stats (`tickets.stats`). Transcripts kept 30 or 365 days after
+  closing (`tickets.historyDays`). Saved Pro values pause on Free; nothing is deleted.
 - [x] Storage (migration `0026_tickets`): `ticket_settings` (one row, Settings history and
-      undo), `ticket_panel_posts`, `tickets` (numbered per server, never reused),
-      `ticket_messages` (the transcript, with edits and deletions marked) and `ticket_notes`
-      (dashboard only). The bot can delete a ticket only once its expiry has passed, and the
-      transcript and notes go with it. Tested under each role's grants.
+  undo), `ticket_panel_posts`, `tickets` (numbered per server, never reused),
+  `ticket_messages` (the transcript, with edits and deletions marked) and `ticket_notes`
+  (dashboard only). The bot can delete a ticket only once its expiry has passed, and the
+  transcript and notes go with it. Tested under each role's grants.
 - [x] Bot (`apps/bot/src/modules/tickets/`): a press opens `ticket-0042` under the chosen
-      category, visible to the member, the staff roles and Garrison only; the opening card
-      pings the member (and the staff roles if wanted); Claim and Close buttons; `/ticket close
+  category, visible to the member, the staff roles and Garrison only; the opening card
+  pings the member (and the staff roles if wanted); Claim and Close buttons; `/ticket close
       | claim | add | remove`. Every press is checked against the setup as saved now. Closing
-      sets the expiry from the plan, posts a summary to the log channel, and deletes the
-      channel 10 s later (the sweep retries if a restart got in the way). A ticket channel
-      deleted by hand closes its ticket.
+  sets the expiry from the plan, posts a summary to the log channel, and deletes the
+  channel 10 s later (the sweep retries if a restart got in the way). A ticket channel
+  deleted by hand closes its ticket.
 - [x] Dashboard (`/servers/:id/parley`, nav "Parley · Tickets"): the queue (waiting on staff,
-      waiting on the member, unclaimed, closed, all), search by number, member or transcript
-      text, Pro stats (opened, closed, median first reply), who handles tickets, and panels on
-      the card editor with Post/Update/Move. Each ticket's page has the transcript, the form
-      answers, staff notes, and Claim and Close. Checked in the local preview (desktop and
-      phone, no sideways scroll): add, Pro refusal of a form and undo, save, setup, queue a
-      post, add a note, queue a claim.
+  waiting on the member, unclaimed, closed, all), search by number, member or transcript
+  text, Pro stats (opened, closed, median first reply), who handles tickets, and panels on
+  the card editor with Post/Update/Move. Each ticket's page has the transcript, the form
+  answers, staff notes, and Claim and Close. Checked in the local preview (desktop and
+  phone, no sideways scroll): add, Pro refusal of a form and undo, save, setup, queue a
+  post, add a note, queue a claim.
 - Later: modmail (opening a ticket by DMing Garrison), reopening a closed ticket, transcripts
   as a downloadable file, ticket search in the top search box.
 
 ### Phase 9: rank cards
 
 - [x] Decision (owner, 2026-11-12): add an image-rendering library. `@napi-rs/canvas` (prebuilt,
-      including Alpine/musl) plus the brand fonts from `@expo-google-fonts/*` (TTF files; the
-      container has no fonts).
+  including Alpine/musl) plus the brand fonts from `@expo-google-fonts/*` (TTF files; the
+  container has no fonts).
 - [x] Rules (`packages/db/src/rank-cards.ts`, browser-safe): the standard card is free; Pro
-      (`ranks.cards`) picks a background (6 presets, or an image on Discord's CDN), an accent
-      color, up to 4 details members fill in, and shared game accounts. Saved Pro looks pause on
-      Free. Stored in `ranks_settings.card` (Settings history and undo); members' answers in
-      `rank_profiles` (migration `0028_rank_cards`), written by the bot only.
+  (`ranks.cards`) picks a background (6 presets, or an image on Discord's CDN), an accent
+  color, up to 4 details members fill in, and shared game accounts. Saved Pro looks pause on
+  Free. Stored in `ranks_settings.card` (Settings history and undo); members' answers in
+  `rank_profiles` (migration `0028_rank_cards`), written by the bot only.
 - [x] Bot: `/rank` posts the card as a PNG (`modules/ranks/render.ts`), falling back to the
-      text card if drawing fails; images only from Discord's CDN, capped at 4 MB and 5 s; cards
-      cached (200) by everything drawn on them. `/rankcard` opens a form with the server's
-      details. Game accounts show only if the member shares them with this server's roster.
+  text card if drawing fails; images only from Discord's CDN, capped at 4 MB and 5 s; cards
+  cached (200) by everything drawn on them. `/rankcard` opens a form with the server's
+  details. Game accounts show only if the member shares them with this server's roster.
 - [x] Dashboard: Ranks → Rank card, with presets, image link, accent, details and a live
-      preview drawn to the image's proportions. Checked in the local preview (Free refusal,
-      Pro save, paused on Free, history, phone width) and the drawn PNGs by eye.
+  preview drawn to the image's proportions. Checked in the local preview (Free refusal,
+  Pro save, paused on Free, history, phone width) and the drawn PNGs by eye.
 - Later: members filling details on the dashboard, a season badge, uploading a background
   instead of pasting a Discord link.
 
 ### Phase 10: stream alerts (module "Beacon", plain label "Alerts")
 
 - [x] Rules (`packages/db/src/alerts.ts`, browser-safe): a feed watches a Twitch login or a
-      YouTube channel (ID or @handle, from a name or a link), posts in one channel and may ping
-      one role. Free 3 feeds (`alerts.feeds`), Pro 25 with your own message and color
-      (`alerts.custom`); extras pause on Free.
+  YouTube channel (ID or @handle, from a name or a link), posts in one channel and may ping
+  one role. Free 3 feeds (`alerts.feeds`), Pro 25 with your own message and color
+  (`alerts.custom`); extras pause on Free.
 - [x] Storage (migration `0029_alerts`): `alert_settings` (the list, Settings history and undo)
-      and `alert_state` (what the bot last saw and posted; the dashboard reads it for "Live now",
-      "Last alert", "Waiting for Garrison's Twitch keys", "Channel not found").
+  and `alert_state` (what the bot last saw and posted; the dashboard reads it for "Live now",
+  "Last alert", "Waiting for Garrison's Twitch keys", "Channel not found").
 - [x] Bot (`apps/bot/src/modules/alerts/`): Twitch Helix with a client-credentials token,
-      YouTube's public channel feed (no key; @handles resolved once from the channel page).
-      Each item is claimed with a conditional update before posting, so it's announced once;
-      a first check records without posting; videos older than a day aren't announced.
-      `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET` are optional secrets, passed through the
-      Cloudflare Worker and the deploy workflow; preflight says whether Twitch is on.
+  YouTube's public channel feed (no key; @handles resolved once from the channel page).
+  Each item is claimed with a conditional update before posting, so it's announced once;
+  a first check records without posting; videos older than a day aren't announced.
+  `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET` are optional secrets, passed through the
+  Cloudflare Worker and the deploy workflow; preflight says whether Twitch is on.
 - [x] Dashboard (`/servers/:id/beacon`, nav "Beacon · Alerts"): add a feed, edit where it posts,
-      the ping and (Pro) the message and color with a live preview, each feed's status.
-      Checked in the local preview (add from links, Pro refusal, statuses, phone width).
+  the ping and (Pro) the message and color with a live preview, each feed's status.
+  Checked in the local preview (add from links, Pro refusal, statuses, phone width).
 - Later: Kick (its public API needs an app review), YouTube live streams (needs the YouTube
   Data API key), a "send a test alert" button.
 
 ### Phase 11: giveaways (module "Spoils", plain label "Giveaways") and starboard
 
 - [x] Giveaway rules (`packages/db/src/giveaways.ts`): prize, 1 to 20 winners, set lengths from 30
-      minutes to 2 weeks. Free 2 running (`giveaways.running`), Pro 20 with entry rules, bonus
-      entries and color (`giveaways.rules`). Weighted draw without repeats, tested for fairness.
+  minutes to 2 weeks. Free 2 running (`giveaways.running`), Pro 20 with entry rules, bonus
+  entries and color (`giveaways.rules`). Weighted draw without repeats, tested for fairness.
 - [x] Storage (migration `0030_giveaways`): `giveaways` and `giveaway_entries`, written by the bot
-      only; the dashboard asks through `start_giveaway` and `giveaway_action` requests.
+  only; the dashboard asks through `start_giveaway` and `giveaway_action` requests.
 - [x] Bot (`apps/bot/src/modules/giveaways/`): posts the card, Enter and Leave (rules checked on
-      every press), the minute sweep draws what's due (claimed once) and keeps entry counts
-      current, Draw now / Cancel / Draw again from the dashboard.
+  every press), the minute sweep draws what's due (claimed once) and keeps entry counts
+  current, Draw now / Cancel / Draw again from the dashboard.
 - [x] Dashboard (`/servers/:id/spoils`, nav "Spoils · Giveaways"): start one (Pro rules shown
-      locked on Free), recent giveaways with entries, winners by name and their actions. Checked
-      in the local preview (the form, the queued request's payload, the list).
+  locked on Free), recent giveaways with entries, winners by name and their actions. Checked
+  in the local preview (the form, the queued request's payload, the list).
 - [x] Starboard (module "Honors", plain label "Starboard"): rules in
-      `packages/db/src/starboard.ts` (one emoji, 1 to 50 reactions, the author's own star off by
-      default, ignored channels, Pro color `starboard.look`); migration `0031_starboard`
-      (`starboard_settings` with history, `starboard_posts` with IDs and counts only, claimed
-      before reposting and released if the post fails); the bot listens to reactions (new
-      intent `GuildMessageReactions`, not privileged) and reposts with the text, first image and
-      a jump link, never pinging; age-restricted messages only go to an age-restricted board.
-      Dashboard `/servers/:id/honors`. Checked in the local preview (save, phone width).
+  `packages/db/src/starboard.ts` (one emoji, 1 to 50 reactions, the author's own star off by
+  default, ignored channels, Pro color `starboard.look`); migration `0031_starboard`
+  (`starboard_settings` with history, `starboard_posts` with IDs and counts only, claimed
+  before reposting and released if the post fails); the bot listens to reactions (new
+  intent `GuildMessageReactions`, not privileged) and reposts with the text, first image and
+  a jump link, never pinging; age-restricted messages only go to an age-restricted board.
+  Dashboard `/servers/:id/honors`. Checked in the local preview (save, phone width).
 - Later: custom server emoji for the starboard, a giveaway command in Discord, giveaways that
   repeat.
 
 ### Phase 8: message builder (module "Dispatch", plain label "Messages")
 
 - [x] Rules (`packages/db/src/messages.ts`, browser-safe): saved messages (up to 50) are a
-      card, up to 5 link buttons (Pro, `messages.extras`), a channel and a schedule: once,
-      daily or weekly (repeats are Pro). Free schedules 3, Pro 50 (`messages.scheduled`);
-      extra schedules pause after a downgrade, saved repeats and buttons pause too.
-      Times are wall-clock times in the server's time zone (Settings → Server), so weekly
-      sends keep their hour across daylight saving (tested). A send missed by over an hour
-      (bot offline) is skipped, not sent late.
+  card, up to 5 link buttons (Pro, `messages.extras`), a channel and a schedule: once,
+  daily or weekly (repeats are Pro). Free schedules 3, Pro 50 (`messages.scheduled`);
+  extra schedules pause after a downgrade, saved repeats and buttons pause too.
+  Times are wall-clock times in the server's time zone (Settings → Server), so weekly
+  sends keep their hour across daylight saving (tested). A send missed by over an hour
+  (bot offline) is skipped, not sent late.
 - [x] Storage: migration `0025_messages`: `message_settings` (the list, Settings history and
-      undo) and `message_sends` (written by the bot; each send is claimed before posting, so
-      nothing goes out twice). Request kind `post_message` for "Post now".
+  undo) and `message_sends` (written by the bot; each send is claimed before posting, so
+  nothing goes out twice). Request kind `post_message` for "Post now".
 - [x] Bot (`apps/bot/src/modules/dispatch/`): the minute sweep posts what's due; "Post now"
-      checks the requester can post in the channel.
+  checks the requester can post in the channel.
 - [x] Dashboard (`/servers/:id/dispatch`, nav "Dispatch · Messages"): starting points
-      (Announcement, Rules, Weekly reminder, blank), the card editor, link buttons, where and
-      when, next and last send, Post now. Checked in the local preview.
+  (Announcement, Rules, Weekly reminder, blank), the card editor, link buttons, where and
+  when, next and last send, Post now. Checked in the local preview.
 - Later: role pings on a scheduled message (needs a mention-safe design), editing a message
   already posted, a calendar of upcoming sends.
 
@@ -792,13 +792,13 @@ Later phases get their checklists when they start.
   forms), Suggestions. Candidates, best value first:
   [x] Voice rooms: an owner's control panel in the room's chat (Rename and Limit open a form;
   Lock, Hide, Hand over) · [x] Rally LFG: a "Find a group" panel, a button per template, the
-  form asking only what the template doesn't (when, note) · [ ] Reports: a "Report a problem"
+  form asking only what the template doesn't (when, note) · [] Reports: a "Report a problem"
   panel and a Report message app command, answers to the mod log as a card with Warn, Time out
-  and Dismiss · [ ] Birthdays: an "Add your birthday" panel (month from a list, day typed) ·
-  [ ] Tickets: topic forms on the shared question model (a line under each, short or paragraph,
+  and Dismiss · [] Birthdays: an "Add your birthday" panel (month from a list, day typed) ·
+  [] Tickets: topic forms on the shared question model (a line under each, short or paragraph,
   optional questions, answers as the ticket's first card) · [x] Economy: a shop panel, with a
   form for items staff fulfil ("which color?") that goes with the purchase · [x] Stream alerts:
-  "Add my stream" for members, staff approve on the dashboard · [ ] Barracks: "Link your
+  "Add my stream" for members, staff approve on the dashboard · [] Barracks: "Link your
   account" panel · [x] Giveaways: an optional entry question. The suggestions panel's pieces
   (PanelEditor, the questions rows, keepPanelLast) become shared ones with the second of these.
 
@@ -1728,11 +1728,11 @@ Decided (2026-11-12, owner):
   3. Then "The compiled grammar is too large": the plan left the grammar (`a15d45c`). The
      answer is reply, quick replies and plan_json; the plan's shape is in the cached
      instructions and checked on the way in, a bad one going back to the model once.
-  Also: up to 12 reorders and channels outside any category (`08b5a1f`); a 4xx from the AI
-  service now says what it said; messages say Bastion. Results in production: a Fast question
-  answered correctly in 8 s for 3 supplies; a Smart "clean up and reorder" drafted 6 orders
-  (categories, channels in four categories, roles) in 18 s for 74 supplies. Not applied.
-  Deployed bot-only runs #58 to #60.
+     Also: up to 12 reorders and channels outside any category (`08b5a1f`); a 4xx from the AI
+     service now says what it said; messages say Bastion. Results in production: a Fast question
+     answered correctly in 8 s for 3 supplies; a Smart "clean up and reorder" drafted 6 orders
+     (categories, channels in four categories, roles) in 18 s for 74 supplies. Not applied.
+     Deployed bot-only runs #58 to #60.
 - 2026-11-20: Pricing re-check for a 50%+ margin on both models (docs/pricing.md). A supply is
   $0.001 of AI on Fast or Smart alike, so a pool's worst case doesn't depend on the model; Smart
   just uses it 20 to 25 times faster (45 to 75 supplies a message against 2 to 3). Yearly plans

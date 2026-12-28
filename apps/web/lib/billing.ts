@@ -156,19 +156,75 @@ export async function verifyEvent(body: string, signature: string | null): Promi
   );
 }
 
-let billingDb: Db | undefined;
+const onWorkers = () =>
+  typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers";
+
+type BillingHandle = { db: Db; close: () => Promise<void> };
+
+/**
+ * Node keeps one pool for the process. Workers open a client per request: a TCP socket
+ * from one request can't be used on the next.
+ */
+let billingPool: BillingHandle | undefined;
+
+async function connectBilling(): Promise<BillingHandle> {
+  const url = read("BILLING_DATABASE_URL");
+  if (!url) throw new Error("BILLING_DATABASE_URL isn't set.");
+  const { db, close } = createDb(url, { max: 1, fetchTypes: !onWorkers() });
+  return { db, close };
+}
+
+async function assertBillingRole(db: Db) {
+  const problem = roleProblem(await describeDbRole(db), "garrison_billing");
+  if (problem) throw new Error(problem.replace("DATABASE_URL", "BILLING_DATABASE_URL"));
+}
+
+async function dropBillingPool() {
+  const stale = billingPool;
+  billingPool = undefined;
+  await stale?.close().catch(() => {});
+}
 
 /**
  * The webhook's own database login, garrison_billing: it can only call the billing
  * functions. Refuses any other login, so a mistaken URL can't widen what it may do.
+ * On Workers the caller must close the client when the request is done.
  */
-export async function getBillingDb(): Promise<Db> {
-  const url = read("BILLING_DATABASE_URL");
-  if (!url) throw new Error("BILLING_DATABASE_URL isn't set.");
-  billingDb ??= createDb(url, { max: 1 }).db;
-  const problem = roleProblem(await describeDbRole(billingDb), "garrison_billing");
-  if (problem) throw new Error(problem.replace("DATABASE_URL", "BILLING_DATABASE_URL"));
-  return billingDb;
+export async function getBillingDb(): Promise<BillingHandle> {
+  if (onWorkers()) {
+    const handle = await connectBilling();
+    try {
+      await assertBillingRole(handle.db);
+      return handle;
+    } catch (e) {
+      await handle.close().catch(() => {});
+      throw e;
+    }
+  }
+  try {
+    billingPool ??= await connectBilling();
+    await assertBillingRole(billingPool.db);
+    return { db: billingPool.db, close: async () => {} };
+  } catch (e) {
+    await dropBillingPool();
+    throw e;
+  }
+}
+
+/**
+ * Run webhook work on the billing login, then close a Workers client. A Node pool that
+ * errors is dropped so the next delivery opens a fresh one.
+ */
+export async function withBillingDb<T>(run: (db: Db) => Promise<T>): Promise<T> {
+  const handle = await getBillingDb();
+  try {
+    return await run(handle.db);
+  } catch (e) {
+    if (!onWorkers()) await dropBillingPool();
+    throw e;
+  } finally {
+    await handle.close().catch(() => {});
+  }
 }
 
 /**

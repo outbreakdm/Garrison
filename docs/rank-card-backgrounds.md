@@ -5,10 +5,10 @@ of default background images that ship with Garrison.
 
 ## Where images go
 
-| What | Where | Why |
-| --- | --- | --- |
-| **Default backgrounds** (the set below) | In the repo: `apps/bot/assets/backgrounds/` for drawing, and a small copy in `apps/web/public/backgrounds/` for dashboard previews | Fixed, reviewed images. No network fetch when drawing a card, so they can't fail or be swapped. |
-| **Server uploads** (Pro) | Cloudflare R2 bucket `garrison-media`, served at `media.garrisonbot.com` | Same account as the Worker and the bot. No egress fees. Free tier: 10 GB stored, 1M writes and 10M reads a month. |
+| What                                    | Where                                                                                                                              | Why                                                                                                               |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| **Default backgrounds** (the set below) | In the repo: `apps/bot/assets/backgrounds/` for drawing, and a small copy in `apps/web/public/backgrounds/` for dashboard previews | Fixed, reviewed images. No network fetch when drawing a card, so they can't fail or be swapped.                   |
+| **Server uploads** (Pro)                | Cloudflare R2 bucket `garrison-media`, served at `media.garrisonbot.com`                                                           | Same account as the Worker and the bot. No egress fees. Free tier: 10 GB stored, 1M writes and 10M reads a month. |
 
 **To turn on R2 (owner, once):** Cloudflare dashboard → R2 Object Storage → enable it (it
 asks for a payment method even on the free tier). Then Garrison can create the bucket.

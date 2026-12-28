@@ -15,11 +15,11 @@ average, up to about $0.016 when it looks at settings in 4 rounds and every roun
 most it's allowed. A flat price can't bound a cost that varies like that, and a daily
 allowance multiplies by 30 into a month nobody could be charged for:
 
-| Plan | Net a month (yearly billing) | Worst case today |
-|---|---|---|
-| Pro | $6.45 | $48.00 |
-| Agency | $28.30 | $319.20 |
-| Free, per person | $0 | $6.24 |
+| Plan             | Net a month (yearly billing) | Worst case today |
+| ---------------- | ---------------------------- | ---------------- |
+| Pro              | $6.45                        | $48.00           |
+| Agency           | $28.30                       | $319.20          |
+| Free, per person | $0                           | $6.24            |
 
 ## The proposal
 
@@ -48,11 +48,11 @@ dollar ceiling**: a pool of N supplies can never cost more than N × $0.001 in A
 Setting up a server is bursty: a lot on day one, little after. A monthly pool fits that and
 has the same worst case as a daily allowance of a thirtieth of it.
 
-| Plan | Pool | Worst-case AI | Share of net (monthly / yearly billing) | That's about |
-|---|---|---|---|---|
-| Free | 200 a month per person, across their Free servers | $0.20 | n/a | 65 messages, or 8 full plans |
-| Pro | 3,000 a month per server | $3.00 | 36% / 47% | 1,000 messages, or 130 full plans |
-| Agency | 13,000 a month shared by its 5 servers | $13.00 | 39% / 46% | 4,300 messages, or 565 full plans |
+| Plan   | Pool                                              | Worst-case AI | Share of net (monthly / yearly billing) | That's about                      |
+| ------ | ------------------------------------------------- | ------------- | --------------------------------------- | --------------------------------- |
+| Free   | 200 a month per person, across their Free servers | $0.20         | n/a                                     | 65 messages, or 8 full plans      |
+| Pro    | 3,000 a month per server                          | $3.00         | 36% / 47%                               | 1,000 messages, or 130 full plans |
+| Agency | 13,000 a month shared by its 5 servers            | $13.00        | 39% / 46%                               | 4,300 messages, or 565 full plans |
 
 - **Paid pools follow the billing period** (`current_period_end`, a month at a time for yearly
   plans too), so subscribing on the 30th doesn't get two pools in two days. Free resets on
@@ -76,10 +76,10 @@ Make the hold small and exact:
 
 One-time purchases for a server, used after the month's pool runs out.
 
-| Pack | Price | Stripe (2.9% + $0.30) | Net | Worst-case AI | Share | That's about |
-|---|---|---|---|---|---|---|
-| Small | 1,000 supplies, $2.99 | $0.39 | $2.60 | $1.00 | 38% | 330 messages |
-| Large | 5,000 supplies, $11.99 | $0.65 | $11.34 | $5.00 | 44% | 1,650 messages |
+| Pack  | Price                  | Stripe (2.9% + $0.30) | Net    | Worst-case AI | Share | That's about   |
+| ----- | ---------------------- | --------------------- | ------ | ------------- | ----- | -------------- |
+| Small | 1,000 supplies, $2.99  | $0.39                 | $2.60  | $1.00         | 38%   | 330 messages   |
+| Large | 5,000 supplies, $11.99 | $0.65                 | $11.34 | $5.00         | 44%   | 1,650 messages |
 
 - **For any server, Free included.** A Free server can top up without subscribing. Per
   supply a pack costs about what Pro does ($0.0026 net against Pro's $0.0021 to $0.0028), so
@@ -127,13 +127,13 @@ One-time purchases for a server, used after the month's pool runs out.
 
 1. **Metering:** `ai_usage` gains `supplies` (the charge), the hold logic moves from a flat 3
    to the 13-supply hold and charge-what-was-used, rounds 4 → 3, `QM_MAX_INPUT_TOKENS` 12,000.
-   *Medium.*
+   _Medium._
 2. **Monthly pools:** count supplies used since the period start (paid) or the 1st (Free);
    new constants in `plans.ts`; rail, bar, landing, Plan page, Refund Policy and pricing
-   updated. *Medium.*
+   updated. _Medium._
 3. **Packs:** `supply_grants` table and migration, two Stripe prices, Checkout in payment
-   mode, webhook fulfilment, the Buy button. *Medium.*
-4. **Prompt caching** (pricing.md lever 1), independent and free. *Small.*
+   mode, webhook fulfilment, the Buy button. _Medium._
+4. **Prompt caching** (pricing.md lever 1), independent and free. _Small._
 
 Open questions for the owner:
 
