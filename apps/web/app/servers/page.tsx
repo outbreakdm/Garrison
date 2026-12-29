@@ -1,4 +1,4 @@
-import { inviteUrl } from "@garrison/brand";
+import { installRedirectUri, inviteUrl } from "@garrison/brand";
 import { listActiveGuilds, listServerPulse, type ServerPulse } from "@garrison/db";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
@@ -373,7 +373,12 @@ export default async function ServersPage({
                     <FilterItem key={g.id} name={g.name} className="rec-row">
                       <ServerRow
                         guild={g}
-                        meta={<InviteDialog guildName={g.name} href={inviteUrl(clientId, g.id)} />}
+                        meta={
+                          <InviteDialog
+                            guildName={g.name}
+                            href={inviteUrl(clientId, g.id, installRedirectUri(env().APP_URL))}
+                          />
+                        }
                       />
                     </FilterItem>
                   ))}

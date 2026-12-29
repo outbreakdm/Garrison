@@ -1,4 +1,5 @@
 import { brand } from "@garrison/brand";
+import { SETUP_COPY, SETUP_STEPS } from "@garrison/db";
 import {
   ButtonBuilder,
   ButtonStyle,
@@ -41,11 +42,10 @@ const stepButton = (label: string, url: string | null) =>
   url ? new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(label).setURL(url) : undefined;
 
 /**
- * The starting guide Garrison posts once when it joins (best bot item 2). It reads for two
- * people at once: whoever added the bot gets the setup in order of what matters most, each
- * step with a button to the dashboard page that does it; members see what Garrison brings
- * them and a few commands to try. Without a dashboard URL the steps keep their words and
- * lose their buttons.
+ * The starting guide Garrison posts once when it joins. It mirrors the dashboard setup
+ * card: the same five steps, in the same order, each with a button to the page that does
+ * it. Open dashboard is the first action, so that's the obvious next step. Without a
+ * dashboard URL the steps keep their words and lose their buttons.
  */
 /** The welcome message's title, which /guide looks for to refresh an older one. */
 export const HELLO_TITLE = "Thanks for adding Garrison";
@@ -53,33 +53,26 @@ export const HELLO_TITLE = "Thanks for adding Garrison";
 export function helloCard(guildId: string, appUrl: string | undefined): Card {
   const base = appUrl ? `${appUrl.replace(/\/$/, "")}/servers/${guildId}` : null;
   const page = (path: string) => (base ? `${base}${path}` : null);
+  const open = stepButton("Open dashboard", base);
   return {
     tone: "volt",
     title: HELLO_TITLE,
     status: "Ready in about 5 minutes",
-    lead: "The owner and administrators can set it up",
+    lead: "Open the dashboard to set it up",
     blocks: [
       {
-        text: "Garrison keeps this server safe and gives your members more to do: moderation, anti-raid, leveling, events, an economy, and an AI that builds channels and roles for you. Everything a server needs to stay safe is free.",
+        text: "Garrison keeps this server safe and gets a gaming community playing: looking-for-group, raid signups, moderation, and an AI that builds channels and roles. Everything a server needs to stay safe is free.",
       },
       "divider",
-      { text: "**Start here, most important first**" },
-      {
-        text: "**1. Turn on protection**\nAutomod removes scam links and invite spam as they're posted. Anti-raid locks the server if a wave of accounts joins at once.",
-        button: stepButton("Protect", page("#setup")),
-      },
-      {
-        text: "**2. Pick a staff log channel**\nEvery warning, timeout and ban is posted there, so your moderators can see what happened and why.",
-        button: stepButton("Pick channel", page("/watch")),
-      },
-      {
-        text: "**3. Welcome new members**\nA welcome card greets each person who joins, in the channel you choose.",
-        button: stepButton("Set up", page("/herald")),
-      },
-      {
-        text: `**4. Build the rest with AI**\nDescribe your server and the AI assistant drafts channels, roles and permissions. Nothing changes until you apply it. Or use ${slash("qm build")}.`,
-        button: stepButton("Try it", page("/quartermaster")),
-      },
+      { text: "**Start here, in this order**" },
+      ...SETUP_STEPS.map((step, i) => {
+        const copy = SETUP_COPY[step];
+        const extra = step === "build" ? ` Or use ${slash("qm build")}.` : "";
+        return {
+          text: `**${i + 1}. ${copy.name}**\n${copy.hello}${extra}`,
+          button: stepButton(copy.button, page(copy.path)),
+        };
+      }),
       "divider",
       {
         text: [
@@ -99,7 +92,7 @@ export function helloCard(guildId: string, appUrl: string | undefined): Card {
       },
     ],
     actions: [
-      stepButton("Open dashboard", base),
+      open,
       new ButtonBuilder()
         .setStyle(ButtonStyle.Link)
         .setLabel("Support server")

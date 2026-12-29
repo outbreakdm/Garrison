@@ -1,4 +1,4 @@
-import { inviteUrl } from "@garrison/brand";
+import { installRedirectUri, inviteUrl } from "@garrison/brand";
 
 /**
  * Discord's page for adding Garrison again with every permission it asks for: how an owner
@@ -6,5 +6,7 @@ import { inviteUrl } from "@garrison/brand";
  */
 export function fixPermissionsUrl(guildId: string): string | null {
   const clientId = process.env.DISCORD_CLIENT_ID;
-  return clientId && /^\d+$/.test(clientId) ? inviteUrl(clientId, guildId) : null;
+  return clientId && /^\d+$/.test(clientId)
+    ? inviteUrl(clientId, guildId, installRedirectUri(process.env.APP_URL))
+    : null;
 }

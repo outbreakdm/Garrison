@@ -1,4 +1,4 @@
-import { inviteUrl } from "@garrison/brand";
+import { installRedirectUri, inviteUrl } from "@garrison/brand";
 import { createDb, describeDbRole, probeTable, roleProblem } from "@garrison/db";
 import { loadEnv } from "./env.js";
 
@@ -57,7 +57,9 @@ async function checkDiscord(token: string, clientId: string) {
       warn(
         "Public Bot is on: anyone with the invite link can add Garrison. Turn it off while testing.",
       );
-    console.log(`  → Invite link: ${inviteUrl(clientId)}`);
+    console.log(
+      `  → Invite link: ${inviteUrl(clientId, undefined, installRedirectUri(process.env.APP_URL))}`,
+    );
   } catch (error) {
     fail(`Couldn't reach Discord (${(error as Error).message}). Check the host's network.`);
   }

@@ -14,7 +14,13 @@ import {
 import type { BotContext } from "../../commands/types.js";
 import type { Card } from "../../lib/card.js";
 import { DEFAULT_MODEL } from "../quartermaster/planner.js";
-import { callUsage, dailyBudgetMicros, limitMessage } from "../quartermaster/service.js";
+import {
+  buySuppliesUrl,
+  callUsage,
+  dailyBudgetMicros,
+  limitMessage,
+  suppliesButtons,
+} from "../quartermaster/service.js";
 
 /**
  * AI help in tickets (best bot item 5): `/ticket assist` reads the ticket so far and the
@@ -80,10 +86,16 @@ export function readAssist(text: string): { summary: string | null; reply: strin
   return { summary: m[1]?.trim() || null, reply: m[2]?.trim() ?? "" };
 }
 
-const note = (title: string, text: string, tone: Card["tone"] = "caution"): Card => ({
+const note = (
+  title: string,
+  text: string,
+  tone: Card["tone"] = "caution",
+  actions?: Card["actions"],
+): Card => ({
   tone,
   title,
   blocks: [{ text }],
+  actions,
   module: "parley",
 });
 
@@ -117,8 +129,16 @@ export async function assistTicket(
     attemptsPerHour: ASSIST_PER_HOUR,
     dailyBudgetMicros: await dailyBudgetMicros(ctx),
   });
-  if (!reserved.ok)
-    return note("Out of AI supplies", limitMessage(reserved.reason, reserved.allowance));
+  if (!reserved.ok) {
+    const supplies =
+      reserved.reason === "supplies" || reserved.reason === "person" ? reserved.allowance : null;
+    return note(
+      "Out of AI supplies",
+      limitMessage(reserved.reason, reserved.allowance, buySuppliesUrl(ctx, ticket.guildId)),
+      "caution",
+      supplies ? suppliesButtons(ctx, ticket.guildId, supplies) : undefined,
+    );
+  }
   const knowledge = knowledgeFor(raw);
   let result: Awaited<ReturnType<NonNullable<typeof planner.complete>>> | undefined;
   let supplies = 0;
