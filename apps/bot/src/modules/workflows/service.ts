@@ -1,6 +1,8 @@
 import {
   activeWorkflows,
+  claimDueWorkflowWaits,
   countTimedRoles,
+  dropWorkflowWait,
   entitlements,
   fillWorkflowText,
   getGuildPlan,
@@ -8,6 +10,7 @@ import {
   getWorkflows,
   listWorkflowGuilds,
   memberLevel,
+  parkWorkflowWait,
   provenLinksSince,
   pruneWorkflowRuns,
   raidsMissedSince,
@@ -21,6 +24,7 @@ import {
   workflowHolds,
   workflowRanFor,
   workflowStarts,
+  workflowWaitOpen,
 } from "@garrison/db";
 import {
   type Client,
@@ -134,25 +138,90 @@ export async function runWorkflows(
   for (const w of list) {
     if (!workflowHolds(w, facts) || !mayRun(guild.id, `${guild.id}:${w.id}:${userId}`, now))
       continue;
-    const problems: string[] = [];
-    for (const step of w.steps) {
-      const problem = await runStep(ctx, guild, member, step, vars, now).catch((error: unknown) => {
-        ctx.logger.warn("A workflow step failed", { guildId: guild.id, workflowId: w.id, error });
-        return "Discord refused one of the steps.";
-      });
-      if (problem && !problems.includes(problem)) problems.push(problem);
-    }
-    await recordWorkflowRun(ctx.db, {
-      guildId: guild.id,
-      workflowId: w.id,
-      workflowName: w.name,
-      userId,
-      username,
-      problem: problems.length ? problems.join(" ").slice(0, 500) : null,
-    });
+    if (await workflowWaitOpen(ctx.db, { guildId: guild.id, workflowId: w.id, userId })) continue;
+    await continueRun(ctx, guild, member, w, w.steps, 0, vars, username, [], now);
     ran++;
   }
   return ran;
+}
+
+/** Run steps from `from`. A wait parks the rest until the minute sweep. */
+async function continueRun(
+  ctx: BotContext,
+  guild: Guild,
+  member: GuildMember | null,
+  w: Pick<Workflow, "id" | "name">,
+  steps: WorkflowStep[],
+  from: number,
+  vars: WorkflowVars,
+  username: string,
+  problems: string[],
+  now: number,
+) {
+  for (let i = from; i < steps.length; i++) {
+    const step = steps[i];
+    if (!step) continue;
+    if (step.kind === "wait") {
+      await parkWorkflowWait(ctx.db, {
+        guildId: guild.id,
+        workflowId: w.id,
+        workflowName: w.name,
+        userId: vars.userId,
+        username,
+        stepIndex: i + 1,
+        resumeAt: new Date(now + step.minutes * 60_000),
+        steps,
+        vars,
+        problems,
+      });
+      return;
+    }
+    const problem = await runStep(ctx, guild, member, step, vars, now).catch((error: unknown) => {
+      ctx.logger.warn("A workflow step failed", { guildId: guild.id, workflowId: w.id, error });
+      return "Discord refused one of the steps.";
+    });
+    if (problem && !problems.includes(problem)) problems.push(problem);
+  }
+  await recordWorkflowRun(ctx.db, {
+    guildId: guild.id,
+    workflowId: w.id,
+    workflowName: w.name,
+    userId: vars.userId,
+    username,
+    problem: problems.length ? problems.join(" ").slice(0, 500) : null,
+  });
+}
+
+/** Resume waits whose time is up. Safe across restarts: due rows live in the database. */
+export async function resumeWorkflowWaits(ctx: BotContext, client: Client<true>, now = Date.now()) {
+  for (const wait of await claimDueWorkflowWaits(ctx.db, new Date(now))) {
+    const guild = client.guilds.cache.get(wait.guildId);
+    await dropWorkflowWait(ctx.db, wait.id);
+    if (!guild) {
+      await recordWorkflowRun(ctx.db, {
+        guildId: wait.guildId,
+        workflowId: wait.workflowId,
+        workflowName: wait.workflowName,
+        userId: wait.userId,
+        username: wait.username,
+        problem: "The server was gone when the wait ended.",
+      });
+      continue;
+    }
+    const member = await guild.members.fetch(wait.userId).catch(() => null);
+    await continueRun(
+      ctx,
+      guild,
+      member,
+      { id: wait.workflowId, name: wait.workflowName },
+      wait.steps,
+      wait.stepIndex,
+      wait.vars,
+      wait.username,
+      [...wait.problems],
+      now,
+    );
+  }
 }
 
 /** Do one step. Returns what went wrong, in a sentence, or null. */
@@ -164,6 +233,7 @@ async function runStep(
   vars: WorkflowVars,
   now: number,
 ): Promise<string | null> {
+  if (step.kind === "wait") return null;
   if (step.kind === "post") {
     const channel = guild.channels.cache.get(step.channelId);
     if (!channel?.isSendable()) return "The channel to post in is gone.";
@@ -283,8 +353,9 @@ export async function onMemberUpdate(
 
 let lastPrune = 0;
 
-/** Each minute: accounts proven on the website since, and once an hour, old runs go. */
+/** Each minute: waits that are due, accounts proven on the website since, and once an hour, old runs go. */
 export async function sweepWorkflows(ctx: BotContext, client: Client<true>, now = Date.now()) {
+  await resumeWorkflowWaits(ctx, client, now);
   const since = new Date(now - LINK_WINDOW_MS);
   for (const guildId of await listWorkflowGuilds(ctx.db, "account_linked")) {
     const guild = client.guilds.cache.get(guildId);

@@ -1,7 +1,13 @@
 import { brand, inviteUrl } from "@garrison/brand";
 import { newRefCode, pausedText } from "@garrison/db";
 import type { Interaction } from "discord.js";
-import { buttons, commandsByName, modals, selects } from "./commands/index.js";
+import {
+  buttons,
+  commandsByName,
+  contextCommandsByName,
+  modals,
+  selects,
+} from "./commands/index.js";
 import type { BotContext } from "./commands/types.js";
 import { notice } from "./lib/card.js";
 import { onRatingButton, onRatingComment, RATING_PREFIX } from "./modules/tickets/inbox.js";
@@ -28,6 +34,8 @@ export async function handleInteraction(interaction: Interaction, ctx: BotContex
   }
   if (
     !interaction.isChatInputCommand() &&
+    !interaction.isMessageContextMenuCommand() &&
+    !interaction.isUserContextMenuCommand() &&
     !interaction.isButton() &&
     !interaction.isStringSelectMenu() &&
     !interaction.isModalSubmit()
@@ -42,7 +50,9 @@ export async function handleInteraction(interaction: Interaction, ctx: BotContex
   // An area staff paused, for every server or this one: say so instead of running it.
   const paused = ctx.controls?.paused(
     interaction.guildId,
-    interaction.isChatInputCommand()
+    interaction.isChatInputCommand() ||
+      interaction.isMessageContextMenuCommand() ||
+      interaction.isUserContextMenuCommand()
       ? { command: interaction.commandName }
       : { customId: interaction.customId },
   );
@@ -99,6 +109,12 @@ export async function handleInteraction(interaction: Interaction, ctx: BotContex
       await command.execute(interaction, ctx);
       return;
     }
+    if (interaction.isMessageContextMenuCommand() || interaction.isUserContextMenuCommand()) {
+      const command = contextCommandsByName.get(interaction.commandName);
+      if (!command) return;
+      await command.execute(interaction, ctx);
+      return;
+    }
     if (interaction.isModalSubmit()) {
       const modal = modals.find((m) => interaction.customId.startsWith(`${m.prefix}:`));
       if (modal) await modal.execute(interaction, ctx);
@@ -142,6 +158,8 @@ export function interactionKind(interaction: Interaction): string {
     const sub = interaction.options.getSubcommand(false);
     return [`/${interaction.commandName}`, group, sub].filter(Boolean).join(" ");
   }
+  if (interaction.isMessageContextMenuCommand() || interaction.isUserContextMenuCommand())
+    return interaction.commandName;
   if (interaction.isButton()) return `button ${interaction.customId.split(":")[0]}`;
   if (interaction.isModalSubmit()) return `form ${interaction.customId.split(":")[0]}`;
   if (interaction.isStringSelectMenu()) return `menu ${interaction.customId.split(":")[0]}`;

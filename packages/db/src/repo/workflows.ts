@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import type { Db } from "../client";
 import {
   linkedAccounts,
@@ -6,10 +6,17 @@ import {
   opsEvents,
   opsSignups,
   rosterShares,
+  type WorkflowWait,
   workflowRuns,
   workflowSettings,
+  workflowWaits,
 } from "../schema";
-import { WORKFLOW_RUN_DAYS, type WorkflowEvent } from "../workflows";
+import {
+  WORKFLOW_RUN_DAYS,
+  type WorkflowEvent,
+  type WorkflowStep,
+  type WorkflowVars,
+} from "../workflows";
 
 /** Workflows (docs/WORKFLOWS.md): the list, its runs, and what conditions ask about. */
 
@@ -127,6 +134,97 @@ export async function raidTitles(db: Db, ids: string[]) {
     .from(opsEvents)
     .where(inArray(opsEvents.id, ids));
   return new Map(rows.map((r) => [r.id, r]));
+}
+
+export type { WorkflowWait };
+
+/** Park a run on a wait step. One open wait per workflow and member. */
+export async function parkWorkflowWait(
+  db: Db,
+  wait: {
+    guildId: string;
+    workflowId: string;
+    workflowName: string;
+    userId: string;
+    username: string;
+    stepIndex: number;
+    resumeAt: Date;
+    steps: WorkflowStep[];
+    vars: WorkflowVars;
+    problems: string[];
+  },
+) {
+  await db
+    .insert(workflowWaits)
+    .values(wait)
+    .onConflictDoUpdate({
+      target: [workflowWaits.guildId, workflowWaits.workflowId, workflowWaits.userId],
+      set: {
+        workflowName: wait.workflowName,
+        username: wait.username,
+        stepIndex: wait.stepIndex,
+        resumeAt: wait.resumeAt,
+        steps: wait.steps,
+        vars: wait.vars,
+        problems: wait.problems,
+        claimedAt: null,
+      },
+    });
+}
+
+/**
+ * Due waits, claimed so two sweeps don't resume the same one. A claim older than two minutes
+ * is taken again, in case the bot died mid-resume.
+ */
+export async function claimDueWorkflowWaits(db: Db, now: Date, limit = 50) {
+  const stale = new Date(now.getTime() - 120_000);
+  const due = await db
+    .select({ id: workflowWaits.id })
+    .from(workflowWaits)
+    .where(
+      and(
+        lte(workflowWaits.resumeAt, now),
+        or(isNull(workflowWaits.claimedAt), lt(workflowWaits.claimedAt, stale)),
+      ),
+    )
+    .orderBy(workflowWaits.resumeAt)
+    .limit(limit);
+  if (!due.length) return [];
+  return db
+    .update(workflowWaits)
+    .set({ claimedAt: now })
+    .where(
+      and(
+        inArray(
+          workflowWaits.id,
+          due.map((r) => r.id),
+        ),
+        or(isNull(workflowWaits.claimedAt), lt(workflowWaits.claimedAt, stale)),
+      ),
+    )
+    .returning();
+}
+
+export async function dropWorkflowWait(db: Db, id: string) {
+  await db.delete(workflowWaits).where(eq(workflowWaits.id, id));
+}
+
+export async function workflowWaitOpen(
+  db: Db,
+  wait: { guildId: string; workflowId: string; userId: string },
+) {
+  const [row] = await db
+    .select({ id: workflowWaits.id })
+    .from(workflowWaits)
+    .where(
+      and(
+        eq(workflowWaits.guildId, wait.guildId),
+        eq(workflowWaits.workflowId, wait.workflowId),
+        eq(workflowWaits.userId, wait.userId),
+      ),
+    )
+    .limit(1);
+  return Boolean(row);
 }
 
 /** Proven accounts linked, or first shown in this server, since a moment. The website links them. */

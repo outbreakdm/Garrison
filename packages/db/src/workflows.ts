@@ -107,6 +107,7 @@ export const WORKFLOW_STEPS = {
   take_role: "Take a role",
   post: "Post in a channel",
   dm: "DM the member",
+  wait: "Wait",
 } as const;
 export type WorkflowStep =
   | {
@@ -121,7 +122,8 @@ export type WorkflowStep =
       text: string /** The one role it pings. */;
       pingRoleId: string | null;
     }
-  | { kind: "dm"; text: string };
+  | { kind: "dm"; text: string }
+  | { kind: "wait"; minutes: number };
 
 export interface Workflow {
   /** Stable across edits. */
@@ -147,6 +149,8 @@ export const WORKFLOW_LIMITS = {
   raids: 50,
   /** A role given for a while: a year at most. */
   hours: 8760,
+  /** A wait between steps: a minute to a week. */
+  waitMinutes: 10_080,
 } as const;
 /** How long a run is kept. */
 export const WORKFLOW_RUN_DAYS = 30;
@@ -247,6 +251,15 @@ export function parseWorkflow(raw: unknown, i = 0): Parsed<Workflow> {
       if (!forever && hours === null)
         return fail(`${name}: a role is given for 1 to 8,760 hours, or for good.`);
       steps.push({ kind: "give_role", roleId, hours });
+      continue;
+    }
+    if (s.kind === "wait") {
+      const minutes = whole(s.minutes, 1, WORKFLOW_LIMITS.waitMinutes);
+      if (minutes === null)
+        return fail(
+          `${name}: a wait is 1 to ${WORKFLOW_LIMITS.waitMinutes.toLocaleString("en-US")} minutes.`,
+        );
+      steps.push({ kind: "wait", minutes });
       continue;
     }
     const words = text(s.text);
@@ -422,7 +435,52 @@ function stepWords(s: WorkflowStep, name: (id: string) => string): string {
       return `post in ${name(s.channelId)}${s.pingRoleId ? `, pinging ${name(s.pingRoleId)}` : ""}`;
     case "dm":
       return "DM them";
+    case "wait":
+      return `wait ${plural(s.minutes, "minute")}`;
   }
+}
+
+export interface DryRunStep {
+  kind: WorkflowStep["kind"];
+  says: string;
+  detail: string | null;
+}
+
+export interface DryRunResult {
+  holds: boolean;
+  conditions: { says: string; holds: boolean }[];
+  steps: DryRunStep[];
+}
+
+/**
+ * What a workflow would do for a sample member, with no Discord writes. Conditions that
+ * don't hold still list the steps, marked as skipped.
+ */
+export function dryRunWorkflow(
+  w: Workflow,
+  facts: WorkflowFacts,
+  vars: WorkflowVars,
+  name: (id: string) => string,
+): DryRunResult {
+  const conditions = w.conditions.map((c) => ({
+    says: conditionWords(c, name),
+    holds: conditionHolds(c, facts),
+  }));
+  const holds = conditions.every((c) => c.holds);
+  const steps = w.steps.map((s) => {
+    const says = stepWords(s, name);
+    if (!holds) return { kind: s.kind, says, detail: "Skipped: a condition doesn't hold." };
+    if (s.kind === "post" || s.kind === "dm")
+      return { kind: s.kind, says, detail: fillWorkflowText(s.text, vars) };
+    if (s.kind === "wait")
+      return {
+        kind: s.kind,
+        says,
+        detail: `Garrison waits ${plural(s.minutes, "minute")}, then continues. The wait is kept if the bot restarts.`,
+      };
+    return { kind: s.kind, says, detail: null };
+  });
+  return { holds, conditions, steps };
 }
 
 /** One in words, for its row and the AI assistant's draft. `name` turns an id into "#x" or "@x". */

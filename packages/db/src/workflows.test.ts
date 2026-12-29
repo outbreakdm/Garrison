@@ -17,6 +17,7 @@ import { createTestDb } from "./testing";
 import {
   activeWorkflows,
   checkWorkflows,
+  dryRunWorkflow,
   fillWorkflowText,
   parseWorkflow,
   readWorkflows,
@@ -57,6 +58,8 @@ describe("workflow rules", () => {
     expect(error({ steps: [] })).toMatch(/at least one/);
     expect(error({ steps: [{ kind: "dm", text: "hi @everyone" }] })).toMatch(/@everyone/);
     expect(error({ steps: [{ kind: "give_role", roleId: ROLE, hours: 0 }] })).toMatch(/hours/);
+    expect(error({ steps: [{ kind: "wait", minutes: 0 }] })).toMatch(/wait/);
+    expect(parseWorkflow(w({ steps: [{ kind: "wait", minutes: 15 }] })).ok).toBe(true);
     expect(error({ conditions: [{ kind: "level_at_least", value: "0" }] })).toMatch(/1 to 500/);
     expect(error({ conditions: Array(4).fill({ kind: "has_role", value: ROLE }) })).toMatch(/3/);
   });
@@ -109,6 +112,34 @@ describe("workflow rules", () => {
         what: "Onyxia",
       }),
     ).toBe("<@1> {what} Onyxia 1,200");
+  });
+
+  it("dry-runs against a sample member without inventing side effects", () => {
+    const flow = w({
+      conditions: [{ kind: "has_role", value: ROLE }],
+      steps: [
+        { kind: "wait", minutes: 5 },
+        { kind: "post", channelId: CHANNEL, text: "{name} missed {what}", pingRoleId: null },
+      ],
+    });
+    const vars = { userId: "1", name: "Ana", server: "Night Watch", count: 12, what: "Onyxia" };
+    const miss = dryRunWorkflow(
+      flow,
+      { roleIds: new Set(), accountAgeDays: 40, level: 1, raidsMissed: 0 },
+      vars,
+      (id) => (id === CHANNEL ? "#officers" : "@Raider"),
+    );
+    expect(miss.holds).toBe(false);
+    expect(miss.steps[0]?.detail).toMatch(/Skipped/);
+    const hit = dryRunWorkflow(
+      flow,
+      { roleIds: new Set([ROLE]), accountAgeDays: 40, level: 1, raidsMissed: 0 },
+      vars,
+      (id) => (id === CHANNEL ? "#officers" : "@Raider"),
+    );
+    expect(hit.holds).toBe(true);
+    expect(hit.steps[1]?.detail).toBe("Ana missed Onyxia");
+    expect(hit.steps[0]?.detail).toMatch(/restarts/);
   });
 
   it("says itself in words", () => {

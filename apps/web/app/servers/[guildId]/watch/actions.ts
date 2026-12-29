@@ -4,6 +4,8 @@ import {
   addMemberNote,
   applySettingsChange,
   checkAutomod,
+  checkReportSettings,
+  closeReport,
   type DashboardRole,
   decideAppeal,
   entitlements,
@@ -11,6 +13,7 @@ import {
   getAutomod,
   getCase,
   getGuildPlan,
+  getReportSettings,
   NOTE_MAX,
   queueDashboardAction,
   removeMemberNote,
@@ -22,6 +25,7 @@ import { wakeBot } from "@/lib/bot";
 import { getDb } from "@/lib/db";
 import { listGuildRoles, listTextChannels } from "@/lib/discord";
 import { flashBack } from "@/lib/flash";
+import { answer, type Outcome } from "@/lib/outcome";
 import { checkGuildAccess } from "@/lib/session";
 
 /**
@@ -208,4 +212,68 @@ export async function saveAutomod(form: FormData): Promise<AutoResult> {
             ? "Saved. Automod is on."
             : "Saved. Automod is off.";
   return back({ ok, changeId: result.change.id });
+}
+
+/** Where reports go, and which staff role is pinged. */
+export async function saveReports(form: FormData): Promise<AutoResult> {
+  const access = await checkGuildAccess(String(form.get("guildId") ?? ""), "editor", "watch");
+  if (!access) redirect("/servers");
+  const { guild, session } = access;
+  const back = (outcome: Outcome) =>
+    answer(form, `/servers/${guild.id}/watch?tab=reports`, outcome);
+  const db = await getDb();
+  const before = await getReportSettings(db, guild.id);
+  const own = ownedFields(form);
+  const take = (k: string) => !own || own.has(k);
+  const checked = checkReportSettings({
+    enabled: take("enabled") ? form.get("enabled") === "on" : before.enabled,
+    channelId: take("channelId") ? String(form.get("channelId") ?? "") || null : before.channelId,
+    staffRoleId: take("staffRoleId")
+      ? String(form.get("staffRoleId") ?? "") || null
+      : before.staffRoleId,
+  });
+  if (!checked.ok) return back({ error: checked.error });
+  if (checked.value.channelId) {
+    const channels = await listTextChannels(guild.id).catch(() => null);
+    if (!channels) return back({ error: "Discord didn't answer. Try again." });
+    if (!channels.some((c) => c.id === checked.value.channelId))
+      return back({ error: "Pick a text channel from this server." });
+  }
+  if (checked.value.staffRoleId) {
+    const roles = await listGuildRoles(guild.id).catch(() => null);
+    if (!roles) return back({ error: "Discord didn't answer. Try again." });
+    if (!roles.some((r) => r.id === checked.value.staffRoleId))
+      return back({ error: "Pick a role from this server's list." });
+  }
+  const result = await applySettingsChange(db, {
+    guildId: guild.id,
+    module: "reports",
+    patch: checked.value,
+    userId: session.userId,
+    username: session.username,
+  });
+  if (!result.ok)
+    return result.reason === "unchanged"
+      ? back("unchanged")
+      : back({ error: "Try again in a minute." });
+  return back({
+    ok: checked.value.enabled ? "Saved. Reports are on." : "Saved. Reports are off.",
+    changeId: result.change.id,
+  });
+}
+
+/** Dismiss an open report from the dashboard. Discord's card is left for staff to clear. */
+export async function dismissReport(form: FormData) {
+  const { guild, session } = await access(form);
+  const id = String(form.get("reportId") ?? "");
+  const path = `/servers/${guild.id}/watch?tab=reports`;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return flashBack(path, { error: "That report is gone." });
+  const closed = await closeReport(await getDb(), guild.id, id, {
+    status: "dismissed",
+    handledBy: session.userId,
+  });
+  return flashBack(
+    path,
+    closed ? { ok: "Report dismissed." } : { error: "That report was already handled." },
+  );
 }

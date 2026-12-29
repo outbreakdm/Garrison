@@ -24,6 +24,7 @@ export * from "./raids";
 export * from "./rally";
 export * from "./rank-boosts";
 export * from "./rank-cards";
+export * from "./reports";
 export * from "./responders";
 export * from "./role-menus";
 export * from "./roster";

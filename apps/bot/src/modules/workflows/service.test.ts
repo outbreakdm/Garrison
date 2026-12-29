@@ -131,7 +131,7 @@ beforeEach(async () => {
   resetWorkflows();
   ctx = { db: test.db, logger } as unknown as BotContext;
   await test.exec(
-    "DELETE FROM workflow_runs; DELETE FROM timed_roles; DELETE FROM workflow_settings",
+    "DELETE FROM workflow_runs; DELETE FROM workflow_waits; DELETE FROM timed_roles; DELETE FROM workflow_settings",
   );
 });
 
@@ -221,6 +221,32 @@ describe("workflows", () => {
     expect(await runWorkflows(ctx, { ...gone, event: "case_made", arg: "ban" })).toBe(1);
     expect(send.mock.calls[0]?.[0].content).toBe("bo: Spam");
     expect((await listWorkflowRuns(test.db, G))[0]?.problem).toBe("They had left the server.");
+  });
+
+  it("parks a wait, survives a restart, and finishes the later steps on the sweep", async () => {
+    const { guild, send } = world();
+    await save([
+      w({
+        steps: [
+          { kind: "post", channelId: CHANNEL, text: "before", pingRoleId: null },
+          { kind: "wait", minutes: 2 },
+          { kind: "post", channelId: CHANNEL, text: "after {name}", pingRoleId: null },
+        ],
+      }),
+    ]);
+    const now = Date.now();
+    expect(await runWorkflows(ctx, { event: "raid_missed", guild, userId: USER }, now)).toBe(1);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0]?.[0].content).toBe("before");
+    expect(await listWorkflowRuns(test.db, G)).toHaveLength(0);
+    const client = { guilds: { cache: new Collection([[G, guild]]) } } as unknown as Client<true>;
+    resetWorkflows();
+    await sweepWorkflows(ctx, client, now + 60_000);
+    expect(send).toHaveBeenCalledTimes(1);
+    await sweepWorkflows(ctx, client, now + 2 * 60_000);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.calls[1]?.[0].content).toBe("after Ana");
+    expect(await listWorkflowRuns(test.db, G)).toHaveLength(1);
   });
 
   it("finds a newly proven account once, and runs at most 3 on Free", async () => {

@@ -60,6 +60,7 @@ export const STEP_ICONS: Record<StepKind, FlowIconName> = {
   take_role: "take",
   post: "hash",
   dm: "mail",
+  wait: "clock",
 };
 
 export function FlowIcon({ name }: { name: FlowIconName }) {

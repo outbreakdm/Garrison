@@ -1,5 +1,5 @@
 import { REST, Routes } from "discord.js";
-import { commands } from "./commands/index.js";
+import { commands, contextCommands } from "./commands/index.js";
 
 /**
  * Register slash commands with Discord. With DISCORD_DEV_GUILD_ID set, they go
@@ -14,12 +14,12 @@ if (!token || !clientId) {
 }
 
 const rest = new REST().setToken(token);
-const body = commands.map((c) => c.data);
+const body = [...commands.map((c) => c.data), ...contextCommands.map((c) => c.data)];
 const route = devGuildId
   ? Routes.applicationGuildCommands(clientId, devGuildId)
   : Routes.applicationCommands(clientId);
 
 await rest.put(route, { body });
 console.log(
-  `Registered ${body.length} commands ${devGuildId ? `to server ${devGuildId}` : "globally"}: ${body.map((c) => `/${c.name}`).join(" ")}`,
+  `Registered ${body.length} commands ${devGuildId ? `to server ${devGuildId}` : "globally"}: ${body.map((c) => ("description" in c && c.description ? `/${c.name}` : c.name)).join(" ")}`,
 );
