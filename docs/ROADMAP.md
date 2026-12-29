@@ -867,8 +867,8 @@ the effort.
 ## Open decisions for the owner
 
 - **Price** (approved 2026-11-13 by deploying, `docs/pricing.md`): **Pro
-  $8.99/mo or $79.99/yr per server**, and a new **Agency** plan, Pro on up to 5 servers for
-  **$34.99/mo or $349.99/yr**. Worst-case AI use leaves $7.20 (Pro) and $27.53 (Agency) a month
+  $8.99/mo or $69.99/yr per server**, and a new **Agency** plan, Pro on up to 15 servers for
+  **$29.99/mo or $239.99/yr**. Worst-case AI use leaves $7.20 (Pro) and $27.53 (Agency) a month
   after Stripe. Prices live in `PRICING` (`packages/db/src/plans.ts`); checkout
   turns on once Stripe is configured (`docs/pricing.md`). Earlier research (2026-11-12): MEE6 about $11.99/mo; Dyno
   about $4.99–5.99; Carl-bot $3.99–7.99; Ticket Tool $7.99; Apollo $7.99; Arcane about $7;

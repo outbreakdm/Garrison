@@ -1544,6 +1544,44 @@
 .demo-clip {
   position: relative;
 }
+.demo-clip__open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+.demo-clip__dialog {
+  width: min(1120px, calc(100vw - 32px));
+  max-width: none;
+  padding: 0;
+  border: 1px solid var(--lp-line, var(--line));
+  border-radius: 12px;
+  background: #0a0a0a;
+  color: #fff;
+}
+.demo-clip__dialog::backdrop {
+  background: rgb(0 0 0 / 0.72);
+}
+.demo-clip__large {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  background: #0a0a0a;
+}
+.demo-clip__close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 6px 10px;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 999px;
+  background: rgb(10 10 10 / 0.82);
+  color: #fff;
+  cursor: pointer;
+}
 .lp-feature__visual .demo-clip {
   overflow: hidden;
   border: 1px solid var(--lp-line);

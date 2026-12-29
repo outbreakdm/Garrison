@@ -23,6 +23,8 @@
     // Public settings only. APP_URL must match the OAuth2 redirect in the Developer Portal.
     "APP_URL": "https://dash.example.com",
     "DISCORD_CLIENT_ID": "000000000000000000",
+    // Off until APP_URL/auth/installed is registered. Set DISCORD_INSTALL_REDIRECT=1 to turn it on.
+    "DISCORD_INSTALL_REDIRECT": "",
     // The commit being deployed, filled in by scripts/cf-config.mjs (shown on the staff pages).
     "GARRISON_RELEASE": "dev"
   },

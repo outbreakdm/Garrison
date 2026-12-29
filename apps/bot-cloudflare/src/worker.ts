@@ -36,6 +36,7 @@ interface Env {
   // Plain settings, from wrangler.jsonc vars:
   DISCORD_CLIENT_ID: string;
   APP_URL?: string;
+  DISCORD_INSTALL_REDIRECT?: string;
   QM_MODEL?: string;
   QM_SMART_MODEL?: string;
   QM_DAILY_BUDGET_USD?: string;
@@ -83,6 +84,7 @@ export class GarrisonBot extends Container<Env> {
     if (env.QM_SMART_MODEL) vars.QM_SMART_MODEL = env.QM_SMART_MODEL;
     if (env.QM_DAILY_BUDGET_USD) vars.QM_DAILY_BUDGET_USD = env.QM_DAILY_BUDGET_USD;
     if (env.APP_URL) vars.APP_URL = env.APP_URL;
+    if (env.DISCORD_INSTALL_REDIRECT) vars.DISCORD_INSTALL_REDIRECT = env.DISCORD_INSTALL_REDIRECT;
     if (env.GARRISON_RELEASE) vars.GARRISON_RELEASE = env.GARRISON_RELEASE;
     if (env.STAFF_ALERT_WEBHOOK_URL) vars.STAFF_ALERT_WEBHOOK_URL = env.STAFF_ALERT_WEBHOOK_URL;
     this.envVars = vars;

@@ -1,4 +1,4 @@
-import { inviteUrl } from "@garrison/brand";
+import { installRedirectUri, inviteUrl } from "@garrison/brand";
 import {
   allows,
   capacity,
@@ -7,13 +7,18 @@ import {
   getBotStatus,
   getHealthSnapshot,
   getInsights,
+  getLfgPanel,
+  getOpsTimezone,
   getOverview,
+  hasAnyOpsEvent,
   hasAppliedQmBuild,
   listDashboardActions,
   listQmBuilds,
   listRecentCases,
   listSignups,
   readSettings,
+  SETUP_WORTH_HIDE,
+  setupFinished,
   setupProgress,
 } from "@garrison/db";
 import type { Metadata } from "next";
@@ -35,7 +40,7 @@ import { readFlash } from "@/lib/flash";
 import { moduleStates } from "@/lib/module-states";
 import { ACTION_KIND } from "@/lib/rally-schema";
 import { requireGuildAccess } from "@/lib/session";
-import { setupHiddenCookie } from "@/lib/setup";
+import { readSkippedSteps, setupHiddenCookie, setupSkippedCookie } from "@/lib/setup";
 import { requestAction } from "./requests";
 
 const WEEK_MS = 7 * 86_400_000;
@@ -287,6 +292,18 @@ function Icon({ d }: { d: string }) {
   );
 }
 
+/** Tomorrow at 20:00 in the server's raid time zone, as the raid form's defaults. */
+function raidDefaultsIn(timeZone: string) {
+  const d = new Date(Date.now() + 86_400_000);
+  const date = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(d);
+  return { date, time: "20:00" };
+}
+
 export default async function OverviewPage({
   params,
   searchParams,
@@ -315,13 +332,28 @@ export default async function OverviewPage({
         .catch(() => null),
       casesPerDay(db, guild.id, 7),
     ]);
-  // Set up in three clicks: until every step is done, or the card is hidden for this server.
-  const setupHidden = (await cookies()).get(setupHiddenCookie(guild.id))?.value === "1";
-  const [automodRow, gateRow, welcomeRow, built, textChannels, flash] = await Promise.all([
+  // Gaming-ready setup: until the card is hidden. Finished steps stay on the card as a done state.
+  const jar = await cookies();
+  const setupHidden = jar.get(setupHiddenCookie(guild.id))?.value === "1";
+  const skipped = readSkippedSteps(jar.get(setupSkippedCookie(guild.id))?.value);
+  const [
+    automodRow,
+    gateRow,
+    welcomeRow,
+    built,
+    lfgPanel,
+    raidScheduled,
+    timeZone,
+    textChannels,
+    flash,
+  ] = await Promise.all([
     setupHidden ? null : readSettings(db, guild.id, "automod"),
     setupHidden ? null : readSettings(db, guild.id, "gatehouse"),
     setupHidden ? null : readSettings(db, guild.id, "welcome"),
     setupHidden ? true : hasAppliedQmBuild(db, guild.id),
+    setupHidden ? null : getLfgPanel(db, guild.id),
+    setupHidden ? true : hasAnyOpsEvent(db, guild.id),
+    setupHidden ? "UTC" : getOpsTimezone(db, guild.id),
     setupHidden ? [] : listTextChannels(guild.id).catch(() => []),
     readFlash(),
   ]);
@@ -329,9 +361,13 @@ export default async function OverviewPage({
     automodOn: automodRow?.enabled === true,
     antiRaidOn: gateRow?.antiRaidEnabled !== false,
     welcomeOn: welcomeRow?.joinEnabled === true,
+    lfgPosted: Boolean(lfgPanel?.lfgPanelMessageId),
+    raidScheduled,
     built,
+    skipped,
   });
-  const showSetup = !setupHidden && !Object.values(setup).every(Boolean);
+  const showSetup = !setupHidden;
+  const raidDefaults = raidDefaultsIn(timeZone);
 
   // This week against last: messages, members posting each day, joins less leaves.
   const week = ins.daily.slice(-7);
@@ -359,9 +395,24 @@ export default async function OverviewPage({
   // Off modules worth turning on, safety first; at most three, each with why. Its band's tiles
   // share one height, so a fourth would stretch Security, raids and groups with it.
   const offByName = new Map(mods.filter((m) => m.state === "off").map((m) => [m.name, m]));
-  const worth = WORTH.filter((w) => offByName.has(w.name)).slice(0, 3);
+  const worth = WORTH.filter(
+    (w) =>
+      offByName.has(w.name) &&
+      !(
+        showSetup &&
+        !setupFinished(setup) &&
+        (SETUP_WORTH_HIDE as readonly string[]).includes(w.name)
+      ),
+  ).slice(0, 3);
   const clientId = process.env.DISCORD_CLIENT_ID;
-  const fixUrl = clientId && /^\d+$/.test(clientId) ? inviteUrl(clientId, guild.id) : null;
+  const fixUrl =
+    clientId && /^\d+$/.test(clientId)
+      ? inviteUrl(
+          clientId,
+          guild.id,
+          installRedirectUri(process.env.APP_URL, process.env.DISCORD_INSTALL_REDIRECT),
+        )
+      : null;
   const now = Date.now();
   const ago = (d: Date) => {
     const m = Math.round((now - d.getTime()) / 60_000);
@@ -578,7 +629,13 @@ export default async function OverviewPage({
       {/* Band 1: what needs you, grouped by how much, each with its fix; or one line saying
           nothing does. The health check is the panel's foot. */}
       <section
-        className={worst ? "g-card attention" : "g-card attention attention--clear"}
+        className={
+          worst
+            ? "g-card attention"
+            : health
+              ? "g-card attention attention--clear"
+              : "g-card attention attention--unchecked"
+        }
         id="attention"
         data-worst={worst ?? undefined}
         aria-labelledby="attention-title"
@@ -596,7 +653,7 @@ export default async function OverviewPage({
                 <path d="M8 6.4v3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
                 <circle cx="8" cy="11.2" r=".85" fill="currentColor" />
               </svg>
-            ) : (
+            ) : health ? (
               <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
                 <path
                   d="m3.5 8.5 3 3 6-7"
@@ -606,6 +663,17 @@ export default async function OverviewPage({
                   strokeLinejoin="round"
                 />
               </svg>
+            ) : (
+              <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+                <circle cx="8" cy="8" r="5.2" stroke="currentColor" strokeWidth="1.5" />
+                <path
+                  d="M8 5.2v3.2"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                />
+                <circle cx="8" cy="10.8" r=".8" fill="currentColor" />
+              </svg>
             )}
           </span>
           <h2 className="card-title" id="attention-title">
@@ -613,12 +681,18 @@ export default async function OverviewPage({
               <>
                 Needs attention <span className="count">{attention.length}</span>
               </>
-            ) : (
+            ) : health ? (
               "All clear"
+            ) : (
+              "Not checked yet"
             )}
           </h2>
           {worst ? null : (
-            <span className="attention__sum">Every module that's on is working.</span>
+            <span className="attention__sum">
+              {health
+                ? "Every module that's on is working."
+                : "Run a health check to confirm Garrison's permissions, role and channels."}
+            </span>
           )}
         </div>
         {groups.map((g, gi) => {
@@ -733,8 +807,9 @@ export default async function OverviewPage({
       {showSetup ? (
         <SetupCard
           guildId={guild.id}
-          done={setup}
+          progress={setup}
           channels={textChannels.map((c) => ({ id: c.id, name: c.name }))}
+          raidDefaults={raidDefaults}
         />
       ) : build ? null : (
         <section className="g-card ov-ai" aria-labelledby="ov-ai-title">

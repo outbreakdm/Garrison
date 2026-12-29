@@ -817,13 +817,134 @@ a.g-btn--primary:hover {
   color: var(--text-muted);
   font-size: 12px;
 }
-/* Set up in three clicks: three numbered rows, each with its one action on the right. */
+/* Gaming-ready setup: numbered rows, a progress bar, skip, and a finished state. */
 .starter {
   display: grid;
   gap: 0;
   padding: 0;
   overflow: hidden;
   border-color: color-mix(in srgb, var(--go) 28%, var(--line));
+}
+.starter__progress {
+  height: 4px;
+  background: var(--surface-raised);
+}
+.starter__progress-bar {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--go);
+  transition: width 0.2s var(--ease-out);
+}
+.starter__progress-bar[data-done="1"] {
+  width: 20%;
+}
+.starter__progress-bar[data-done="2"] {
+  width: 40%;
+}
+.starter__progress-bar[data-done="3"] {
+  width: 60%;
+}
+.starter__progress-bar[data-done="4"] {
+  width: 80%;
+}
+.starter__progress-bar[data-done="5"] {
+  width: 100%;
+}
+.starter__actions,
+.starter__skip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.starter__count {
+  margin: 0;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.starter__state--skipped {
+  color: var(--caution);
+}
+.starter__step.is-done {
+  background: color-mix(in srgb, var(--go) 8%, var(--surface));
+  box-shadow: inset 3px 0 0 var(--go);
+}
+.starter__step.is-skipped {
+  background: color-mix(in srgb, var(--caution) 7%, var(--surface));
+  box-shadow: inset 3px 0 0 var(--caution);
+}
+.starter__step.is-skipped .starter__n {
+  border-color: color-mix(in srgb, var(--caution) 45%, var(--line));
+  background: color-mix(in srgb, var(--caution) 12%, var(--surface-raised));
+  color: var(--caution);
+}
+.starter__step.is-skipped .starter__name {
+  color: var(--text-muted);
+}
+.starter__raid-title,
+.starter__do--raid .starter__select {
+  grid-column: 1 / -1;
+  max-width: none;
+  min-width: 0;
+  width: 100%;
+}
+.starter__do--raid .g-btn {
+  justify-self: start;
+}
+.starter--done {
+  padding: 18px;
+  gap: 14px;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--go) 10%, transparent), transparent 55%),
+    var(--surface);
+}
+.starter__done {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.starter__done-mark {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--go) 18%, transparent);
+  color: var(--go);
+  font-size: 18px;
+  font-weight: 700;
+}
+.starter__done-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.starter__done-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+}
+.starter__done-list li[data-status="done"] span:last-child {
+  color: var(--go);
+  font-weight: 650;
+}
+.starter__done-list li[data-status="skipped"] span:last-child {
+  color: var(--text-muted);
+}
+.starter__done-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .starter__head {
   display: flex;
@@ -854,10 +975,14 @@ a.g-btn--primary:hover {
 .starter__step {
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 4px 14px;
+  align-items: start;
+  gap: 8px 14px;
   padding: 14px 18px;
   border-top: 1px solid var(--line);
+}
+.starter__step .starter__do {
+  grid-column: 2 / -1;
+  justify-content: flex-start;
 }
 .starter__step:first-child {
   border-top: 0;
@@ -902,8 +1027,14 @@ a.g-btn--primary:hover {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: 8px;
+}
+.starter__do.starter__do--raid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  justify-content: stretch;
+  max-width: 28rem;
 }
 .starter__select {
   min-width: 11rem;
@@ -911,6 +1042,7 @@ a.g-btn--primary:hover {
 .starter__do--presets {
   grid-column: 2 / -1;
   justify-content: flex-start;
+  width: 100%;
 }
 .starter__presets {
   display: flex;
@@ -954,11 +1086,16 @@ a.g-btn--primary:hover {
 }
 @media (max-width: 640px) {
   .starter__step {
-    grid-template-columns: 28px minmax(0, 1fr);
+    grid-template-columns: 28px minmax(0, 1fr) auto;
   }
-  .starter__do {
-    grid-column: 2;
+  .starter__do,
+  .starter__actions,
+  .starter__skip {
     justify-content: flex-start;
+  }
+  .starter__do.starter__do--raid {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: none;
   }
 }
 /* This week's numbers: four cells in one panel, split by hairlines. */
@@ -3641,7 +3778,8 @@ form[data-locked] .seg__opt:has(input:disabled) {
   border-color: color-mix(in srgb, var(--alert) 45%, var(--line));
 }
 .attention[data-worst="waiting"],
-.attention--clear {
+.attention--clear,
+.attention--unchecked {
   border-color: var(--line);
 }
 .attention__head {
@@ -3676,6 +3814,10 @@ form[data-locked] .seg__opt:has(input:disabled) {
 .attention--clear .attention__tile {
   background: color-mix(in srgb, var(--go) 14%, var(--surface-raised));
   color: var(--go);
+}
+.attention--unchecked .attention__tile {
+  background: var(--surface-raised);
+  color: var(--text-muted);
 }
 .attention__sum {
   color: var(--text-muted);
@@ -4737,10 +4879,8 @@ form[data-locked] .seg__opt:has(input:disabled) {
   padding: 10px 18px;
 }
 .starter__head > div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 10px;
+  display: grid;
+  gap: 2px;
 }
 .starter__sub {
   margin: 0;
@@ -4748,10 +4888,13 @@ form[data-locked] .seg__opt:has(input:disabled) {
 .starter__step {
   padding: 12px 18px;
 }
-.starter__step.is-done {
+.starter__step.is-done,
+.starter__step.is-skipped {
+  align-items: center;
   padding-block: 8px;
 }
-.starter__step.is-done .starter__about {
+.starter__step.is-done .starter__about,
+.starter__step.is-skipped .starter__about {
   display: none;
 }
 @media (max-width: 640px) {
@@ -4759,7 +4902,8 @@ form[data-locked] .seg__opt:has(input:disabled) {
   .starter__step {
     padding-inline: 14px;
   }
-  .starter__step.is-done {
+  .starter__step.is-done,
+  .starter__step.is-skipped {
     grid-template-columns: 28px minmax(0, 1fr) auto;
   }
   .starter__preset {

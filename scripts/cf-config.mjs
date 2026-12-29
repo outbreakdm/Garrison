@@ -60,6 +60,10 @@ fill("apps/web/wrangler.jsonc", [
   ['"GARRISON_RELEASE": "dev"', `"GARRISON_RELEASE": ${release}`],
   ['"APP_URL": "https://dash.example.com"', `"APP_URL": ${JSON.stringify(appUrl)}`],
   ['"DISCORD_CLIENT_ID": "000000000000000000"', `"DISCORD_CLIENT_ID": ${JSON.stringify(clientId)}`],
+  [
+    '"DISCORD_INSTALL_REDIRECT": ""',
+    `"DISCORD_INSTALL_REDIRECT": ${JSON.stringify((process.env.DISCORD_INSTALL_REDIRECT ?? "").trim())}`,
+  ],
   ['"id": "00000000000000000000000000000000"', `"id": ${JSON.stringify(hyperdriveId)}`],
   ...(domain
     ? [
@@ -82,4 +86,8 @@ fill("apps/bot-cloudflare/wrangler.jsonc", [
   ['"GARRISON_RELEASE": "dev"', `"GARRISON_RELEASE": ${release}`],
   ['"DISCORD_CLIENT_ID": "000000000000000000"', `"DISCORD_CLIENT_ID": ${JSON.stringify(clientId)}`],
   ['"APP_URL": "https://dash.example.com"', `"APP_URL": ${JSON.stringify(appUrl)}`],
+  [
+    '"DISCORD_INSTALL_REDIRECT": ""',
+    `"DISCORD_INSTALL_REDIRECT": ${JSON.stringify((process.env.DISCORD_INSTALL_REDIRECT ?? "").trim())}`,
+  ],
 ]);

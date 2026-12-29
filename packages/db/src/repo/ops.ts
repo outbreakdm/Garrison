@@ -404,6 +404,15 @@ export async function finishPastEvents(db: Db, now = new Date()) {
   return { done, next };
 }
 
+/** Whether this server has ever scheduled a raid, including ones that already ran. */
+export async function hasAnyOpsEvent(db: Db, guildId: string) {
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(opsEvents)
+    .where(eq(opsEvents.guildId, guildId));
+  return (row?.n ?? 0) > 0;
+}
+
 /** Count of scheduled events per guild, for a simple spam limit. */
 export async function countScheduledOps(db: Db, guildId: string) {
   const [row] = await db

@@ -3656,6 +3656,9 @@ button.list-rows__remove:focus-visible {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+.legal-note__keep {
+  white-space: nowrap;
+}
 
 /* --- Shell: the rail and the phone menu (adapt pass) ------------------------------------
    The rail is taller than most screens (20 pages in four sections). Sticky alone left its
