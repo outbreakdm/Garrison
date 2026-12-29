@@ -65,11 +65,19 @@ import { doTemplateApply, doTemplateSave } from "../quartermaster/templates.js";
 import { doPostLfgPanel } from "../rally/panel.js";
 import { parseSlots } from "../rally/parse.js";
 import { refreshCard } from "../rally/service.js";
+import { doRanksImport, doRanksImportUndo } from "../ranks/import.js";
 import { doSeasonStart } from "../ranks/seasons.js";
 import { menuRoleProblem, menuRoleProblemText, roleMenuMessage } from "../roles/menu.js";
 import { loadMenu, roleFacts } from "../roles/service.js";
 import { doPostSuggestionPanel, doSuggestionStatus } from "../suggestions/service.js";
 import { doPostTicketPanel, doTicketAction, doTicketReply } from "../tickets/dashboard.js";
+import {
+  doScrimCancel,
+  doTournamentCancel,
+  doTournamentConfirm,
+  doTournamentCreate,
+  doTournamentStart,
+} from "../tournaments/dashboard.js";
 import { undoCase } from "../watch/service.js";
 import {
   doCreateLfg,
@@ -717,6 +725,20 @@ export async function runDashboardAction(
       return doBackupRestore(ctx, guild, member, action.payload);
     case "season_start":
       return doSeasonStart(ctx, guild, member, action.payload);
+    case "ranks_import":
+      return doRanksImport(ctx, guild, member, action.payload);
+    case "ranks_import_undo":
+      return doRanksImportUndo(ctx, guild, member, action.payload);
+    case "tournament_create":
+      return doTournamentCreate(ctx, guild, member, action.payload);
+    case "tournament_start":
+      return doTournamentStart(ctx, guild, action.payload);
+    case "tournament_confirm":
+      return doTournamentConfirm(ctx, guild, member, action.payload);
+    case "tournament_cancel":
+      return doTournamentCancel(ctx, guild, action.payload);
+    case "scrim_cancel":
+      return doScrimCancel(ctx, guild, action.payload);
     case "template_save":
       return doTemplateSave(ctx, guild, member, action.payload);
     case "template_apply":

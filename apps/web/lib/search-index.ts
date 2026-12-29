@@ -60,6 +60,12 @@ export const SEARCH_INDEX: SearchEntry[] = [
   page("/ledger", "Logs", null, "audit log events history joins leaves ledger"),
   page("/rally", "Groups and raids", null, "lfg group raid ops roster signups rally"),
   page(
+    "/rally/tournaments",
+    "Tournaments",
+    "Groups and raids",
+    "tournament bracket scrim match captain signup elimination round robin",
+  ),
+  page(
     "/insights",
     "Insights",
     null,
@@ -140,7 +146,7 @@ export const SEARCH_INDEX: SearchEntry[] = [
     "utilities tools roles back on rejoin sticky messages self clearing channels timed temporary roles",
   ),
   page("/plan", "Plan", null, "plan pro billing upgrade price subscription invoice cancel payment"),
-  page("/ranks", "Leveling", null, "xp level leaderboard rewards ranks"),
+  page("/ranks", "Leveling", null, "xp level leaderboard rewards ranks import mee6 csv lurkr"),
   page(
     "/insignia",
     "Role menus",

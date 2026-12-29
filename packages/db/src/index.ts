@@ -5,6 +5,7 @@ export * from "./alerts";
 export * from "./applications";
 export * from "./automod";
 export * from "./backups";
+export * from "./bracket";
 export * from "./cards";
 export * from "./client";
 export * from "./economy";
@@ -29,6 +30,7 @@ export * from "./raids";
 export * from "./rally";
 export * from "./rank-boosts";
 export * from "./rank-cards";
+export * from "./rank-import";
 export * from "./repo/access";
 export * from "./repo/account";
 export * from "./repo/actions";
@@ -60,6 +62,7 @@ export * from "./repo/ops";
 export * from "./repo/plans";
 export * from "./repo/quartermaster";
 export * from "./repo/rally";
+export * from "./repo/rank-imports";
 export * from "./repo/ranks";
 export * from "./repo/referrals";
 export * from "./repo/role-menus";
@@ -78,6 +81,7 @@ export * from "./repo/system";
 export * from "./repo/templates";
 export * from "./repo/ticket-analytics";
 export * from "./repo/tickets";
+export * from "./repo/tournaments";
 export * from "./repo/twitch-subs";
 export * from "./repo/utilities";
 export * from "./repo/verify";
@@ -156,6 +160,8 @@ export type {
   Quarantine,
   RaidResponse,
   RallySettings,
+  RankImport,
+  RankImportDraft,
   RankReward,
   RanksSettings,
   Release,
@@ -164,6 +170,7 @@ export type {
   RosterMember,
   RosterShare,
   RosterTeam,
+  Scrim,
   SettingsChange,
   SettingsDiff,
   SettingsModule,
@@ -184,6 +191,9 @@ export type {
   TicketMessage,
   TicketNote,
   TicketPanelPost,
+  Tournament,
+  TournamentEntrant,
+  TournamentMatch,
   VerifyAnswersRow,
   Voter,
   Wallet,

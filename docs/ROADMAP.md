@@ -7,6 +7,18 @@ then updates **Status** and the **Log** before stopping.
 
 ## Pick up here
 
+- **Tournaments and scrims, first version (2026-12-29).** Sign-ups, single elimination or
+  round robin, captain reports with staff confirmation, a bracket on the dashboard and in
+  Discord, and scrim challenges. Follow-ups, not in this version:
+  - Check-in before the bracket is drawn, and dropping no-shows.
+  - Double elimination and Swiss.
+  - Best-of series, map pools, and per-game score reporting.
+  - Seeding from ranks or a previous event, and results that feed Leveling.
+  - Spectator voice rooms and reminder pings, built on raid reminders.
+  - Team rosters with more than a captain, and substitutions.
+  - A bracket image in Discord (v1 posts a card).
+  - Importing a Challonge or start.gg bracket.
+
 - **Staff support tools (2026-12-02), deployed 2026-12-03 (run 47210463939, `b82c7e5`).** The owner asked for a dev-only
   dashboard to support people who run into problems, with every proposed tool on `/staff`.
   All six phases are done (checklist under **Phase checklists → Staff tools**), one commit
@@ -856,8 +868,9 @@ the effort.
 
 **Bigger bets**
 
-11. **Tournaments and scrims.** Sign-ups, check-in, a bracket drawn on the dashboard and in
-    Discord, results that feed ranks. Builds on Groups and raids; a real differentiator.
+11. **Tournaments and scrims.** First version built 2026-12-29: sign-ups, single elimination
+    or round robin, captain reports with staff confirmation, a bracket on the dashboard and
+    in Discord, and scrim challenges. Follow-ups are listed under **Pick up here**.
 12. **AI helpers (Pro, inside the existing credits and spend cap).** Ticket summaries and a
     suggested first reply; an AI answer in a help channel from the server's own FAQ.
 13. **Game news feeds.** Steam patch notes, a game's server status and subreddit posts, beside

@@ -53,6 +53,8 @@ describe("command definitions", () => {
       "birthday",
       "trivia",
       "vote",
+      "tournament",
+      "scrim",
     ]);
     expect(new Set(names).size).toBe(names.length);
   });
@@ -82,6 +84,9 @@ describe("command definitions", () => {
       "trivia",
       // Anyone can vote for Garrison (a bonus, never a gate).
       "vote",
+      // Members sign up, report as captains, and answer a scrim; staff checks run per subcommand.
+      "tournament",
+      "scrim",
     ]);
     for (const { data } of commands) {
       expect(data.contexts).toEqual([0]);

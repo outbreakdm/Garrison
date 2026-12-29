@@ -39,6 +39,13 @@ import {
   suggestionPanelButtons,
 } from "../modules/suggestions/commands.js";
 import { ticket, ticketButtons, ticketModals } from "../modules/tickets/handlers.js";
+import {
+  scrim,
+  scrimButtons,
+  tournament,
+  tournamentButtons,
+  tournamentModals,
+} from "../modules/tournaments/commands.js";
 import { temprole } from "../modules/utilities/commands.js";
 import { roomButtons, roomForms, roomPicks } from "../modules/voice/controls.js";
 import { vote } from "../modules/votes/command.js";
@@ -70,6 +77,8 @@ export const commands: Command[] = [
   birthday,
   trivia,
   vote,
+  tournament,
+  scrim,
 ];
 export const buttons: ButtonHandler[] = [
   ...watchButtons,
@@ -88,6 +97,8 @@ export const buttons: ButtonHandler[] = [
   roomButtons,
   streamPanelButtons,
   streamDecideButtons,
+  tournamentButtons,
+  scrimButtons,
   applyButtons,
   decideApplicationButtons,
   triviaButtons,
@@ -114,6 +125,7 @@ export const modals: ModalHandler[] = [
   streamForms,
   giveawayForms,
   linkModals,
+  tournamentModals,
 ];
 
 // Each command's description in Spanish, Portuguese, German and French: Discord shows members

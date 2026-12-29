@@ -1501,6 +1501,13 @@ export const dashboardActionKind = pgEnum("dashboard_action_kind", [
   // Garrison staff (platform_staff) from /staff: the bot checks the requester is staff.
   "staff_health",
   "staff_leave",
+  "ranks_import",
+  "ranks_import_undo",
+  "tournament_create",
+  "tournament_start",
+  "tournament_confirm",
+  "tournament_cancel",
+  "scrim_cancel",
 ]);
 
 /** What the item editor in the Your server panel can set. What's left out stays as it is. */
@@ -3608,3 +3615,195 @@ export const referralEvents = pgTable(
   ],
 ).enableRLS();
 export type ReferralEvent = typeof referralEvents.$inferSelect;
+
+// ---------------------------------------------------------------------------
+// Leveling import (from another bot)
+// ---------------------------------------------------------------------------
+
+export interface RankImportSnapshot {
+  userId: string;
+  existed: boolean;
+  xp: number;
+  level: number;
+  messages: number;
+  username: string;
+}
+
+export interface RankImportDraftRow {
+  userId: string;
+  username: string;
+  sourceLevel: number | null;
+  sourceXp: number | null;
+  messages: number | null;
+  xp: number;
+  level: number;
+}
+
+/** A preview waiting to be applied. The dashboard writes it; the bot reads it. */
+export const rankImportDrafts = pgTable(
+  "rank_import_drafts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    guildId: text("guild_id")
+      .notNull()
+      .references(() => guilds.id, { onDelete: "cascade" }),
+    source: text("source").notNull(),
+    mode: text("mode").notNull(),
+    keepHigher: boolean("keep_higher").notNull().default(true),
+    rows: jsonb("rows").$type<RankImportDraftRow[]>().notNull(),
+    skipped: integer("skipped").notNull().default(0),
+    createdById: text("created_by_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    appliedAt: timestamp("applied_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("rank_import_drafts_guild").on(t.guildId, t.createdAt),
+    check("rank_import_drafts_source", sql`${t.source} IN ('csv', 'mee6', 'lurkr')`),
+    check("rank_import_drafts_mode", sql`${t.mode} IN ('keep_levels', 'keep_xp')`),
+  ],
+).enableRLS();
+
+/** One applied import, with the XP it replaced so a manager can undo it. */
+export const rankImports = pgTable(
+  "rank_imports",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    guildId: text("guild_id")
+      .notNull()
+      .references(() => guilds.id, { onDelete: "cascade" }),
+    source: text("source").notNull(),
+    mode: text("mode").notNull(),
+    members: integer("members").notNull(),
+    snapshot: jsonb("snapshot").$type<RankImportSnapshot[]>().notNull(),
+    appliedById: text("applied_by_id").notNull(),
+    appliedByName: text("applied_by_name").notNull(),
+    appliedAt: timestamp("applied_at", { withTimezone: true }).notNull().defaultNow(),
+    undoneAt: timestamp("undone_at", { withTimezone: true }),
+    undoneById: text("undone_by_id"),
+  },
+  (t) => [
+    index("rank_imports_guild").on(t.guildId, t.appliedAt),
+    check("rank_imports_source", sql`${t.source} IN ('csv', 'mee6', 'lurkr')`),
+    check("rank_imports_mode", sql`${t.mode} IN ('keep_levels', 'keep_xp')`),
+  ],
+).enableRLS();
+
+export type RankImportDraft = typeof rankImportDrafts.$inferSelect;
+export type RankImport = typeof rankImports.$inferSelect;
+
+// ---------------------------------------------------------------------------
+// Tournaments and scrims
+// ---------------------------------------------------------------------------
+
+export const tournaments = pgTable(
+  "tournaments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    guildId: text("guild_id")
+      .notNull()
+      .references(() => guilds.id, { onDelete: "cascade" }),
+    channelId: text("channel_id").notNull(),
+    messageId: text("message_id"),
+    hostId: text("host_id").notNull(),
+    title: text("title").notNull(),
+    kind: text("kind").notNull(),
+    format: text("format").notNull(),
+    status: text("status").notNull().default("signup"),
+    maxEntrants: integer("max_entrants").notNull(),
+    championId: uuid("champion_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("tournaments_guild").on(t.guildId, t.createdAt),
+    check("tournaments_kind", sql`${t.kind} IN ('players', 'teams')`),
+    check("tournaments_format", sql`${t.format} IN ('single_elim', 'round_robin')`),
+    check("tournaments_status", sql`${t.status} IN ('signup', 'live', 'done', 'cancelled')`),
+    check("tournaments_title", sql`length(${t.title}) BETWEEN 1 AND 80`),
+  ],
+).enableRLS();
+
+export const tournamentEntrants = pgTable(
+  "tournament_entrants",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tournamentId: uuid("tournament_id")
+      .notNull()
+      .references(() => tournaments.id, { onDelete: "cascade" }),
+    captainId: text("captain_id").notNull(),
+    name: text("name").notNull(),
+    seed: integer("seed"),
+    signedUpAt: timestamp("signed_up_at", { withTimezone: true }).notNull().defaultNow(),
+    leftAt: timestamp("left_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("tournament_entrants_captain")
+      .on(t.tournamentId, t.captainId)
+      .where(sql`${t.leftAt} IS NULL`),
+    uniqueIndex("tournament_entrants_name")
+      .on(t.tournamentId, t.name)
+      .where(sql`${t.leftAt} IS NULL`),
+    check("tournament_entrants_name", sql`length(${t.name}) BETWEEN 1 AND 32`),
+  ],
+).enableRLS();
+
+export const tournamentMatches = pgTable(
+  "tournament_matches",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tournamentId: uuid("tournament_id")
+      .notNull()
+      .references(() => tournaments.id, { onDelete: "cascade" }),
+    round: integer("round").notNull(),
+    slot: integer("slot").notNull(),
+    homeId: uuid("home_id").references(() => tournamentEntrants.id, { onDelete: "set null" }),
+    awayId: uuid("away_id").references(() => tournamentEntrants.id, { onDelete: "set null" }),
+    winnerId: uuid("winner_id").references(() => tournamentEntrants.id, { onDelete: "set null" }),
+    status: text("status").notNull().default("pending"),
+    reportedById: text("reported_by_id"),
+    reportedWinnerId: uuid("reported_winner_id"),
+    confirmedById: text("confirmed_by_id"),
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("tournament_matches_slot").on(t.tournamentId, t.round, t.slot),
+    check(
+      "tournament_matches_status",
+      sql`${t.status} IN ('pending', 'reported', 'confirmed', 'bye')`,
+    ),
+  ],
+).enableRLS();
+
+export const scrims = pgTable(
+  "scrims",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    guildId: text("guild_id")
+      .notNull()
+      .references(() => guilds.id, { onDelete: "cascade" }),
+    channelId: text("channel_id").notNull(),
+    messageId: text("message_id"),
+    hostId: text("host_id").notNull(),
+    homeName: text("home_name").notNull(),
+    awayName: text("away_name").notNull(),
+    awayCaptainId: text("away_captain_id").notNull(),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    timezone: text("timezone").notNull(),
+    note: text("note"),
+    status: text("status").notNull().default("pending"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("scrims_guild_starts").on(t.guildId, t.startsAt),
+    check("scrims_status", sql`${t.status} IN ('pending', 'accepted', 'declined', 'cancelled')`),
+    check(
+      "scrims_names",
+      sql`length(${t.homeName}) BETWEEN 1 AND 32 AND length(${t.awayName}) BETWEEN 1 AND 32`,
+    ),
+  ],
+).enableRLS();
+
+export type Tournament = typeof tournaments.$inferSelect;
+export type TournamentEntrant = typeof tournamentEntrants.$inferSelect;
+export type TournamentMatch = typeof tournamentMatches.$inferSelect;
+export type Scrim = typeof scrims.$inferSelect;

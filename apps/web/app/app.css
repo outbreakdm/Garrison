@@ -1840,6 +1840,50 @@ a:hover .cue {
   padding: 0;
   list-style: none;
 }
+.bracket {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+.bracket__round {
+  min-width: 180px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.bracket__match {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.import-preview {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.import-preview__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: center;
+  padding: 10px var(--space-4);
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.import-preview__row--head {
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-2);
+  border-top: 0;
+  background: var(--surface-sunken);
+}
+.import-preview + form,
+.table-card .import-preview + .g-help + form,
+.table-card form.card-col {
+  padding: var(--space-4);
+}
 .board__row {
   display: grid;
   grid-template-columns: 44px minmax(0, 1.3fr) minmax(0, 1.2fr) 88px 80px;

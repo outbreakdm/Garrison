@@ -98,6 +98,21 @@ export type QueueInput =
   | { kind: "backup_create"; payload: Record<string, never> }
   | { kind: "backup_restore"; payload: { backupId: string } }
   | { kind: "season_start"; payload: { name: string } }
+  | { kind: "ranks_import"; payload: { draftId: string } }
+  | { kind: "ranks_import_undo"; payload: { importId: string } }
+  | {
+      kind: "tournament_create";
+      payload: {
+        channelId: string;
+        title: string;
+        kind: "players" | "teams";
+        format: "single_elim" | "round_robin";
+      };
+    }
+  | { kind: "tournament_start"; payload: { id: string } }
+  | { kind: "tournament_confirm"; payload: { matchId: string; winnerId: string } }
+  | { kind: "tournament_cancel"; payload: { id: string } }
+  | { kind: "scrim_cancel"; payload: { id: string } }
   | { kind: "template_save"; payload: { name: string } }
   | { kind: "template_apply"; payload: { templateId: string } }
   | {

@@ -117,6 +117,8 @@ export const MANAGER_REQUEST_KINDS: ReadonlySet<string> = new Set([
   "qm_edit",
   "undo_build",
   "season_start",
+  "ranks_import",
+  "ranks_import_undo",
   // Approving verification answers gives a role.
   "verify_decide",
   // Money: giving, taking and deciding on purchases.
@@ -401,6 +403,13 @@ export const REQUEST_AREAS: Record<DashboardActionKind, AccessArea | null> = {
   post_stream_panel: "beacon",
   stream_request_decide: "beacon",
   season_start: "ranks",
+  ranks_import: "ranks",
+  ranks_import_undo: "ranks",
+  tournament_create: "rally",
+  tournament_start: "rally",
+  tournament_confirm: "rally",
+  tournament_cancel: "rally",
+  scrim_cancel: "rally",
   suggestion_status: "suggestions",
   post_suggestion_panel: "suggestions",
   economy_adjust: "economy",
