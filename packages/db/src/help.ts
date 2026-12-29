@@ -48,8 +48,11 @@ export const HELP = {
       "/history",
       "/note add",
       "/moderation",
+      "/report",
+      "Report message",
+      "Report user",
     ],
-    keywords: "warn timeout kick ban purge case history appeal mod log notes",
+    keywords: "warn timeout kick ban purge case history appeal mod log notes report",
   },
   warnings: {
     title: "Warning ladder",

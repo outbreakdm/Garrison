@@ -5,14 +5,19 @@ import {
   casesByDay,
   caseTotals,
   cleanQuery,
+  countOpenReports,
   entitlements,
   getAutomod,
   getAutomodRule,
   getGuildPlan,
   getOverview,
+  getReportSettings,
   listAppeals,
   listEscalationRules,
   listRecentCases,
+  listReports,
+  REPORT_STATUSES,
+  type ReportStatus,
   searchCases,
 } from "@garrison/db";
 import type { Metadata } from "next";
@@ -43,6 +48,7 @@ import { requestAction } from "../requests";
 import { AutomodTab } from "./AutomodTab";
 import { decide } from "./actions";
 import { EscalationTab } from "./EscalationTab";
+import { ReportsTab } from "./ReportsTab";
 
 export const metadata: Metadata = { title: "Moderation" };
 
@@ -68,7 +74,7 @@ const kinds = (d: CasesDay) =>
   }).join(", ") || undefined;
 
 /** Moderation's tabs: the cases first (the daily job), then automod, then escalation. */
-const WATCH_TABS = ["cases", "automod", "escalation"] as const;
+const WATCH_TABS = ["cases", "reports", "automod", "escalation"] as const;
 
 export default async function WatchPage({
   params,
@@ -102,6 +108,9 @@ export default async function WatchPage({
     plan,
     roles,
     patternRule,
+    reportSettings,
+    reports,
+    openReports,
   ] = await Promise.all([
     q ? searchCases(db, guild.id, q, LATEST) : listRecentCases(db, guild.id, LATEST, show),
     // What automod did lately, beside the list, whatever the list is filtered to.
@@ -120,7 +129,21 @@ export default async function WatchPage({
     getGuildPlan(db, guild.id),
     listGuildRoles(guild.id).catch(() => []),
     getAutomodRule(db, guild.id),
+    getReportSettings(db, guild.id),
+    listReports(
+      db,
+      guild.id,
+      typeof query.status === "string"
+        ? (REPORT_STATUSES.find((s) => s === query.status) ?? null)
+        : null,
+      50,
+    ),
+    countOpenReports(db, guild.id),
   ]);
+  const reportFilter =
+    typeof query.status === "string"
+      ? ((REPORT_STATUSES.find((s) => s === query.status) ?? null) as ReportStatus | null)
+      : null;
   // What Discord said about the patterns, from the bot's record of the rule it keeps.
   const patternState = !am.regexPatterns.length
     ? null
@@ -166,6 +189,7 @@ export default async function WatchPage({
         label="Moderation"
         tabs={[
           { id: "cases", label: "Cases", count: appeals.open.length },
+          { id: "reports", label: "Reports", count: openReports },
           { id: "automod", label: "Automod" },
           {
             id: "escalation",
@@ -590,6 +614,19 @@ export default async function WatchPage({
               </section>
             </>
           }
+        />
+      </TabPanel>
+
+      <TabPanel id="reports" tabs={WATCH_TABS}>
+        <ReportsTab
+          guildId={guild.id}
+          settings={reportSettings}
+          reports={reports}
+          filter={reportFilter}
+          channels={channels}
+          roles={roles}
+          logChannelId={w?.logChannelId ?? null}
+          now={now}
         />
       </TabPanel>
 

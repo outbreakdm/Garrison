@@ -42,8 +42,22 @@ import { ticket, ticketButtons, ticketModals } from "../modules/tickets/handlers
 import { temprole } from "../modules/utilities/commands.js";
 import { roomButtons, roomForms, roomPicks } from "../modules/voice/controls.js";
 import { vote } from "../modules/votes/command.js";
-import { watchButtons, watchCommands } from "../modules/watch/commands/index.js";
-import type { ButtonHandler, Command, ModalHandler, SelectHandler } from "./types.js";
+import {
+  watchButtons,
+  watchCommands,
+  watchContextCommands,
+  watchModals,
+} from "../modules/watch/commands/index.js";
+import type {
+  ButtonHandler,
+  Command,
+  ContextCommand,
+  ModalHandler,
+  SelectHandler,
+} from "./types.js";
+
+export const contextCommands: ContextCommand[] = [...watchContextCommands];
+export const contextCommandsByName = new Map(contextCommands.map((c) => [c.data.name, c]));
 
 export const commands: Command[] = [
   ...watchCommands,
@@ -114,6 +128,7 @@ export const modals: ModalHandler[] = [
   streamForms,
   giveawayForms,
   linkModals,
+  ...watchModals,
 ];
 
 // Each command's description in Spanish, Portuguese, German and French: Discord shows members

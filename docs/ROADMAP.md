@@ -792,9 +792,9 @@ Later phases get their checklists when they start.
   forms), Suggestions. Candidates, best value first:
   [x] Voice rooms: an owner's control panel in the room's chat (Rename and Limit open a form;
   Lock, Hide, Hand over) · [x] Rally LFG: a "Find a group" panel, a button per template, the
-  form asking only what the template doesn't (when, note) · [] Reports: a "Report a problem"
-  panel and a Report message app command, answers to the mod log as a card with Warn, Time out
-  and Dismiss · [] Birthdays: an "Add your birthday" panel (month from a list, day typed) ·
+  form asking only what the template doesn't (when, note) · [x] Reports: Report message, Report
+  user and `/report`, a staff card with Dismiss, Delete message, Warn and Time out, and a Reports
+  tab on Moderation (migration `0120`) · [] Birthdays: an "Add your birthday" panel (month from a list, day typed) ·
   [] Tickets: topic forms on the shared question model (a line under each, short or paragraph,
   optional questions, answers as the ticket's first card) · [x] Economy: a shop panel, with a
   form for items staff fulfil ("which color?") that goes with the purchase · [x] Stream alerts:

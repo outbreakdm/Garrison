@@ -20,6 +20,7 @@ import {
   rallySettings,
   rankRewards,
   ranksSettings,
+  reportSettings,
   roleMenuSettings,
   type SettingsChange,
   type SettingsDiff,
@@ -104,6 +105,7 @@ export const EDITABLE_FIELDS = {
   ],
   // Checked with checkWorkflows before it gets here.
   workflows: ["workflows"],
+  reports: ["enabled", "channelId", "staffRoleId"],
   // Who else may use the dashboard; checked with checkAccessGrants before it gets here.
   access: ["grants", "groups"],
   // Which member pages show (docs/MEMBER_PAGES.md).
@@ -352,6 +354,7 @@ export const SETTINGS_TABLES = {
   utilities: utilitySettings,
   fun: funSettings,
   workflows: workflowSettings,
+  reports: reportSettings,
 } as const;
 
 /** Modules whose settings row is created on first use, by the bot or the dashboard. */
@@ -379,6 +382,7 @@ const LAZY = new Set<SettingsModule>([
   "utilities",
   "fun",
   "workflows",
+  "reports",
 ]);
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -645,6 +649,12 @@ async function writeRow(tx: Tx, module: SettingsModule, guildId: string, values:
         .update(workflowSettings)
         .set(set as Partial<typeof workflowSettings.$inferInsert>)
         .where(eq(workflowSettings.guildId, guildId));
+      return;
+    case "reports":
+      await tx
+        .update(reportSettings)
+        .set(set as Partial<typeof reportSettings.$inferInsert>)
+        .where(eq(reportSettings.guildId, guildId));
       return;
     case "fun":
       await tx

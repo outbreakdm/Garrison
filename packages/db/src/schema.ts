@@ -33,6 +33,7 @@ import type { LineupGroups } from "./raids";
 import type { RallyTemplate, RallyWording } from "./rally";
 import type { RankBoost } from "./rank-boosts";
 import type { RankCardStyle } from "./rank-cards";
+import type { ReportStatus } from "./reports";
 import type { Responder } from "./responders";
 import type { RoleMenu } from "./role-menus";
 import type { StatCounter } from "./server-stats";
@@ -40,7 +41,7 @@ import type { StatRole } from "./stat-roles";
 import type { TicketPanel } from "./tickets";
 import type { ClearRule, Sticky } from "./utilities";
 import type { VerifyAnswer, VerifyQuestion } from "./verify-questions";
-import type { Workflow } from "./workflows";
+import type { Workflow, WorkflowStep, WorkflowVars } from "./workflows";
 
 /**
  * Every table enables row-level security with no policies. The bot and the
@@ -646,6 +647,7 @@ export const settingsModule = pgEnum("settings_module", [
   "utilities",
   "fun",
   "workflows",
+  "reports",
 ]);
 
 /** Field-level before/after, e.g. { dmMembers: { from: true, to: false } }. */
@@ -2189,6 +2191,86 @@ export const workflowRuns = pgTable(
   ],
 ).enableRLS();
 export type WorkflowRun = typeof workflowRuns.$inferSelect;
+
+/**
+ * A workflow paused on a wait step. The bot claims due rows on the minute sweep, so a wait
+ * survives a restart on the Node bot and on the Cloudflare container that runs the same bot.
+ */
+export const workflowWaits = pgTable(
+  "workflow_waits",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    guildId: text("guild_id")
+      .notNull()
+      .references(() => guilds.id, { onDelete: "cascade" }),
+    workflowId: text("workflow_id").notNull(),
+    workflowName: text("workflow_name").notNull(),
+    userId: text("user_id").notNull(),
+    username: text("username").notNull(),
+    /** The next step to run when the wait is up. */
+    stepIndex: integer("step_index").notNull(),
+    resumeAt: timestamp("resume_at", { withTimezone: true }).notNull(),
+    steps: jsonb("steps").$type<WorkflowStep[]>().notNull(),
+    vars: jsonb("vars").$type<WorkflowVars>().notNull(),
+    problems: jsonb("problems").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    claimedAt: timestamp("claimed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("workflow_waits_due").on(t.resumeAt),
+    uniqueIndex("workflow_waits_open").on(t.guildId, t.workflowId, t.userId),
+  ],
+).enableRLS();
+export type WorkflowWait = typeof workflowWaits.$inferSelect;
+
+/** Where member reports go, and which staff role is pinged. */
+export const reportSettings = pgTable("report_settings", {
+  guildId: text("guild_id")
+    .primaryKey()
+    .references(() => guilds.id, { onDelete: "cascade" }),
+  enabled: boolean("enabled").notNull().default(true),
+  /** Null: the moderation log channel. */
+  channelId: text("channel_id"),
+  staffRoleId: text("staff_role_id"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}).enableRLS();
+export type ReportSettings = typeof reportSettings.$inferSelect;
+
+/** One member report: who flagged whom, why, and what staff did. */
+export const memberReports = pgTable(
+  "member_reports",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    guildId: text("guild_id")
+      .notNull()
+      .references(() => guilds.id, { onDelete: "cascade" }),
+    reporterId: text("reporter_id").notNull(),
+    reporterTag: text("reporter_tag").notNull(),
+    targetId: text("target_id").notNull(),
+    targetTag: text("target_tag").notNull(),
+    channelId: text("channel_id"),
+    messageId: text("message_id"),
+    snippet: text("snippet"),
+    reason: text("reason").notNull(),
+    status: text("status").$type<ReportStatus>().notNull().default("open"),
+    caseNumber: integer("case_number"),
+    handledBy: text("handled_by"),
+    handledAt: timestamp("handled_at", { withTimezone: true }),
+    staffChannelId: text("staff_channel_id"),
+    staffMessageId: text("staff_message_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("member_reports_guild").on(t.guildId, t.status, t.createdAt),
+    index("member_reports_reporter").on(t.guildId, t.reporterId, t.createdAt),
+    check(
+      "member_reports_status",
+      sql`${t.status} IN ('open', 'dismissed', 'warned', 'timed_out', 'message_deleted')`,
+    ),
+    check("member_reports_reason", sql`length(${t.reason}) BETWEEN 1 AND 500`),
+  ],
+).enableRLS();
+export type MemberReport = typeof memberReports.$inferSelect;
 
 /** The sticky message Garrison last posted in a channel, so the next post replaces it. */
 export const stickyPosts = pgTable(

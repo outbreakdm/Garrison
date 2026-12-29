@@ -24,6 +24,7 @@ export interface DraftStep {
   channelId?: string;
   text?: string;
   pingRoleId?: string | null;
+  minutes?: number;
 }
 export interface Draft {
   id: string;
@@ -79,6 +80,7 @@ export const bodyOf = (d: Draft) =>
         return { kind: s.kind, roleId: s.roleId ?? "", hours: s.hours ?? null };
       if (s.kind === "take_role") return { kind: s.kind, roleId: s.roleId ?? "" };
       if (s.kind === "dm") return { kind: s.kind, text: s.text ?? "" };
+      if (s.kind === "wait") return { kind: s.kind, minutes: s.minutes ?? 0 };
       return {
         kind: s.kind,
         channelId: s.channelId ?? "",
@@ -168,6 +170,14 @@ export function stepWords(s: Bare<DraftStep>, p: Places): CardWords {
   }
   if (s.kind === "take_role")
     return { title: "Take a role", line: "If they have it", ...roleChip(p, s.roleId) };
+  if (s.kind === "wait") {
+    const n = s.minutes ?? 0;
+    return {
+      title: "Wait",
+      line: n ? `${n} minute${n === 1 ? "" : "s"}, then the next step` : "Pick how long",
+      missing: n >= 1 ? undefined : "Pick how long to wait",
+    };
+  }
   const text = s.text?.trim();
   const line = text ? text.replace(/\s+/g, " ") : "Nothing written yet";
   const unwritten = text ? {} : { missing: "Write the message" };

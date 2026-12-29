@@ -401,6 +401,12 @@ export const COMMAND_DESCRIPTIONS: Record<string, Omit<Phrase, "en">> = {
     de: "Gib einem Mitglied eine Rolle für eine Weile.",
     fr: "Donner un rôle à un membre pour un temps.",
   },
+  report: {
+    es: "Avisa al staff de un mensaje o un miembro, con el motivo.",
+    pt: "Avisar a equipe sobre uma mensagem ou um membro, com o motivo.",
+    de: "Melde dem Team eine Nachricht oder ein Mitglied, mit einem Grund.",
+    fr: "Signaler un message ou un membre au staff, avec la raison.",
+  },
 };
 
 /** Discord's description_localizations for a command: every language's Discord locales. */

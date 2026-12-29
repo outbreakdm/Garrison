@@ -458,6 +458,7 @@ export const SETTINGS_AREAS: Record<string, AccessArea | null> = {
   utilities: "utilities",
   fun: "fun",
   workflows: "workflows",
+  reports: "watch",
   access: null,
   members: null,
 };

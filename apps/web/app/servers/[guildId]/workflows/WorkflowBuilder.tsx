@@ -29,6 +29,7 @@ import { FlowIcon } from "./FlowIcon";
 import { Canvas, Presets, useCanvas, useFlowSave, useStay } from "./FlowKit";
 import { type Added, FlowMap, Menu } from "./FlowMap";
 import { ConditionFields, FlowPanel, StartFields, StepFields } from "./FlowPanel";
+import { TryIt } from "./TryIt";
 
 export interface RunRow {
   id: string;
@@ -39,7 +40,7 @@ export interface RunRow {
   when: string;
 }
 
-type Panel = "start" | "runs" | number | null;
+type Panel = "start" | "runs" | "try" | number | null;
 
 /**
  * The Workflows page: one workflow at a time on a canvas, drawn as it runs, with its settings
@@ -204,7 +205,14 @@ export function WorkflowBuilder({
       patch({
         conditions: draft.conditions.toSpliced(place, 0, { key, kind: what.kind, value: "" }),
       });
-    else patch({ steps: draft.steps.toSpliced(place - n, 0, { key, kind: what.kind }) });
+    else
+      patch({
+        steps: draft.steps.toSpliced(place - n, 0, {
+          key,
+          kind: what.kind,
+          ...(what.kind === "wait" ? { minutes: 5 } : {}),
+        }),
+      });
     setPanel(key);
   };
   /** Run on whichever list holds the card. */
@@ -347,6 +355,17 @@ export function WorkflowBuilder({
             <FlowIcon name="runs" /> Runs
             <span className="count">{myRuns.length}</span>
           </button>
+          <button
+            type="button"
+            className="g-btn g-btn--secondary g-btn--sm"
+            aria-pressed={panel === "try"}
+            onClick={() => {
+              setView("canvas");
+              setPanel(panel === "try" ? null : "try");
+            }}
+          >
+            Try it
+          </button>
           <label className="flow-power">
             <span>{paused ? "Paused" : draft.enabled ? "On" : "Off"}</span>
             <span className="switch set-switch">
@@ -479,13 +498,16 @@ export function WorkflowBuilder({
             </button>
           </div>
 
-          <Canvas state={canvas} open={panel}>
+          <Canvas
+            state={canvas}
+            open={typeof panel === "number" || panel === "start" ? panel : null}
+          >
             <FlowMap
               draft={draft}
               places={places}
               needs={needs}
               act={{
-                open: panel === "runs" ? null : panel,
+                open: typeof panel === "number" || panel === "start" ? panel : null,
                 onOpen: setPanel,
                 onAdd: add,
                 onCopy: (key) =>
@@ -545,6 +567,11 @@ export function WorkflowBuilder({
           {panel === "runs" ? (
             <FlowPanel key="runs" title="Recent runs" onClose={() => setPanel(null)}>
               <Runs runs={myRuns} />
+            </FlowPanel>
+          ) : null}
+          {panel === "try" ? (
+            <FlowPanel key="try" title="Try it" onClose={() => setPanel(null)}>
+              <TryIt draft={draft} server={server} places={places} />
             </FlowPanel>
           ) : null}
         </div>

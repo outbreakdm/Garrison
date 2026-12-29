@@ -23,6 +23,7 @@ describe("command definitions", () => {
       "history",
       "moderation",
       "note",
+      "report",
       "lockdown",
       "verify",
       "security",
@@ -82,6 +83,8 @@ describe("command definitions", () => {
       "trivia",
       // Anyone can vote for Garrison (a bonus, never a gate).
       "vote",
+      // Members report a message or a person to staff.
+      "report",
     ]);
     for (const { data } of commands) {
       expect(data.contexts).toEqual([0]);

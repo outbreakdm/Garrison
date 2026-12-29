@@ -86,6 +86,10 @@ export const MODULE_GUIDE: Record<ReadableModule, { page: string; about: string 
     page: "Fun",
     about: "birthday greetings and a birthday role, and a counting channel",
   },
+  reports: {
+    page: "Moderation",
+    about: "member reports: the staff channel and the role that is pinged",
+  },
 };
 
 const MODULES = (Object.keys(EDITABLE_FIELDS) as SettingsModule[]).filter(

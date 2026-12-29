@@ -3,9 +3,12 @@ import type {
   AutocompleteInteraction,
   ButtonInteraction,
   ChatInputCommandInteraction,
+  MessageContextMenuCommandInteraction,
   ModalSubmitInteraction,
   RESTPostAPIChatInputApplicationCommandsJSONBody,
+  RESTPostAPIContextMenuApplicationCommandsJSONBody,
   StringSelectMenuInteraction,
+  UserContextMenuCommandInteraction,
 } from "discord.js";
 import type { Controls } from "../lib/controls.js";
 import type { Logger } from "../lib/logger.js";
@@ -34,6 +37,17 @@ export interface Command {
   execute(interaction: ChatInputCommandInteraction<"cached">, ctx: BotContext): Promise<void>;
   /** Suggestions while someone types an option marked autocomplete. */
   autocomplete?(interaction: AutocompleteInteraction<"cached">, ctx: BotContext): Promise<void>;
+}
+
+/** A message or user context-menu command (right-click). */
+export interface ContextCommand {
+  data: RESTPostAPIContextMenuApplicationCommandsJSONBody;
+  execute(
+    interaction:
+      | MessageContextMenuCommandInteraction<"cached">
+      | UserContextMenuCommandInteraction<"cached">,
+    ctx: BotContext,
+  ): Promise<void>;
 }
 
 /** Handles buttons whose custom ID starts with `prefix:`. */

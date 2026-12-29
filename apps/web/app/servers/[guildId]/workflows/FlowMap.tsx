@@ -32,6 +32,7 @@ const STEP_ABOUT: Record<StepKind, string> = {
   take_role: "If they have it",
   post: "In any channel, with one ping if you like",
   dm: "A private message from Garrison",
+  wait: "Pause, then do the next step",
 };
 
 /**

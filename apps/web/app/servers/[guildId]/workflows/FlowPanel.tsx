@@ -357,6 +357,28 @@ export function StepFields({
   onChange: (patch: Partial<DraftStep>) => void;
 }) {
   const area = useRef<HTMLTextAreaElement>(null);
+  if (s.kind === "wait") {
+    const minutes = s.minutes ?? 5;
+    return (
+      <>
+        <label className="g-field">
+          <span className="field-label">Wait</span>
+          <input
+            className="g-input"
+            type="number"
+            min={1}
+            max={WORKFLOW_LIMITS.waitMinutes}
+            value={minutes}
+            onChange={(e) => onChange({ minutes: Number(e.target.value) })}
+          />
+        </label>
+        <p className="flow-panel__note">
+          Garrison keeps the wait if the bot restarts, then runs the next step. A wait counts as one
+          of the five steps.
+        </p>
+      </>
+    );
+  }
   if (s.kind === "give_role" || s.kind === "take_role") {
     const hours = s.hours ?? null;
     const lasts = HOURS.some(([h]) => h === hours)
