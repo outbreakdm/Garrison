@@ -1,8 +1,9 @@
-import { type Db, recordBillingEvent, revokeSupplyPack } from "@garrison/db";
+import { type Db, recordBillingEvent, recordFunnelEvent, revokeSupplyPack } from "@garrison/db";
 import type Stripe from "stripe";
 import {
   applySubscription,
   applySupplyPack,
+  readMetadata,
   stripe,
   verifyEvent,
   withBillingDb,
@@ -117,7 +118,9 @@ async function receive(request: Request): Promise<Response> {
     // cards, or later for a payment method that settles afterwards).
     const session = event.data.object as Stripe.Checkout.Session;
     if (event.type.startsWith("checkout.session.") && session.mode === "payment") {
-      await applySupplyPack(db, session);
+      const granted = await applySupplyPack(db, session);
+      if (granted === "granted" && session.metadata?.guildId)
+        await recordFunnelEvent(db, session.metadata.guildId, "supply_pack");
       await recordBillingEvent(db, event.id, event.type);
       return Response.json({ received: true });
     }
@@ -128,7 +131,11 @@ async function receive(request: Request): Promise<Response> {
       if (CANCELS.has(event.type) && sub.status !== "canceled") {
         sub = await stripe().subscriptions.cancel(id, { prorate: false });
       }
-      await applySubscription(db, sub);
+      const applied = await applySubscription(db, sub);
+      if (applied === "pro") {
+        const guildId = readMetadata(sub.metadata)?.guildId;
+        if (guildId) await recordFunnelEvent(db, guildId, "upgraded");
+      }
     }
     await recordBillingEvent(db, event.id, event.type);
     return Response.json({ received: true });

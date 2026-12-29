@@ -6,6 +6,7 @@ import {
   isStaff,
   listAgencyPlans,
   PRICING,
+  recordFunnelEvent,
   releaseSeat,
   SUPPLY_PACK_DAYS,
   SUPPLY_PACKS,
@@ -64,6 +65,7 @@ export async function seatAction(form: FormData) {
   const bundleId = String(form.get("bundleId") ?? "");
   if (op !== "assign" || !/^[0-9a-f-]{36}$/.test(bundleId)) redirect(back);
   const result = await assignSeat(db, access.session.userId, bundleId, access.guild.id);
+  if (result === "assigned") await recordFunnelEvent(db, access.guild.id, "upgraded");
   redirect(`${back}?done=seat_${result}`);
 }
 

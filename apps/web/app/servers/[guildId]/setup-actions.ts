@@ -6,6 +6,7 @@ import {
   entitlements,
   getGuildPlan,
   isSetupPreset,
+  maybeRecordSetupCompleted,
   protectProposals,
   type QmSettingProposal,
   type QmSettingsModule,
@@ -114,6 +115,7 @@ export async function runSetupStep(form: FormData) {
     if (!result.ok && result.reason !== "unchanged")
       return back({ error: "Something changed at the same time. Try again." });
   }
+  await maybeRecordSetupCompleted(db, guild.id);
   return back({
     ok:
       step === "protect"

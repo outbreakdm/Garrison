@@ -827,6 +827,13 @@
       "when": 1798488000000,
       "tag": "0117_pricing_packs_agency",
       "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1798513529058,
+      "tag": "0119_funnel_weekly_social",
+      "breakpoints": true
     }
   ]
 }

@@ -14,6 +14,7 @@ import { AI_SUPPLIES_PER_MONTH, type AiTier } from "../plans";
 export type AiFeature = "qm" | "qm_chat" | "ticket_assist";
 
 import { aiUsage, guildPlans, planBundles, qmBuilds, supplyGrants } from "../schema";
+import { recordFunnelEvent } from "./funnel";
 import { type DraftsOf, qmChangesMade, qmChangesUsed } from "./quartermaster";
 
 /**
@@ -91,7 +92,7 @@ export async function reserveAiCall(
   input: ReserveInput,
   now = new Date(),
 ): Promise<ReserveResult> {
-  return db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx): Promise<ReserveResult> => {
     await tx.execute(lock(`ai:${input.guildId}`));
     const info = await poolInfo(tx, input.guildId);
     if (info.bundleId) await tx.execute(lock(`ai:bundle:${info.bundleId}`));
@@ -103,7 +104,11 @@ export async function reserveAiCall(
     const left = allowance.suppliesLeft;
     const min = Math.min(input.minSupplies ?? input.holdSupplies, input.holdSupplies);
     if (left < min)
-      return { ok: false, reason: allowance.perPerson ? "person" : "supplies", allowance };
+      return {
+        ok: false,
+        reason: allowance.perPerson ? "person" : "supplies",
+        allowance,
+      };
     const hold = Math.min(input.holdSupplies, left);
     const [hour] = await tx
       .select({ n: count() })
@@ -143,6 +148,9 @@ export async function reserveAiCall(
     if (!row) throw new Error("Couldn't record the AI call");
     return { ok: true, id: row.id, hold, suppliesLeft: left - hold, allowance };
   });
+  if (!result.ok && result.reason === "supplies")
+    await recordFunnelEvent(db, input.guildId, "ran_out_of_supplies");
+  return result;
 }
 
 export interface AiCallUsage {

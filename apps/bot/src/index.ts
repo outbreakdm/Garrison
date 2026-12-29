@@ -6,6 +6,7 @@ import {
   recordRelease,
   roleProblem,
   SWITCH_AREAS,
+  savePublicCounts,
   sessionPoolerUrl,
   upsertGuild,
 } from "@garrison/db";
@@ -41,6 +42,7 @@ import { maybePruneAnswers } from "./modules/gatehouse/questions.js";
 import { handleMemberJoin, sweepExpiredLockdowns } from "./modules/gatehouse/service.js";
 import { sweepGiveaways } from "./modules/giveaways/service.js";
 import { snapshotAllHealth } from "./modules/health/command.js";
+import { sweepWeeklySummaries } from "./modules/insights/weekly-summary.js";
 import { primeInvites } from "./modules/ledger/invites.js";
 import {
   maybePruneInsights,
@@ -347,13 +349,20 @@ client.once(Events.ClientReady, async (ready) => {
   if (env.GARRISON_RELEASE) void noteRelease(env.GARRISON_RELEASE);
   // The heartbeat (and the metrics it carries) on its own timer: it says the bot is up even
   // while a slow sweep step is still waiting on someone else.
+  const writePublicCounts = () => {
+    let members = 0;
+    for (const guild of ready.guilds.cache.values()) members += guild.memberCount;
+    return savePublicCounts(db, ready.guilds.cache.size, members);
+  };
   flushTimer = setInterval(
     () =>
       void ctx.metrics
         ?.flush(ctx)
+        .then(() => writePublicCounts())
         .catch((error) => logger.error("Metrics flush failed", { error })),
     SWEEP_INTERVAL_MS,
   );
+  void writePublicCounts().catch(() => {});
   // Command ids, so replies can name commands as clickable mentions (lib/slash.ts).
   await step("Command ids", async () => {
     const list = env.DISCORD_DEV_GUILD_ID
@@ -387,6 +396,7 @@ client.once(Events.ClientReady, async (ready) => {
       await step("Alert sweep", () => sweepAlerts(ctx, ready, alertKeys), SWEEP_INTERVAL_MS);
       await step("Subscriber roles", () => sweepSubRoles(ctx, ready), SWEEP_INTERVAL_MS);
       await step("Weekly backups", () => sweepWeeklyBackups(ctx, ready), SWEEP_INTERVAL_MS);
+      await step("Weekly summaries", () => sweepWeeklySummaries(ctx, ready), SWEEP_INTERVAL_MS);
       await step("Temporary ban sweep", () => liftExpiredBans(ctx, ready), SWEEP_INTERVAL_MS);
       await step("Giveaway sweep", () => sweepGiveaways(ctx, ready), SWEEP_INTERVAL_MS);
       await step("Ticket sweep", () => sweepTickets(ctx, ready), SWEEP_INTERVAL_MS);

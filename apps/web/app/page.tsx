@@ -24,6 +24,7 @@ import { getDb } from "@/lib/db";
 import { siteUrl } from "@/lib/hosts";
 import { LEGAL } from "@/lib/legal";
 import { publicMetrics } from "@/lib/public-metrics";
+import { publicProof } from "@/lib/public-proof";
 import { SESSION_COOKIE } from "@/lib/session";
 import { currentTheme } from "@/lib/theme";
 import { SeatLine } from "./servers/[guildId]/rally/Seats";
@@ -464,8 +465,9 @@ export default async function Home({
   // Marketing links (?ref=tiktok): count the visit, and carry the ref through Add to Discord.
   const ref = cleanRef(Array.isArray(raw) ? raw[0] : raw);
   const invite = clientId && /^\d+$/.test(clientId) ? (ref ? `/add?ref=${ref}` : "/add") : null;
-  const [metrics, theme] = await Promise.all([
+  const [metrics, proof, theme] = await Promise.all([
     publicMetrics(),
+    publicProof(),
     currentTheme(),
     ref
       ? getDb()
@@ -951,6 +953,38 @@ export default async function Home({
             </div>
           </div>
         </section>
+
+        {proof ? (
+          <section className="lp-section lp-proof" id="proof" aria-labelledby="lp-proof">
+            <div className="lp-section__head">
+              <h2 className="lp-h2" id="lp-proof">
+                Garrison in the wild
+              </h2>
+              <p>Real counts from servers Garrison is in. Nothing here is estimated.</p>
+            </div>
+            <dl className="lp-proof__counts">
+              {proof.servers !== null ? (
+                <div>
+                  <dt>Servers</dt>
+                  <dd>{proof.servers.toLocaleString("en-US")}</dd>
+                </div>
+              ) : null}
+              {proof.members !== null ? (
+                <div>
+                  <dt>Members</dt>
+                  <dd>{proof.members.toLocaleString("en-US")}</dd>
+                </div>
+              ) : null}
+            </dl>
+            {proof.voteUrl ? (
+              <p className="lp-proof__vote">
+                <a className="g-btn g-btn--secondary" href={proof.voteUrl} rel="nofollow">
+                  Vote for Garrison on Top.gg
+                </a>
+              </p>
+            ) : null}
+          </section>
+        ) : null}
 
         <section className="lp-section lp-trust" id="security" aria-labelledby="lp-security">
           <div className="lp-trust__copy">

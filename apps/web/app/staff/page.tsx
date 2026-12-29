@@ -1,4 +1,5 @@
 import {
+  funnelSummary,
   listAllAgencyPlans,
   listServerPlans,
   REFERRAL_MATCH_MINUTES,
@@ -25,6 +26,7 @@ const DONE: Record<string, string> = {
 
 /** How far back the marketing-links table looks. */
 const REFERRAL_DAYS = 30;
+const FUNNEL_WINDOWS = [7, 30, 90] as const;
 
 /** Garrison staff only (platform_staff): every server's plan, and free Pro for any of them. */
 export default async function StaffPage({
@@ -34,13 +36,17 @@ export default async function StaffPage({
 }) {
   const { session, db } = await requireStaff("/staff");
   auditView(session, "page", "overview");
-  const [servers, agencies, spenders, referrals, { done }] = await Promise.all([
+  const params = await searchParams;
+  const funnelDays = FUNNEL_WINDOWS.find((d) => d === Number(params.funnel)) ?? 30;
+  const [servers, agencies, spenders, referrals, funnel, { done }] = await Promise.all([
     listServerPlans(db),
     listAllAgencyPlans(db),
     topAiSpenders(db, utcMonthStart()),
     // Null until migration 0113 is applied: the rest of the page still loads.
     referralSummary(db, new Date(Date.now() - REFERRAL_DAYS * 86_400_000)).catch(() => null),
-    searchParams,
+    // Null until migration 0119 is applied.
+    funnelSummary(db, new Date(Date.now() - funnelDays * 86_400_000)).catch(() => null),
+    Promise.resolve(params),
   ]);
   const pro = servers.filter((s) => s.plan === "pro");
   const paid = pro.filter((s) => s.source === "stripe").length;
@@ -120,6 +126,53 @@ export default async function StaffPage({
           </table>
         ) : (
           <p className="muted staff-empty">No AI use yet this month.</p>
+        )}
+      </section>
+
+      <section className="g-card table-wrap" aria-labelledby="funnel-title">
+        <div className="table-card__head">
+          <h2 className="card-title" id="funnel-title">
+            Conversion funnel
+          </h2>
+          <span className="muted">
+            First time each server reaches a step · last {funnelDays} days
+          </span>
+        </div>
+        <p className="g-help staff-funnel__windows">
+          {FUNNEL_WINDOWS.map((d) => (
+            <a
+              key={d}
+              href={d === 30 ? "/staff" : `/staff?funnel=${d}`}
+              className={d === funnelDays ? "staff-funnel__on" : undefined}
+            >
+              {d} days
+            </a>
+          ))}
+        </p>
+        {funnel === null ? (
+          <p className="muted staff-empty">
+            Couldn't read the funnel. The funnel_events table (migration 0119) may not be set up
+            yet.
+          </p>
+        ) : (
+          <table className="g-table">
+            <thead>
+              <tr>
+                <th scope="col">Step</th>
+                <th scope="col">Servers</th>
+                <th scope="col">From previous</th>
+              </tr>
+            </thead>
+            <tbody>
+              {funnel.steps.map((s) => (
+                <tr key={s.kind}>
+                  <td>{s.label}</td>
+                  <td>{s.count}</td>
+                  <td>{s.conversion === null ? "—" : `${Math.round(s.conversion * 100)}%`}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         )}
       </section>
 

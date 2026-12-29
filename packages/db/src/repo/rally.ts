@@ -13,6 +13,7 @@ import {
   lfgPosts,
   rallySettings,
 } from "../schema";
+import { recordFunnelEvent } from "./funnel";
 
 export const capacity = (slots: LfgSlotGroup[]) => slots.reduce((n, g) => n + g.count, 0);
 
@@ -59,15 +60,20 @@ export interface CreateLfgInput {
 
 /** Create a post with the host in it. Returns null if the host already has an open group here. */
 export async function createLfgPost(db: Db, input: CreateLfgInput): Promise<LfgPost | null> {
-  return db.transaction(async (tx) => {
-    const { hostSlot, ...post } = input;
-    const [row] = await tx.insert(lfgPosts).values(post).onConflictDoNothing().returning();
-    if (!row) return null;
-    await tx
-      .insert(lfgMembers)
-      .values({ postId: row.id, userId: input.hostId, slotName: hostSlot });
-    return row;
-  });
+  return db
+    .transaction(async (tx) => {
+      const { hostSlot, ...post } = input;
+      const [row] = await tx.insert(lfgPosts).values(post).onConflictDoNothing().returning();
+      if (!row) return null;
+      await tx
+        .insert(lfgMembers)
+        .values({ postId: row.id, userId: input.hostId, slotName: hostSlot });
+      return row;
+    })
+    .then(async (row) => {
+      if (row) await recordFunnelEvent(db, input.guildId, "first_group_or_raid");
+      return row;
+    });
 }
 
 export async function setLfgMessage(db: Db, id: string, messageId: string) {

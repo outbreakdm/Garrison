@@ -104,6 +104,7 @@ jobs:
           TWITCH_CLIENT_ID: ${{ secrets.TWITCH_CLIENT_ID }}
           TWITCH_CLIENT_SECRET: ${{ secrets.TWITCH_CLIENT_SECRET }}
           TWITCH_EVENTSUB_SECRET: ${{ secrets.TWITCH_EVENTSUB_SECRET }}
+          TOPGG_TOKEN: ${{ secrets.TOPGG_TOKEN }}
           TOPGG_WEBHOOK_SECRET: ${{ secrets.TOPGG_WEBHOOK_SECRET }}
           DBL_WEBHOOK_SECRET: ${{ secrets.DBL_WEBHOOK_SECRET }}
           TURNSTILE_SITE_KEY: ${{ secrets.TURNSTILE_SITE_KEY }}
@@ -124,6 +125,7 @@ jobs:
           if [ -n "$TWITCH_CLIENT_ID" ]; then printf '%s' "$TWITCH_CLIENT_ID" | npx wrangler secret put TWITCH_CLIENT_ID; fi
           if [ -n "$TWITCH_CLIENT_SECRET" ]; then printf '%s' "$TWITCH_CLIENT_SECRET" | npx wrangler secret put TWITCH_CLIENT_SECRET; fi
           if [ -n "$TWITCH_EVENTSUB_SECRET" ]; then printf '%s' "$TWITCH_EVENTSUB_SECRET" | npx wrangler secret put TWITCH_EVENTSUB_SECRET; fi
+          if [ -n "$TOPGG_TOKEN" ]; then printf '%s' "$TOPGG_TOKEN" | npx wrangler secret put TOPGG_TOKEN; fi
           if [ -n "$TOPGG_WEBHOOK_SECRET" ]; then printf '%s' "$TOPGG_WEBHOOK_SECRET" | npx wrangler secret put TOPGG_WEBHOOK_SECRET; fi
           if [ -n "$DBL_WEBHOOK_SECRET" ]; then printf '%s' "$DBL_WEBHOOK_SECRET" | npx wrangler secret put DBL_WEBHOOK_SECRET; fi
           if [ -n "$TURNSTILE_SITE_KEY" ]; then printf '%s' "$TURNSTILE_SITE_KEY" | npx wrangler secret put TURNSTILE_SITE_KEY; fi
