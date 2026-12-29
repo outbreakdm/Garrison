@@ -27,6 +27,7 @@ import {
   getQmBuildByVersion,
   getQuarantine,
   getRoleMenus,
+  getScrim,
   getStreamRequest,
   getStreamRequests,
   getSuggestion,
@@ -34,9 +35,12 @@ import {
   getTemplate,
   getTicket,
   getTicketConfig,
+  getTournament,
   getVerifyAnswers,
   isPanelPaused,
   isPaused,
+  listMatches,
+  listTournaments,
   MANAGER_REQUEST_KINDS,
   mayRequest,
   parseAmount,
@@ -90,6 +94,7 @@ const PAGES = new Set([
 ]);
 /** A member's page under Watch is the one page with an ID in its path. */
 const MEMBER_PAGE = /^watch\/member\/\d{17,20}$/;
+const TOURNAMENT_PAGE = /^rally\/tournaments$/;
 /** A ticket's own page. */
 const TICKET_PAGE = /^parley\/\d{1,9}$/;
 const SNOWFLAKE = /^\d{17,20}$/;
@@ -725,6 +730,52 @@ async function build(form: FormData, guildId: string, requesterId: string): Prom
         return { ok: true, input: { kind, payload: { id: b.id, write: w } } };
       return { ok: false, error: "invalid" };
     }
+    case "tournament_create": {
+      const channelId = field(form, "channelId");
+      const title = field(form, "title").slice(0, 80);
+      const cupKind = field(form, "cupKind");
+      const format = field(form, "format") || "single_elim";
+      if (!SNOWFLAKE.test(channelId) || !title) return { ok: false, error: "invalid" };
+      if (cupKind !== "players" && cupKind !== "teams") return { ok: false, error: "invalid" };
+      if (format !== "single_elim" && format !== "round_robin")
+        return { ok: false, error: "invalid" };
+      const channels = await listTextChannels(guildId).catch(() => []);
+      if (!channels.some((c) => c.id === channelId)) return { ok: false, error: "channel" };
+      return {
+        ok: true,
+        input: { kind, payload: { channelId, title, kind: cupKind, format } },
+      };
+    }
+    case "tournament_start":
+    case "tournament_cancel": {
+      const id = field(form, "id");
+      const cup = uuid.safeParse(id).success ? await getTournament(db, guildId, id) : null;
+      if (!cup) return { ok: false, error: "not_found" };
+      return { ok: true, input: { kind, payload: { id: cup.id } } };
+    }
+    case "tournament_confirm": {
+      const matchId = field(form, "matchId");
+      const winnerId = field(form, "winnerId");
+      if (!uuid.safeParse(matchId).success || !uuid.safeParse(winnerId).success)
+        return { ok: false, error: "invalid" };
+      const cups = await listTournaments(db, guildId, 50);
+      let found = false;
+      for (const cup of cups) {
+        const matches = await listMatches(db, cup.id);
+        if (matches.some((m) => m.id === matchId)) {
+          found = true;
+          break;
+        }
+      }
+      if (!found) return { ok: false, error: "not_found" };
+      return { ok: true, input: { kind, payload: { matchId, winnerId } } };
+    }
+    case "scrim_cancel": {
+      const id = field(form, "id");
+      const row = uuid.safeParse(id).success ? await getScrim(db, guildId, id) : null;
+      if (!row) return { ok: false, error: "not_found" };
+      return { ok: true, input: { kind, payload: { id: row.id } } };
+    }
     default:
       return { ok: false, error: "invalid" };
   }
@@ -736,7 +787,13 @@ export async function requestAction(form: FormData) {
   if (!access) redirect("/servers");
   const { session, guild } = access;
   const asked = field(form, "page");
-  const page = PAGES.has(asked) || MEMBER_PAGE.test(asked) || TICKET_PAGE.test(asked) ? asked : "";
+  const page =
+    PAGES.has(asked) ||
+    MEMBER_PAGE.test(asked) ||
+    TICKET_PAGE.test(asked) ||
+    TOURNAMENT_PAGE.test(asked)
+      ? asked
+      : "";
   const base = `/servers/${guild.id}${page ? `/${page}` : ""}`;
   // Pages with tabs: back to the one it was asked from.
   const asks = field(form, "kind");

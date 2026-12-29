@@ -43,6 +43,7 @@ import { REWARD_ROWS } from "@/lib/settings-schema";
 import { requestAction } from "../requests";
 import { saveRanks, saveRewards, undoChange } from "../settings/actions";
 import { saveBoosts, saveRankCard } from "./actions";
+import { ImportPanel } from "./ImportPanel";
 import { BoostFields, LevelUpFields, RewardFields } from "./LevelingFields";
 import { boostLabel, messagesLine } from "./labels";
 import { RankCardEditor, RankCardSample } from "./RankCardEditor";
@@ -50,7 +51,7 @@ import { RankCardEditor, RankCardSample } from "./RankCardEditor";
 export const metadata: Metadata = { title: "Leveling" };
 
 /** Leveling's tabs: who's on top first, then how XP and rewards work, then the card. */
-const LEVELING_TABS = ["board", "settings", "card"] as const;
+const LEVELING_TABS = ["board", "settings", "card", "import"] as const;
 
 export default async function RanksPage({
   params,
@@ -60,7 +61,7 @@ export default async function RanksPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { guildId } = await params;
-  const { guild, session } = await requireGuildAccess(guildId, "ranks");
+  const { guild, session, role } = await requireGuildAccess(guildId, "ranks");
   const query = await searchParams;
   const db = await getDb();
   const [
@@ -226,10 +227,15 @@ export default async function RanksPage({
           { id: "board", label: "Leaderboard" },
           { id: "settings", label: "Settings" },
           { id: "card", label: "Rank card" },
+          { id: "import", label: "Import" },
         ]}
       />
       <SettingsNotice query={query} />
-      <RequestsPanel guildId={guild.id} kinds={["season_start"]} query={query} />
+      <RequestsPanel
+        guildId={guild.id}
+        kinds={["season_start", "ranks_import", "ranks_import_undo"]}
+        query={query}
+      />
       {flash?.ok ? (
         <div className="notice notice--ok" role="status">
           {flash.ok}
@@ -602,6 +608,15 @@ export default async function RanksPage({
             </SettingRows>
           </div>
         </section>
+      </TabPanel>
+
+      <TabPanel id="import" tabs={LEVELING_TABS} className="activity">
+        <ImportPanel
+          guildId={guild.id}
+          draftId={typeof query.draft === "string" ? query.draft : null}
+          error={typeof query.error === "string" ? query.error : null}
+          canManage={role === "manager"}
+        />
       </TabPanel>
     </>
   );

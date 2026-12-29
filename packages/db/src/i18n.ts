@@ -401,6 +401,18 @@ export const COMMAND_DESCRIPTIONS: Record<string, Omit<Phrase, "en">> = {
     de: "Gib einem Mitglied eine Rolle für eine Weile.",
     fr: "Donner un rôle à un membre pour un temps.",
   },
+  tournament: {
+    es: "Organiza un torneo: inscripciones, un cuadro y resultados.",
+    pt: "Organizar um torneio: inscrições, um chaveamento e resultados.",
+    de: "Ein Turnier leiten: Anmeldung, Bracket und Ergebnisse.",
+    fr: "Organiser un tournoi : inscriptions, tableau et résultats.",
+  },
+  scrim: {
+    es: "Reta a otro equipo a un scrim.",
+    pt: "Desafiar outra equipe para um scrim.",
+    de: "Fordere ein anderes Team zu einem Scrim heraus.",
+    fr: "Défier une autre équipe pour un scrim.",
+  },
 };
 
 /** Discord's description_localizations for a command: every language's Discord locales. */

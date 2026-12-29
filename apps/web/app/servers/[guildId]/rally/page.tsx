@@ -268,6 +268,11 @@ export default async function RallyPage({
           { id: "calendar", label: "Calendar" },
           { id: "templates", label: "Templates" },
           { id: "panel", label: "Panel" },
+          {
+            id: "tournaments",
+            label: "Tournaments",
+            href: `/servers/${guild.id}/rally/tournaments`,
+          },
         ]}
       />
       {flash?.ok || flash?.error ? (

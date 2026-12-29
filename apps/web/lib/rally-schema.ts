@@ -102,4 +102,11 @@ export const ACTION_KIND: Record<string, string> = {
   season_start: "End the season",
   template_save: "Save a server template",
   template_apply: "Apply a server template",
+  ranks_import: "Import levels",
+  ranks_import_undo: "Undo a level import",
+  tournament_create: "Create tournament",
+  tournament_start: "Start tournament",
+  tournament_confirm: "Confirm match",
+  tournament_cancel: "Cancel tournament",
+  scrim_cancel: "Cancel scrim",
 };

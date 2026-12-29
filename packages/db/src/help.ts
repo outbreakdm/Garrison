@@ -256,7 +256,8 @@ export const HELP = {
     ],
     commands: ["/rank", "/leaderboard", "/rankcard", "/ranks settings", "/ranks reward"],
     modules: ["ranks"],
-    keywords: "leveling levels xp rank leaderboard rewards rank card seasons boosts",
+    keywords:
+      "leveling levels xp rank leaderboard rewards rank card seasons boosts import mee6 csv lurkr",
   },
   starboard: {
     title: "Starboard",
@@ -334,9 +335,16 @@ export const HELP = {
       "/raid list",
       "/raid timezone",
       "/raid cancel",
+      "/tournament create",
+      "/tournament start",
+      "/tournament report",
+      "/tournament confirm",
+      "/tournament bracket",
+      "/scrim challenge",
     ],
     modules: ["rally", "ops"],
-    keywords: "lfg looking for group squad raid roster signups events calendar attendance",
+    keywords:
+      "lfg looking for group squad raid roster signups events calendar attendance tournament bracket scrim",
   },
   "raid-roster": {
     title: "Raid roster",
