@@ -669,41 +669,52 @@ export type ApplyResult =
 
 /** Apply a whitelisted patch and record exactly what changed, in one transaction. */
 export async function applySettingsChange(db: Db, input: ApplyInput): Promise<ApplyResult> {
-  return db.transaction(async (tx) => {
-    const row = await lockRow(tx, input.module, input.guildId);
-    if (!row) return { ok: false, reason: "not_ready" };
+  return db
+    .transaction(async (tx): Promise<ApplyResult> => {
+      const row = await lockRow(tx, input.module, input.guildId);
+      if (!row) return { ok: false, reason: "not_ready" };
 
-    const diff: SettingsDiff = {};
-    const values: Row = {};
-    const patch =
-      input.module === "escalation" && Array.isArray(input.patch.rules)
-        ? { rules: normalizeLadder(input.patch.rules as LadderStep[]) }
-        : input.module === "rewards" && Array.isArray(input.patch.rewards)
-          ? { rewards: normalizeRewards(input.patch.rewards as RewardStep[]) }
-          : input.patch;
-    for (const field of EDITABLE_FIELDS[input.module] as readonly string[]) {
-      if (!(field in patch)) continue;
-      const to = patch[field];
-      if (same(row[field], to)) continue;
-      diff[field] = { from: row[field] ?? null, to: to ?? null };
-      values[field] = to;
-    }
-    if (!Object.keys(diff).length) return { ok: false, reason: "unchanged" };
+      const diff: SettingsDiff = {};
+      const values: Row = {};
+      const patch =
+        input.module === "escalation" && Array.isArray(input.patch.rules)
+          ? { rules: normalizeLadder(input.patch.rules as LadderStep[]) }
+          : input.module === "rewards" && Array.isArray(input.patch.rewards)
+            ? { rewards: normalizeRewards(input.patch.rewards as RewardStep[]) }
+            : input.patch;
+      for (const field of EDITABLE_FIELDS[input.module] as readonly string[]) {
+        if (!(field in patch)) continue;
+        const to = patch[field];
+        if (same(row[field], to)) continue;
+        diff[field] = { from: row[field] ?? null, to: to ?? null };
+        values[field] = to;
+      }
+      if (!Object.keys(diff).length) return { ok: false, reason: "unchanged" };
 
-    await writeRow(tx, input.module, input.guildId, values);
-    const [change] = await tx
-      .insert(settingsChanges)
-      .values({
-        guildId: input.guildId,
-        module: input.module,
-        changes: diff,
-        userId: input.userId,
-        username: input.username,
-      })
-      .returning();
-    if (!change) throw new Error("Change insert returned no row");
-    return { ok: true, change };
-  });
+      await writeRow(tx, input.module, input.guildId, values);
+      const [change] = await tx
+        .insert(settingsChanges)
+        .values({
+          guildId: input.guildId,
+          module: input.module,
+          changes: diff,
+          userId: input.userId,
+          username: input.username,
+        })
+        .returning();
+      if (!change) throw new Error("Change insert returned no row");
+      return { ok: true, change };
+    })
+    .then(async (result) => {
+      if (
+        result.ok &&
+        (input.module === "automod" || input.module === "welcome" || input.module === "gatehouse")
+      ) {
+        const { maybeRecordSetupCompleted } = await import("./funnel");
+        await maybeRecordSetupCompleted(db, input.guildId);
+      }
+      return result;
+    });
 }
 
 export type UndoResult =

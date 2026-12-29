@@ -20,6 +20,8 @@ export async function publicMetrics() {
       uptimePct,
       days,
       latency,
+      guildCount: status?.guildCount ?? null,
+      memberCount: status?.memberCount ?? null,
     };
   } catch {
     return null;

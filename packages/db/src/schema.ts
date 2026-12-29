@@ -1432,6 +1432,10 @@ export const botStatus = pgTable("bot_status", {
   id: integer("id").primaryKey().default(1),
   lastBeatAt: timestamp("last_beat_at", { withTimezone: true }).notNull(),
   startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+  /** Servers the bot is in, written with the heartbeat for the landing page. Null until the first count. */
+  guildCount: integer("guild_count"),
+  /** Members across those servers, from Discord's member counts. Null until the first count. */
+  memberCount: integer("member_count"),
 }).enableRLS();
 
 export type HealthSnapshot = typeof healthSnapshots.$inferSelect;
@@ -3608,3 +3612,43 @@ export const referralEvents = pgTable(
   ],
 ).enableRLS();
 export type ReferralEvent = typeof referralEvents.$inferSelect;
+
+/**
+ * First-occurrence conversion events, one row per server per kind. The bot, the dashboard
+ * and the Stripe webhook write them; the staff page reads the funnel. Never updated.
+ */
+export const funnelEvents = pgTable(
+  "funnel_events",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    guildId: text("guild_id")
+      .notNull()
+      .references(() => guilds.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("funnel_events_guild_kind").on(t.guildId, t.kind),
+    index("funnel_events_kind_at").on(t.kind, t.at),
+    check(
+      "funnel_events_kind",
+      sql`${t.kind} IN ('setup_completed', 'first_ai_build', 'first_group_or_raid', 'supply_pack', 'upgraded', 'ran_out_of_supplies')`,
+    ),
+    check("funnel_events_guild", sql`${t.guildId} ~ '^[0-9]+$'`),
+  ],
+).enableRLS();
+export type FunnelEvent = typeof funnelEvents.$inferSelect;
+
+/**
+ * Weekly owner summary: on unless the server opts out. The bot posts it and records when.
+ * Missing row means on, never sent.
+ */
+export const weeklySummarySettings = pgTable("weekly_summary_settings", {
+  guildId: text("guild_id")
+    .primaryKey()
+    .references(() => guilds.id, { onDelete: "cascade" }),
+  enabled: boolean("enabled").notNull().default(true),
+  lastSentAt: timestamp("last_sent_at", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}).enableRLS();
+export type WeeklySummarySettings = typeof weeklySummarySettings.$inferSelect;

@@ -20,6 +20,7 @@ import {
   getQmBuild,
   type LimitReason,
   latestWaitingQmBuild,
+  maybeRecordSetupCompleted,
   meterAiCall,
   QM_ATTEMPTS_PER_HOUR,
   QM_MICROS_PER_SUPPLY,
@@ -43,6 +44,7 @@ import {
   qmWriteItemId,
   qmWritePatches,
   readSettings,
+  recordFunnelEvent,
   recordQmCreated,
   reserveAiCall,
   resolveQmSettingRefs,
@@ -1034,10 +1036,13 @@ export async function applyBuild(
   build: QmBuild,
 ): Promise<ApplyOutcome> {
   const outcome = await runBuild(ctx, guild, build);
-  if (outcome.ok)
+  if (outcome.ok) {
     await settleBuildSupplies(ctx.db, build.id).catch((error: unknown) =>
       ctx.logger.warn("Couldn't settle a build's supplies", { guildId: guild.id, error }),
     );
+    await recordFunnelEvent(ctx.db, guild.id, "first_ai_build");
+    await maybeRecordSetupCompleted(ctx.db, guild.id);
+  }
   return outcome;
 }
 

@@ -4,6 +4,7 @@ import {
   getInsightsShare,
   makeInsightsShare,
   setInsightsShareEmbed,
+  setWeeklySummaryEnabled,
   stopInsightsShare,
 } from "@garrison/db";
 import { redirect } from "next/navigation";
@@ -19,6 +20,23 @@ async function manager(form: FormData) {
   const access = await checkGuildAccess(String(form.get("guildId") ?? ""), "manager");
   if (!access) redirect("/servers");
   return { ...access, path: `/servers/${access.guild.id}/insights` };
+}
+
+/** Weekly owner summary: on unless a manager turns it off. */
+export async function setWeeklySummary(form: FormData) {
+  const { guild, path } = await manager(form);
+  const db = await getDb();
+  const enabled = String(form.get("enabled") ?? "") === "on";
+  await setWeeklySummaryEnabled(db, guild.id, enabled);
+  return flashBack(
+    path,
+    {
+      ok: enabled
+        ? "Weekly summaries are on. Garrison posts last week's counts to the staff log, or DMs the owner."
+        : "Weekly summaries are off for this server.",
+    },
+    "#weekly",
+  );
 }
 
 export async function makeShare(form: FormData) {

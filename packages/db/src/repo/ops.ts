@@ -17,6 +17,7 @@ import {
   opsSignups,
 } from "../schema";
 import { addWeeksInZone } from "../time";
+import { maybeRecordSetupCompleted, recordFunnelEvent } from "./funnel";
 
 export async function getOpsTimezone(db: Db, guildId: string) {
   const [row] = await db.select().from(opsSettings).where(eq(opsSettings.guildId, guildId));
@@ -90,6 +91,10 @@ export interface CreateOpsEventInput {
 
 export async function createOpsEvent(db: Db, input: CreateOpsEventInput) {
   const [row] = await db.insert(opsEvents).values(input).onConflictDoNothing().returning();
+  if (row) {
+    await recordFunnelEvent(db, input.guildId, "first_group_or_raid");
+    await maybeRecordSetupCompleted(db, input.guildId);
+  }
   return row ?? null;
 }
 

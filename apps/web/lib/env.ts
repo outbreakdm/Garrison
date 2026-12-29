@@ -52,6 +52,13 @@ const schema = z.object({
     .max(100)
     .optional()
     .or(z.literal("").transform(() => undefined)),
+  /** Top.gg API token, same as the bot. Optional: the landing page vote link uses it or the webhook secret. */
+  TOPGG_TOKEN: z
+    .string()
+    .min(8)
+    .max(200)
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
   /** Top.gg's webhook secret (the listing's Webhooks page), for votes. Optional. */
   TOPGG_WEBHOOK_SECRET: z
     .string()
