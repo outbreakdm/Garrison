@@ -829,7 +829,14 @@
       "breakpoints": true
     },
     {
-      "idx": 118,
+      "idx": 119,
+      "version": "7",
+      "when": 1798513529058,
+      "tag": "0119_funnel_weekly_social",
+      "breakpoints": true
+    },
+    {
+      "idx": 120,
       "version": "7",
       "when": 1798520000000,
       "tag": "0120_reports_workflow_waits",

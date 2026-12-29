@@ -1,5 +1,5 @@
--- Member reports and workflow wait steps. Numbered 0120 because 0118 and 0119 are reserved
--- by parallel pull requests.
+-- Member reports and workflow wait steps. Follows 0119. 0118 stays reserved if a parallel
+-- pull request still needs that number.
 ALTER TYPE "public"."settings_module" ADD VALUE 'reports';--> statement-breakpoint
 CREATE TABLE "report_settings" (
 	"guild_id" text PRIMARY KEY NOT NULL,

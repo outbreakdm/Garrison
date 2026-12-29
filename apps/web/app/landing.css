@@ -599,6 +599,35 @@
   font-size: 12px;
 }
 
+/* Social proof: real server and member counts, and a Top.gg vote when the listing is set. */
+.lp-proof__counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 16px;
+  margin: 0;
+}
+.lp-proof__counts > div {
+  padding: 20px 22px;
+  border: 1px solid var(--lp-line);
+  border-radius: var(--lp-r);
+  background: var(--lp-surface);
+}
+.lp-proof__counts dt {
+  color: var(--lp-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.lp-proof__counts dd {
+  margin: 6px 0 0;
+  font-size: 32px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.lp-proof__vote {
+  margin: 24px 0 0;
+  text-align: center;
+}
+
 /* Sections */
 .lp-section {
   max-width: var(--lp-max);
@@ -1543,6 +1572,44 @@
 /* A recording: 16:9, its poster until it plays, and a quiet pause button. */
 .demo-clip {
   position: relative;
+}
+.demo-clip__open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+.demo-clip__dialog {
+  width: min(1120px, calc(100vw - 32px));
+  max-width: none;
+  padding: 0;
+  border: 1px solid var(--lp-line, var(--line));
+  border-radius: 12px;
+  background: #0a0a0a;
+  color: #fff;
+}
+.demo-clip__dialog::backdrop {
+  background: rgb(0 0 0 / 0.72);
+}
+.demo-clip__large {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  background: #0a0a0a;
+}
+.demo-clip__close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 6px 10px;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 999px;
+  background: rgb(10 10 10 / 0.82);
+  color: #fff;
+  cursor: pointer;
 }
 .lp-feature__visual .demo-clip {
   overflow: hidden;

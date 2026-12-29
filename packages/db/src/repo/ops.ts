@@ -17,6 +17,7 @@ import {
   opsSignups,
 } from "../schema";
 import { addWeeksInZone } from "../time";
+import { maybeRecordSetupCompleted, recordFunnelEvent } from "./funnel";
 
 export async function getOpsTimezone(db: Db, guildId: string) {
   const [row] = await db.select().from(opsSettings).where(eq(opsSettings.guildId, guildId));
@@ -90,6 +91,10 @@ export interface CreateOpsEventInput {
 
 export async function createOpsEvent(db: Db, input: CreateOpsEventInput) {
   const [row] = await db.insert(opsEvents).values(input).onConflictDoNothing().returning();
+  if (row) {
+    await recordFunnelEvent(db, input.guildId, "first_group_or_raid");
+    await maybeRecordSetupCompleted(db, input.guildId);
+  }
   return row ?? null;
 }
 
@@ -402,6 +407,15 @@ export async function finishPastEvents(db: Db, now = new Date()) {
     if (created) next.push(created);
   }
   return { done, next };
+}
+
+/** Whether this server has ever scheduled a raid, including ones that already ran. */
+export async function hasAnyOpsEvent(db: Db, guildId: string) {
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(opsEvents)
+    .where(eq(opsEvents.guildId, guildId));
+  return (row?.n ?? 0) > 0;
 }
 
 /** Count of scheduled events per guild, for a simple spam limit. */

@@ -19,6 +19,7 @@ const PUBLIC_PATHS = new Set([
   "/icon.svg",
   "/favicon.ico",
   "/robots.txt",
+  "/sitemap.xml",
   // Riot Games checks this file to approve the production API key (League rank roles).
   "/riot.txt",
 ]);

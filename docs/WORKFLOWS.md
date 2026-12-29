@@ -44,4 +44,4 @@ Webhooks to other services.
 ## Deploying it
 
 Migration `0114` must be applied before the dashboard and bot are deployed: both read the new table.
-Wait steps need migration `0120` (`0118` and `0119` are reserved by parallel pull requests).
+Wait steps need migration `0120`, which follows `0119`.

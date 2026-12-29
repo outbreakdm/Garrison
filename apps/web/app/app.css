@@ -3358,6 +3358,18 @@ button.list-rows__remove:focus-visible {
   line-height: 32px;
   font-variant-numeric: tabular-nums;
 }
+.staff-funnel__windows {
+  display: flex;
+  gap: 12px;
+  margin: 0 16px 12px;
+}
+.staff-funnel__windows a {
+  color: var(--text-muted);
+}
+.staff-funnel__on {
+  color: var(--text);
+  font-weight: 650;
+}
 .seats-list__who {
   display: inline-flex;
   align-items: baseline;
@@ -3655,6 +3667,9 @@ button.list-rows__remove:focus-visible {
   color: inherit;
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+.legal-note__keep {
+  white-space: nowrap;
 }
 
 /* --- Shell: the rail and the phone menu (adapt pass) ------------------------------------

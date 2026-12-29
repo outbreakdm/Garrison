@@ -11,6 +11,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { artSrc } from "@/components/Art";
 import { BuildBox } from "@/components/BuildBox";
 import { DemoClip } from "@/components/DemoClip";
 import { HeroApp } from "@/components/HeroApp";
@@ -24,6 +25,7 @@ import { getDb } from "@/lib/db";
 import { siteUrl } from "@/lib/hosts";
 import { LEGAL } from "@/lib/legal";
 import { publicMetrics } from "@/lib/public-metrics";
+import { publicProof } from "@/lib/public-proof";
 import { SESSION_COOKIE } from "@/lib/session";
 import { currentTheme } from "@/lib/theme";
 import { SeatLine } from "./servers/[guildId]/rally/Seats";
@@ -34,6 +36,8 @@ const LANDING_TITLE = "Garrison · The AI all-in-one Discord bot for gaming comm
 const LANDING_DESCRIPTION =
   "Garrison is the AI all-in-one Discord bot for guilds, clans, LFG hubs and raid teams. Quartermaster builds the server, Rally fills squads, Ops runs raid rosters, and safety tools stay free.";
 
+const OG_IMAGE = artSrc("og");
+
 export const metadata: Metadata = {
   title: { absolute: LANDING_TITLE },
   description: LANDING_DESCRIPTION,
@@ -41,10 +45,13 @@ export const metadata: Metadata = {
   openGraph: {
     title: LANDING_TITLE,
     description: LANDING_DESCRIPTION,
+    ...(OG_IMAGE ? { images: [OG_IMAGE] } : {}),
   },
   twitter: {
+    card: "summary_large_image",
     title: LANDING_TITLE,
     description: LANDING_DESCRIPTION,
+    ...(OG_IMAGE ? { images: [OG_IMAGE] } : {}),
   },
 };
 
@@ -72,6 +79,22 @@ const CATALOG: { group: string; tint: Tint; items: [NavIconName, string, string]
         "insights",
         "Insights",
         "Messages, active members, joins and leaves, and the busiest hours. Counts only.",
+      ],
+    ],
+  },
+  {
+    group: "Gaming",
+    tint: "volt",
+    items: [
+      [
+        "groups",
+        "Groups and raids",
+        "Rally LFG with auto-voice when the squad fills, and Ops raid rosters with caps, a bench and reminders.",
+      ],
+      [
+        "voice",
+        "Voice rooms",
+        "Join “New room” to get a voice channel of your own. It's deleted once empty.",
       ],
     ],
   },
@@ -188,22 +211,6 @@ const CATALOG: { group: string; tint: Tint; items: [NavIconName, string, string]
       ],
     ],
   },
-  {
-    group: "Gaming",
-    tint: "volt",
-    items: [
-      [
-        "groups",
-        "Groups and raids",
-        "Rally LFG with auto-voice when the squad fills, and Ops raid rosters with caps, a bench and reminders.",
-      ],
-      [
-        "voice",
-        "Voice rooms",
-        "Join “New room” to get a voice channel of your own. It's deleted once empty.",
-      ],
-    ],
-  },
 ];
 
 /** How many modules Garrison has, from the catalog above. */
@@ -215,7 +222,7 @@ const limit = (v: number | boolean) =>
 const SECURITY = [
   "Garrison asks only for the permissions it uses, never Administrator, and /health tells you when something's off.",
   "Anti-nuke and its trusted list are owner-only, so a compromised admin can't switch them off first.",
-  "The AI assistant only adds channels and roles, new roles get only member permissions, and a person approves every plan.",
+  "The AI assistant can add, change and delete channels and roles. New roles get only member permissions, a person reviews and applies every plan, and Undo puts back what a build created or changed. Deletions can't be brought back.",
   "Message text is kept only where it's the point: tickets, suggestions and appeals, and logs if you turn it on. Ticket and log text expires on a schedule.",
   "The dashboard signs in with Discord, keeps no Discord token, and re-checks your permissions on every page.",
 ];
@@ -464,8 +471,9 @@ export default async function Home({
   // Marketing links (?ref=tiktok): count the visit, and carry the ref through Add to Discord.
   const ref = cleanRef(Array.isArray(raw) ? raw[0] : raw);
   const invite = clientId && /^\d+$/.test(clientId) ? (ref ? `/add?ref=${ref}` : "/add") : null;
-  const [metrics, theme] = await Promise.all([
+  const [metrics, proof, theme] = await Promise.all([
     publicMetrics(),
+    publicProof(),
     currentTheme(),
     ref
       ? getDb()
@@ -951,6 +959,38 @@ export default async function Home({
             </div>
           </div>
         </section>
+
+        {proof ? (
+          <section className="lp-section lp-proof" id="proof" aria-labelledby="lp-proof">
+            <div className="lp-section__head">
+              <h2 className="lp-h2" id="lp-proof">
+                Garrison in the wild
+              </h2>
+              <p>Real counts from servers Garrison is in. Nothing here is estimated.</p>
+            </div>
+            <dl className="lp-proof__counts">
+              {proof.servers !== null ? (
+                <div>
+                  <dt>Servers</dt>
+                  <dd>{proof.servers.toLocaleString("en-US")}</dd>
+                </div>
+              ) : null}
+              {proof.members !== null ? (
+                <div>
+                  <dt>Members</dt>
+                  <dd>{proof.members.toLocaleString("en-US")}</dd>
+                </div>
+              ) : null}
+            </dl>
+            {proof.voteUrl ? (
+              <p className="lp-proof__vote">
+                <a className="g-btn g-btn--secondary" href={proof.voteUrl} rel="nofollow">
+                  Vote for Garrison on Top.gg
+                </a>
+              </p>
+            ) : null}
+          </section>
+        ) : null}
 
         <section className="lp-section lp-trust" id="security" aria-labelledby="lp-security">
           <div className="lp-trust__copy">

@@ -117,6 +117,11 @@ export async function pruneOperations(db: Db): Promise<number> {
   return Number(row?.removed ?? 0);
 }
 
+/** Servers and members the bot is in, for the landing page. Written with the heartbeat. */
+export async function savePublicCounts(db: Db, guildCount: number, memberCount: number) {
+  await db.update(botStatus).set({ guildCount, memberCount }).where(eq(botStatus.id, 1));
+}
+
 /** One heartbeat a minute: refreshes bot_status and counts the minute toward today's uptime. */
 export async function heartbeat(db: Db, startedAt: Date, now = new Date()) {
   await db

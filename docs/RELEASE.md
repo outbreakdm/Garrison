@@ -141,6 +141,7 @@ Discord's 680×240 at 2x).
 **OAuth2**
 
 - [x] Redirect: `https://dash.garrisonbot.com/auth/callback` (sign-in works).
+- [ ] Redirect: `https://dash.garrisonbot.com/auth/installed` (after Add to Discord, the owner lands on that server's Overview). Leave `DISCORD_INSTALL_REDIRECT` unset until this redirect is registered; invite links omit `redirect_uri` while it is off.
 
 **Verification**
 

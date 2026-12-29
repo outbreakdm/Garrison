@@ -34,6 +34,13 @@ const GROUPS: { name: string; foot?: boolean; items: NavItem[] }[] = [
     ],
   },
   {
+    name: "Gaming",
+    items: [
+      { id: "volt", href: "/rally", name: "Groups and raids", icon: "groups" },
+      { id: "volt", href: "/voice", name: "Voice rooms", icon: "voice" },
+    ],
+  },
+  {
     name: "Safety",
     items: [
       { id: "cobalt", href: "/watch", name: "Moderation", icon: "moderation" },
@@ -75,13 +82,6 @@ const GROUPS: { name: string; foot?: boolean; items: NavItem[] }[] = [
     items: [
       { id: "orchid", href: "/parley", name: "Tickets", icon: "tickets" },
       { id: "orchid", href: "/applications", name: "Applications", icon: "applications" },
-    ],
-  },
-  {
-    name: "Gaming",
-    items: [
-      { id: "volt", href: "/rally", name: "Groups and raids", icon: "groups" },
-      { id: "volt", href: "/voice", name: "Voice rooms", icon: "voice" },
     ],
   },
   {

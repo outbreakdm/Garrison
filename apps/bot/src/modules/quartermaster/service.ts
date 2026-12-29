@@ -20,6 +20,7 @@ import {
   getQmBuild,
   type LimitReason,
   latestWaitingQmBuild,
+  maybeRecordSetupCompleted,
   meterAiCall,
   QM_ATTEMPTS_PER_HOUR,
   QM_MICROS_PER_SUPPLY,
@@ -43,6 +44,7 @@ import {
   qmWriteItemId,
   qmWritePatches,
   readSettings,
+  recordFunnelEvent,
   recordQmCreated,
   reserveAiCall,
   resolveQmSettingRefs,
@@ -54,6 +56,8 @@ import {
   undoSettingsChange,
 } from "@garrison/db";
 import {
+  ButtonBuilder,
+  ButtonStyle,
   ChannelType,
   type Guild,
   type GuildChannel,
@@ -441,7 +445,7 @@ export type PlanOutcome =
       /** The waiting plan this one replaced, when it was a revision. */
       replaced: QmBuild | null;
     }
-  | { ok: false; error: string };
+  | { ok: false; error: string; supplies?: SuppliesInfo };
 
 /** Builds a continuation can start from: a plan still waiting (they don't expire), or one that was built. */
 export function canContinue(build: QmBuild) {
@@ -872,6 +876,10 @@ export async function planBuild(
     return {
       ok: false,
       error: limitMessage(reserved.reason, reserved.allowance, buySuppliesUrl(ctx, guild.id)),
+      supplies:
+        reserved.reason === "supplies" || reserved.reason === "person"
+          ? reserved.allowance
+          : undefined,
     };
   const maxOperations = Math.max(
     1,
@@ -969,6 +977,10 @@ export type SuppliesInfo = Pick<AiAllowance, "tier" | "pool" | "perPerson" | "sh
 export const buySuppliesUrl = (ctx: BotContext, guildId: string) =>
   ctx.appUrl ? `${ctx.appUrl.replace(/\/$/, "")}/servers/${guildId}/plan#supplies` : undefined;
 
+/** Plan page, for the See Pro button on a Free server that's out of supplies. */
+export const planUrl = (ctx: BotContext, guildId: string) =>
+  ctx.appUrl ? `${ctx.appUrl.replace(/\/$/, "")}/servers/${guildId}/plan` : undefined;
+
 /**
  * Not enough supplies left, in plain words: when the pool renews, and where to buy a pack
  * (with a link where one shows as a link, as in Discord).
@@ -982,6 +994,20 @@ export function suppliesMessage(a: SuppliesInfo, buyUrl?: string) {
   if (a.shared)
     return `Your Agency servers have used this month's ${pool} AI assistant supplies. ${renew}${buy}`;
   return `This server has used this month's ${pool} AI assistant supplies. ${renew}${buy}`;
+}
+
+/** Buy a pack, and See Pro on Free, as link buttons beside the out-of-supplies message. */
+export function suppliesButtons(ctx: BotContext, guildId: string, a: SuppliesInfo) {
+  const buttons: ButtonBuilder[] = [];
+  const buy = buySuppliesUrl(ctx, guildId);
+  if (buy)
+    buttons.push(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel("Buy a pack").setURL(buy));
+  if (a.tier === "free") {
+    const pro = planUrl(ctx, guildId);
+    if (pro)
+      buttons.push(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel("See Pro").setURL(pro));
+  }
+  return buttons;
 }
 
 /** Why an AI call can't start, in plain words. */
@@ -1010,10 +1036,13 @@ export async function applyBuild(
   build: QmBuild,
 ): Promise<ApplyOutcome> {
   const outcome = await runBuild(ctx, guild, build);
-  if (outcome.ok)
+  if (outcome.ok) {
     await settleBuildSupplies(ctx.db, build.id).catch((error: unknown) =>
       ctx.logger.warn("Couldn't settle a build's supplies", { guildId: guild.id, error }),
     );
+    await recordFunnelEvent(ctx.db, guild.id, "first_ai_build");
+    await maybeRecordSetupCompleted(ctx.db, guild.id);
+  }
   return outcome;
 }
 

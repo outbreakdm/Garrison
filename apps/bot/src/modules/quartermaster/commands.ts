@@ -15,7 +15,14 @@ import { slash } from "../../lib/slash.js";
 import { safeText } from "../../lib/text.js";
 import { describeEdits } from "./edits.js";
 import { describeOrders, describePlan, type ServerSnapshot } from "./plan.js";
-import { applyBuild, planBuild, REQUEST_MAX, undoBuild, undoSettingsNote } from "./service.js";
+import {
+  applyBuild,
+  planBuild,
+  REQUEST_MAX,
+  suppliesButtons,
+  undoBuild,
+  undoSettingsNote,
+} from "./service.js";
 
 export const QM_PREFIX = "qm";
 const UUID = /^[0-9a-f-]{36}$/;
@@ -191,7 +198,10 @@ export const qm: Command = {
       request,
     );
     if (!outcome.ok) {
-      await interaction.editReply(notice(outcome.error, "alert"));
+      const actions = outcome.supplies
+        ? suppliesButtons(ctx, guild.id, outcome.supplies)
+        : undefined;
+      await interaction.editReply(notice(outcome.error, "alert", actions));
       return;
     }
     await interaction.editReply(

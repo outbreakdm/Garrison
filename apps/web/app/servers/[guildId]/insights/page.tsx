@@ -4,6 +4,7 @@ import {
   getInsights,
   getInsightsBefore,
   getInsightsShare,
+  getWeeklySummarySettings,
 } from "@garrison/db";
 import type { Metadata } from "next";
 import { CopyButton } from "@/components/CopyButton";
@@ -14,7 +15,7 @@ import { channelNames } from "@/lib/discord";
 import { env } from "@/lib/env";
 import { readFlash } from "@/lib/flash";
 import { requireGuildAccess } from "@/lib/session";
-import { makeShare, setShareEmbed, stopShare } from "./actions";
+import { makeShare, setShareEmbed, setWeeklySummary, stopShare } from "./actions";
 
 export const metadata: Metadata = { title: "Insights" };
 
@@ -33,12 +34,13 @@ export default async function InsightsPage({
   const maxDays = ent["insights.days"];
   const asked = Number(query.days);
   const days = INSIGHT_WINDOWS.find((w) => w === asked && w <= maxDays) ?? 30;
-  const [data, before, names, share, flash] = await Promise.all([
+  const [data, before, names, share, weekly, flash] = await Promise.all([
     getInsights(db, guild.id, days),
     // Compared only as far back as the plan reaches: 7 days on Free, 90 on Pro.
     days * 2 <= maxDays ? getInsightsBefore(db, guild.id, days) : null,
     channelNames(guild.id).catch(() => new Map<string, string>()),
     getInsightsShare(db, guild.id),
+    getWeeklySummarySettings(db, guild.id).catch(() => ({ enabled: true, lastSentAt: null })),
     readFlash(),
   ]);
   const shareUrl = share ? `${env().APP_URL}/share/insights/${share.token}` : null;
@@ -85,6 +87,30 @@ export default async function InsightsPage({
           A year of insights instead of 30 days, and a spreadsheet of every day.
         </ProUpsell>
       )}
+
+      <section className="g-card card-col" id="weekly" aria-labelledby="weekly-title">
+        <div className="row-between">
+          <h2 className="card-title" id="weekly-title">
+            Weekly summary
+          </h2>
+          {weekly.enabled ? <span className="g-badge g-badge--go">On</span> : null}
+        </div>
+        <p className="g-help">
+          Once a week Garrison posts joins, messages, raids run and supplies used to the moderation
+          log channel, or DMs the owner if none is set. Turn it off here.
+        </p>
+        {role !== "manager" ? (
+          <p className="g-help">Only an administrator can change this.</p>
+        ) : (
+          <form action={setWeeklySummary}>
+            <input type="hidden" name="guildId" value={guild.id} />
+            <input type="hidden" name="enabled" value={weekly.enabled ? "" : "on"} />
+            <button type="submit" className="g-btn g-btn--secondary">
+              {weekly.enabled ? "Turn weekly summaries off" : "Turn weekly summaries on"}
+            </button>
+          </form>
+        )}
+      </section>
 
       <section className="g-card card-col share-panel" id="share" aria-labelledby="share-title">
         <div className="row-between">
