@@ -11,17 +11,11 @@ import {
 import Link from "next/link";
 import { runSetupStep } from "@/app/servers/[guildId]/setup-actions";
 
-const STATE_WORD: Record<SetupStatus, string> = {
-  done: "Done",
-  skipped: "Skipped",
-  todo: "",
-};
-
 /**
  * Gaming-ready setup on a new server's Overview: protect it, welcome people, post an LFG
  * panel, schedule the first raid, then let the AI assistant build the rest. Each step ticks
- * itself off from the server's real settings; Skip puts a step aside; the card stays for a
- * finished state until it's dismissed.
+ * itself off from the server's real settings; Skip puts a step aside and Undo brings it back.
+ * The header always shows how many of the five are done, with a progress bar.
  */
 export function SetupCard({
   guildId,
@@ -36,7 +30,6 @@ export function SetupCard({
 }) {
   const counts = setupCounts(progress);
   const finished = setupFinished(progress);
-  const settled = counts.done + counts.skipped;
 
   if (finished) {
     return (
@@ -47,34 +40,52 @@ export function SetupCard({
           </span>
           <div>
             <h2 className="starter__title" id="setup-title">
-              This server is ready to play
+              Garrison has this server ready to play
             </h2>
             <p className="starter__sub">
-              {counts.skipped
-                ? `${counts.done} of ${counts.total} steps are on. ${counts.skipped} ${
-                    counts.skipped === 1 ? "was" : "were"
-                  } skipped and can still be turned on from the menu.`
-                : "Protection, welcome, groups and the first raid are in place. Garrison is ready for the squad."}
+              {counts.done === counts.total
+                ? "Protection, welcome, groups and the first raid are in place. The squad can start."
+                : counts.done
+                  ? `${counts.done} of ${counts.total} steps are on. Undo a skipped step if Garrison should still do it.`
+                  : "Every step is settled. Undo a skipped step if Garrison should still do it."}
             </p>
           </div>
         </div>
+        <Progress counts={counts} />
         <ul className="starter__done-list">
           {SETUP_STEPS.map((step) => (
             <li key={step} data-status={progress[step]}>
               <span>{SETUP_COPY[step].name}</span>
-              <span>{STATE_WORD[progress[step]]}</span>
+              {progress[step] === "done" ? (
+                <span>Done</span>
+              ) : (
+                <form action={runSetupStep}>
+                  <input type="hidden" name="guildId" value={guildId} />
+                  <input type="hidden" name="step" value="undo" />
+                  <input type="hidden" name="which" value={step} />
+                  <button type="submit" className="g-btn g-btn--ghost g-btn--sm">
+                    Undo
+                  </button>
+                </form>
+              )}
             </li>
           ))}
         </ul>
         <div className="starter__done-actions">
-          <Link className="g-btn g-btn--primary" href={`/servers/${guildId}/rally`}>
+          <Link className="g-btn g-btn--primary" href={`/servers/${guildId}/quartermaster`}>
+            Open the AI assistant
+          </Link>
+          <Link className="g-btn g-btn--ghost" href={`/servers/${guildId}/insights`}>
+            Open Insights
+          </Link>
+          <Link className="g-btn g-btn--ghost" href={`/servers/${guildId}/rally`}>
             Open Groups and raids
           </Link>
           <form action={runSetupStep}>
             <input type="hidden" name="guildId" value={guildId} />
             <input type="hidden" name="step" value="hide" />
             <button type="submit" className="g-btn g-btn--ghost">
-              Dismiss
+              Collapse
             </button>
           </form>
         </div>
@@ -89,10 +100,12 @@ export function SetupCard({
           <h2 className="starter__title" id="setup-title">
             Get this server ready to play
           </h2>
+          <p className="starter__count">
+            {counts.done} of {counts.total} done
+            {counts.skipped ? ` · ${counts.skipped} skipped` : ""}
+          </p>
           <p className="starter__sub">
-            {counts.todo === counts.total
-              ? "Protect it, welcome people, post an LFG panel, then schedule the first raid."
-              : `${settled} of ${counts.total} done.`}
+            Protect it, welcome people, post an LFG panel, then schedule the first raid.
           </p>
         </div>
         <form action={runSetupStep}>
@@ -103,16 +116,7 @@ export function SetupCard({
           </button>
         </form>
       </div>
-      <div
-        className="starter__progress"
-        role="progressbar"
-        aria-valuemin={0}
-        aria-valuemax={counts.total}
-        aria-valuenow={settled}
-        aria-label={`${settled} of ${counts.total} setup steps finished`}
-      >
-        <span className="starter__progress-bar" data-done={settled} />
-      </div>
+      <Progress counts={counts} />
       <ol className="starter__steps">
         {SETUP_STEPS.map((step, i) => (
           <SetupRow
@@ -127,6 +131,22 @@ export function SetupCard({
         ))}
       </ol>
     </section>
+  );
+}
+
+function Progress({ counts }: { counts: { done: number; skipped: number; total: number } }) {
+  const settled = counts.done + counts.skipped;
+  return (
+    <div
+      className="starter__progress"
+      role="progressbar"
+      aria-valuemin={0}
+      aria-valuemax={counts.total}
+      aria-valuenow={counts.done}
+      aria-label={`${counts.done} of ${counts.total} setup steps done`}
+    >
+      <span className="starter__progress-bar" data-done={settled} />
+    </div>
   );
 }
 
@@ -146,54 +166,50 @@ function SetupRow({
   raidDefaults: { date: string; time: string };
 }) {
   const copy = SETUP_COPY[step];
-  const done = status !== "todo";
   return (
     <li
-      className={`starter__step${done ? " is-done" : ""}${status === "skipped" ? " is-skipped" : ""}${step === "build" || step === "raid" ? " starter__step--wide" : ""}`}
+      className={`starter__step${status === "done" ? " is-done" : ""}${status === "skipped" ? " is-skipped" : ""}`}
     >
       <span className="starter__n" aria-hidden="true">
         {status === "done" ? "✓" : status === "skipped" ? "–" : n}
       </span>
       <div className="starter__body">
         <h3 className="starter__name">{copy.name}</h3>
-        {done ? null : <p className="starter__about">{copy.about}</p>}
+        {status === "todo" ? <p className="starter__about">{copy.about}</p> : null}
       </div>
       {status === "done" ? (
         <span className="starter__state">Done</span>
       ) : status === "skipped" ? (
-        <span className="starter__state starter__state--skipped">Skipped</span>
+        <div className="starter__actions">
+          <span className="starter__state starter__state--skipped">Skipped</span>
+          <form action={runSetupStep}>
+            <input type="hidden" name="guildId" value={guildId} />
+            <input type="hidden" name="step" value="undo" />
+            <input type="hidden" name="which" value={step} />
+            <button type="submit" className="g-btn g-btn--ghost g-btn--sm">
+              Undo
+            </button>
+          </form>
+        </div>
       ) : (
-        <>
-          <div className="starter__actions">
-            {step === "build" || step === "raid" ? null : (
-              <StepForm
-                step={step}
-                guildId={guildId}
-                channels={channels}
-                raidDefaults={raidDefaults}
-                actionLabel={copy.action}
-              />
-            )}
-            <form action={runSetupStep}>
-              <input type="hidden" name="guildId" value={guildId} />
-              <input type="hidden" name="step" value="skip" />
-              <input type="hidden" name="which" value={step} />
-              <button type="submit" className="g-btn g-btn--ghost g-btn--sm">
-                Skip
-              </button>
-            </form>
-          </div>
-          {step === "build" || step === "raid" ? (
-            <StepForm
-              step={step}
-              guildId={guildId}
-              channels={channels}
-              raidDefaults={raidDefaults}
-              actionLabel={copy.action}
-            />
-          ) : null}
-        </>
+        <form action={runSetupStep} className="starter__skip">
+          <input type="hidden" name="guildId" value={guildId} />
+          <input type="hidden" name="step" value="skip" />
+          <input type="hidden" name="which" value={step} />
+          <button type="submit" className="g-btn g-btn--ghost g-btn--sm">
+            Skip
+          </button>
+        </form>
       )}
+      {status === "todo" ? (
+        <StepForm
+          step={step}
+          guildId={guildId}
+          channels={channels}
+          raidDefaults={raidDefaults}
+          actionLabel={copy.action}
+        />
+      ) : null}
     </li>
   );
 }

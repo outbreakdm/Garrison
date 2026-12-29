@@ -376,7 +376,14 @@ export default async function ServersPage({
                         meta={
                           <InviteDialog
                             guildName={g.name}
-                            href={inviteUrl(clientId, g.id, installRedirectUri(env().APP_URL))}
+                            href={inviteUrl(
+                              clientId,
+                              g.id,
+                              installRedirectUri(
+                                env().APP_URL,
+                                process.env.DISCORD_INSTALL_REDIRECT,
+                              ),
+                            )}
                           />
                         }
                       />

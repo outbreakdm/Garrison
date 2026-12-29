@@ -407,7 +407,11 @@ export default async function OverviewPage({
   const clientId = process.env.DISCORD_CLIENT_ID;
   const fixUrl =
     clientId && /^\d+$/.test(clientId)
-      ? inviteUrl(clientId, guild.id, installRedirectUri(process.env.APP_URL))
+      ? inviteUrl(
+          clientId,
+          guild.id,
+          installRedirectUri(process.env.APP_URL, process.env.DISCORD_INSTALL_REDIRECT),
+        )
       : null;
   const now = Date.now();
   const ago = (d: Date) => {

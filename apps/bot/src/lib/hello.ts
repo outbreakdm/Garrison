@@ -57,7 +57,7 @@ export function helloCard(guildId: string, appUrl: string | undefined): Card {
   return {
     tone: "volt",
     title: HELLO_TITLE,
-    status: "Ready in about 5 minutes",
+    status: `0 of ${SETUP_STEPS.length} done`,
     lead: "Open the dashboard to set it up",
     blocks: [
       {

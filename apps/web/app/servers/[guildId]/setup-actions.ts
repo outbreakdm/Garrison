@@ -53,12 +53,12 @@ export async function runSetupStep(form: FormData) {
     jar.set(setupHiddenCookie(guild.id), "1", { ...SETUP_COOKIE, path: base });
     redirect(base);
   }
-  if (step === "skip") {
+  if (step === "skip" || step === "undo") {
     const which = String(form.get("which") ?? "");
     if (!isSetupStep(which)) return back({ error: "That step doesn't exist." });
-    const next = [
-      ...new Set([...readSkippedSteps(jar.get(setupSkippedCookie(guild.id))?.value), which]),
-    ];
+    const current = readSkippedSteps(jar.get(setupSkippedCookie(guild.id))?.value);
+    const next =
+      step === "skip" ? [...new Set([...current, which])] : current.filter((s) => s !== which);
     jar.set(setupSkippedCookie(guild.id), writeSkippedSteps(next), { ...SETUP_COOKIE, path: base });
     redirect(`${base}#setup`);
   }

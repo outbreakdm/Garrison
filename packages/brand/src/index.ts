@@ -175,9 +175,17 @@ export const inviteSettings = {
     bit(38), // Send Messages in Threads
 } as const;
 
-/** Where Discord sends the owner after Guild Install, when that redirect is registered. */
-export function installRedirectUri(appUrl: string | undefined) {
-  if (!appUrl) return undefined;
+/** True only when the owner has turned the post-install dashboard redirect on. */
+export function installRedirectEnabled(flag: string | undefined) {
+  return flag === "1" || flag === "true";
+}
+
+/**
+ * Where Discord sends the owner after Guild Install. Off unless DISCORD_INSTALL_REDIRECT is
+ * on, so invite links keep working until APP_URL/auth/installed is registered.
+ */
+export function installRedirectUri(appUrl: string | undefined, flag?: string) {
+  if (!installRedirectEnabled(flag) || !appUrl) return undefined;
   try {
     return `${new URL(appUrl).origin}/auth/installed`;
   } catch {

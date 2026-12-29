@@ -58,7 +58,7 @@ async function checkDiscord(token: string, clientId: string) {
         "Public Bot is on: anyone with the invite link can add Garrison. Turn it off while testing.",
       );
     console.log(
-      `  → Invite link: ${inviteUrl(clientId, undefined, installRedirectUri(process.env.APP_URL))}`,
+      `  → Invite link: ${inviteUrl(clientId, undefined, installRedirectUri(process.env.APP_URL, process.env.DISCORD_INSTALL_REDIRECT))}`,
     );
   } catch (error) {
     fail(`Couldn't reach Discord (${(error as Error).message}). Check the host's network.`);

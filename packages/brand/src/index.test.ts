@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { installRedirectUri, inviteUrl } from "./index";
+import { installRedirectEnabled, installRedirectUri, inviteUrl } from "./index";
 
 describe("inviteUrl", () => {
   it("asks for Guild Install with bot and commands, and no redirect by default", () => {
@@ -18,11 +18,14 @@ describe("inviteUrl", () => {
 });
 
 describe("installRedirectUri", () => {
-  it("points at the dashboard's post-install route", () => {
-    expect(installRedirectUri("https://dash.garrisonbot.com/")).toBe(
+  it("stays off until the flag is on, even when APP_URL is set", () => {
+    expect(installRedirectEnabled(undefined)).toBe(false);
+    expect(installRedirectEnabled("0")).toBe(false);
+    expect(installRedirectUri("https://dash.garrisonbot.com/", undefined)).toBeUndefined();
+    expect(installRedirectUri("https://dash.garrisonbot.com/", "1")).toBe(
       "https://dash.garrisonbot.com/auth/installed",
     );
-    expect(installRedirectUri(undefined)).toBeUndefined();
-    expect(installRedirectUri("not a url")).toBeUndefined();
+    expect(installRedirectUri(undefined, "true")).toBeUndefined();
+    expect(installRedirectUri("not a url", "1")).toBeUndefined();
   });
 });

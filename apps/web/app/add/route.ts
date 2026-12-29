@@ -21,7 +21,11 @@ export async function GET(request: NextRequest) {
     console.warn("Counting an Add to Discord click failed", error);
   }
   return NextResponse.redirect(
-    inviteUrl(clientId, undefined, installRedirectUri(process.env.APP_URL)),
+    inviteUrl(
+      clientId,
+      undefined,
+      installRedirectUri(process.env.APP_URL, process.env.DISCORD_INSTALL_REDIRECT),
+    ),
     {
       status: 302,
       headers: { "cache-control": "no-store" },

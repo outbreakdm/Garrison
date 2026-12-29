@@ -58,6 +58,7 @@ describe("the starting guide", () => {
     const at = order.map((step) => all.indexOf(step));
     expect(at.every((i) => i >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(all).toContain("0 of 5 done");
     expect(all).toContain("Open the dashboard to set it up");
     expect(all).toContain("looking-for-group");
     expect(links(payload)).toEqual(
