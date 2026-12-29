@@ -9,7 +9,7 @@ import {
 } from "./funnel";
 import { upsertGuild } from "./guilds";
 import { createOpsEvent } from "./ops";
-import { createLfgPost } from "./rally";
+import { createLfgPost, setLfgPanelMessage } from "./rally";
 import { applySettingsChange } from "./settings";
 
 let db: Db;
@@ -83,7 +83,7 @@ describe("funnel events (migration 0119)", () => {
     expect(await hasFunnelEvent(db, G, "first_group_or_raid")).toBe(true);
   });
 
-  it("records setup completed only when Protect, Welcome and Build are all done", async () => {
+  it("records setup completed only when every Overview step is actually done", async () => {
     await as("garrison_web");
     expect(await maybeRecordSetupCompleted(db, G)).toBe(false);
     await applySettingsChange(db, {
@@ -107,7 +107,18 @@ describe("funnel events (migration 0119)", () => {
        VALUES ('${G}', 1, '1', 'owner', 'build', 'done', '[]'::jsonb, 'test', 'applied', now())`,
     );
     await as("garrison_web");
-    expect(await maybeRecordSetupCompleted(db, G)).toBe(true);
+    // Protect, Welcome and Build are not enough: the LFG panel still has to be posted.
+    // The earlier test already scheduled a raid, which is the Overview's raid step.
+    expect(await maybeRecordSetupCompleted(db, G)).toBe(false);
+    await exec("RESET ROLE");
+    await as("garrison_bot");
+    await setLfgPanelMessage(db, G, {
+      channelId: "200000000000000001",
+      messageId: "400000000000000001",
+    });
+    await exec("RESET ROLE");
+    expect(await hasFunnelEvent(db, G, "setup_completed")).toBe(true);
+    await as("garrison_web");
     expect(await maybeRecordSetupCompleted(db, G)).toBe(false);
     await exec("RESET ROLE");
   });

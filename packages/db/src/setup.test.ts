@@ -6,9 +6,13 @@ import { upsertGuild } from "./repo/guilds";
 import { applySettingsChange, readSettings } from "./repo/settings";
 import type { SettingsModule } from "./schema";
 import {
+  parseSkippedSteps,
   protectProposals,
   SETUP_PRESET_KEYS,
   SETUP_PRESETS,
+  SETUP_STEPS,
+  setupCounts,
+  setupFinished,
   setupProgress,
   welcomeProposals,
 } from "./setup";
@@ -81,11 +85,62 @@ describe("setup in three clicks", () => {
 
   it("ticks steps off from the server's own settings", () => {
     expect(
-      setupProgress({ automodOn: true, antiRaidOn: true, welcomeOn: false, built: false }),
-    ).toEqual({ protect: true, welcome: false, build: false });
+      setupProgress({
+        automodOn: true,
+        antiRaidOn: true,
+        welcomeOn: false,
+        lfgPosted: false,
+        raidScheduled: false,
+        built: false,
+      }),
+    ).toEqual({
+      protect: "done",
+      welcome: "todo",
+      lfg: "todo",
+      raid: "todo",
+      build: "todo",
+    });
     expect(
-      setupProgress({ automodOn: true, antiRaidOn: false, welcomeOn: true, built: true }).protect,
-    ).toBe(false);
+      setupProgress({
+        automodOn: true,
+        antiRaidOn: false,
+        welcomeOn: true,
+        lfgPosted: true,
+        raidScheduled: true,
+        built: true,
+      }).protect,
+    ).toBe("todo");
+  });
+
+  it("keeps a skipped step skipped until the server actually does it", () => {
+    const skipped = parseSkippedSteps("lfg,raid,nope");
+    expect(skipped).toEqual(["lfg", "raid"]);
+    const progress = setupProgress({
+      automodOn: true,
+      antiRaidOn: true,
+      welcomeOn: true,
+      lfgPosted: true,
+      raidScheduled: false,
+      built: false,
+      skipped,
+    });
+    expect(progress).toMatchObject({ lfg: "done", raid: "skipped", build: "todo" });
+    expect(setupFinished(progress)).toBe(false);
+    expect(setupCounts(progress)).toEqual({ done: 3, skipped: 1, todo: 1, total: 5 });
+    expect(
+      setupFinished(
+        setupProgress({
+          automodOn: true,
+          antiRaidOn: true,
+          welcomeOn: true,
+          lfgPosted: false,
+          raidScheduled: false,
+          built: true,
+          skipped: ["lfg", "raid"],
+        }),
+      ),
+    ).toBe(true);
+    expect(SETUP_STEPS).toEqual(["protect", "welcome", "lfg", "raid", "build"]);
   });
 
   it("has a request written for each kind of server", () => {

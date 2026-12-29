@@ -13,7 +13,7 @@ import {
   lfgPosts,
   rallySettings,
 } from "../schema";
-import { recordFunnelEvent } from "./funnel";
+import { maybeRecordSetupCompleted, recordFunnelEvent } from "./funnel";
 
 export const capacity = (slots: LfgSlotGroup[]) => slots.reduce((n, g) => n + g.count, 0);
 
@@ -384,6 +384,7 @@ export async function setLfgPanelMessage(db: Db, guildId: string, at: PanelPlace
     .insert(rallySettings)
     .values({ guildId, ...place })
     .onConflictDoUpdate({ target: rallySettings.guildId, set: place });
+  if (place.lfgPanelMessageId) await maybeRecordSetupCompleted(db, guildId);
 }
 
 export async function getGuildPlan(db: Db, guildId: string): Promise<GuildPlan> {

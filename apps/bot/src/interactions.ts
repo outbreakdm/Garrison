@@ -1,4 +1,4 @@
-import { brand, inviteUrl } from "@garrison/brand";
+import { brand, installRedirectUri, inviteUrl } from "@garrison/brand";
 import { newRefCode, pausedText } from "@garrison/db";
 import type { Interaction } from "discord.js";
 import { buttons, commandsByName, modals, selects } from "./commands/index.js";
@@ -82,7 +82,7 @@ export async function handleInteraction(interaction: Interaction, ctx: BotContex
       // In a server Garrison isn't in (the app was added to someone's account, not the server),
       // say how to add it; in DMs, that commands work in a server.
       const content = interaction.guildId
-        ? `Garrison isn't in this server yet, so its commands can't work here. Someone with Manage Server can add it: <${inviteUrl(interaction.applicationId, interaction.guildId)}>`
+        ? `Garrison isn't in this server yet, so its commands can't work here. Someone with Manage Server can add it: <${inviteUrl(interaction.applicationId, interaction.guildId, installRedirectUri(ctx.appUrl, process.env.DISCORD_INSTALL_REDIRECT))}>`
         : "Garrison commands work inside a server.";
       await interaction.reply(notice(content, "intel"));
     }

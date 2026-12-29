@@ -1,4 +1,4 @@
-import { inviteUrl } from "@garrison/brand";
+import { installRedirectUri, inviteUrl } from "@garrison/brand";
 import { cleanRef, recordReferral } from "@garrison/db";
 import { type NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
@@ -20,8 +20,15 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     console.warn("Counting an Add to Discord click failed", error);
   }
-  return NextResponse.redirect(inviteUrl(clientId), {
-    status: 302,
-    headers: { "cache-control": "no-store" },
-  });
+  return NextResponse.redirect(
+    inviteUrl(
+      clientId,
+      undefined,
+      installRedirectUri(process.env.APP_URL, process.env.DISCORD_INSTALL_REDIRECT),
+    ),
+    {
+      status: 302,
+      headers: { "cache-control": "no-store" },
+    },
+  );
 }

@@ -1,7 +1,7 @@
 import { and, count, eq, gte, isNull, sql } from "drizzle-orm";
 import type { Db } from "../client";
-import { funnelEvents, guilds } from "../schema";
-import { setupProgress } from "../setup";
+import { funnelEvents, guilds, opsEvents, rallySettings } from "../schema";
+import { SETUP_STEPS, setupProgress } from "../setup";
 import { hasAppliedQmBuild } from "./quartermaster";
 import { readSettings } from "./settings";
 
@@ -57,24 +57,33 @@ export async function recordFunnelEvent(
 }
 
 /**
- * Setup is done when Protect, Welcome and Build are all on, the same test the Overview card
- * uses. Records `setup_completed` once.
+ * Setup is done when every Overview step is actually done: Protect, Welcome, the LFG panel,
+ * a scheduled raid, and an applied build. Same settings and activity the Overview reads.
+ * Skipped steps live in a dashboard cookie, so they do not count as completed here.
+ * Records `setup_completed` once.
  */
 export async function maybeRecordSetupCompleted(db: Db, guildId: string): Promise<boolean> {
   try {
-    const [automod, gate, welcome, built] = await Promise.all([
+    const [automod, gate, welcome, built, panel, raids] = await Promise.all([
       readSettings(db, guildId, "automod"),
       readSettings(db, guildId, "gatehouse"),
       readSettings(db, guildId, "welcome"),
       hasAppliedQmBuild(db, guildId),
+      db
+        .select({ messageId: rallySettings.lfgPanelMessageId })
+        .from(rallySettings)
+        .where(eq(rallySettings.guildId, guildId)),
+      db.select({ n: count() }).from(opsEvents).where(eq(opsEvents.guildId, guildId)),
     ]);
     const progress = setupProgress({
       automodOn: automod?.enabled === true,
       antiRaidOn: gate?.antiRaidEnabled !== false,
       welcomeOn: welcome?.joinEnabled === true,
+      lfgPosted: Boolean(panel[0]?.messageId),
+      raidScheduled: Number(raids[0]?.n ?? 0) > 0,
       built,
     });
-    if (!Object.values(progress).every(Boolean)) return false;
+    if (!SETUP_STEPS.every((step) => progress[step] === "done")) return false;
     return recordFunnelEvent(db, guildId, "setup_completed");
   } catch {
     return false;

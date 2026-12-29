@@ -6,29 +6,40 @@ import {
   entitlements,
   getGuildPlan,
   isSetupPreset,
+  isSetupStep,
   maybeRecordSetupCompleted,
   protectProposals,
   type QmSettingProposal,
   type QmSettingsModule,
+  queueDashboardAction,
   SETUP_PRESETS,
   welcomeProposals,
 } from "@garrison/db";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { wakeBot } from "@/lib/bot";
 import { getDb } from "@/lib/db";
-import { getServerLayout, listGuildRoles } from "@/lib/discord";
+import { getServerLayout, listGuildRoles, listTextChannels } from "@/lib/discord";
 import { flashBack } from "@/lib/flash";
 import { isDangerousRole } from "@/lib/permissions";
+import { createRaidForm } from "@/lib/rally-schema";
 import { checkGuildAccess } from "@/lib/session";
-import { setupHiddenCookie } from "@/lib/setup";
+import {
+  readSkippedSteps,
+  SETUP_COOKIE,
+  setupHiddenCookie,
+  setupSkippedCookie,
+  writeSkippedSteps,
+} from "@/lib/setup";
 
 const SNOWFLAKE = /^\d{17,20}$/;
 
 /**
- * One step of "Set up in three clicks" on the Overview (packages/db setup.ts). Protect and
- * Welcome are settings changes checked by the same rules as the AI assistant's and saved
- * through Settings history, so each can be undone there; Build opens the AI assistant with
- * the preset's request written in; Hide puts the card away for this server.
+ * One step of the Overview setup card (packages/db setup.ts). Protect and Welcome are
+ * settings changes checked by the same rules as the AI assistant's and saved through
+ * Settings history, so each can be undone there. LFG and the first raid queue a request
+ * the bot carries out. Build opens the AI assistant with the preset's request written in.
+ * Skip puts one step aside; Hide puts the card away for this server.
  */
 export async function runSetupStep(form: FormData) {
   const access = await checkGuildAccess(String(form.get("guildId") ?? ""), "manager");
@@ -37,16 +48,20 @@ export async function runSetupStep(form: FormData) {
   const base = `/servers/${guild.id}`;
   const back = (outcome: { ok: string } | { error: string }) => flashBack(base, outcome, "#setup");
   const step = String(form.get("step") ?? "");
+  const jar = await cookies();
 
   if (step === "hide") {
-    (await cookies()).set(setupHiddenCookie(guild.id), "1", {
-      httpOnly: true,
-      secure: true,
-      sameSite: "lax",
-      path: base,
-      maxAge: 365 * 86_400,
-    });
+    jar.set(setupHiddenCookie(guild.id), "1", { ...SETUP_COOKIE, path: base });
     redirect(base);
+  }
+  if (step === "skip" || step === "undo") {
+    const which = String(form.get("which") ?? "");
+    if (!isSetupStep(which)) return back({ error: "That step doesn't exist." });
+    const current = readSkippedSteps(jar.get(setupSkippedCookie(guild.id))?.value);
+    const next =
+      step === "skip" ? [...new Set([...current, which])] : current.filter((s) => s !== which);
+    jar.set(setupSkippedCookie(guild.id), writeSkippedSteps(next), { ...SETUP_COOKIE, path: base });
+    redirect(`${base}#setup`);
   }
   if (step === "build") {
     const preset = String(form.get("preset") ?? "");
@@ -54,6 +69,49 @@ export async function runSetupStep(form: FormData) {
     redirect(
       `${base}/quartermaster?fresh=1${prompt ? `&prompt=${encodeURIComponent(prompt)}` : ""}`,
     );
+  }
+
+  if (step === "lfg" || step === "raid") {
+    const channels = await listTextChannels(guild.id).catch(() => []);
+    const channelId = String(form.get("channelId") ?? "");
+    if (!SNOWFLAKE.test(channelId) || !channels.some((c) => c.id === channelId))
+      return back({ error: "Pick a channel from the list." });
+    const db = await getDb();
+    if (step === "lfg") {
+      const queued = await queueDashboardAction(
+        db,
+        guild.id,
+        { id: session.userId, name: session.username },
+        { kind: "post_lfg_panel", payload: { channelId } },
+      );
+      wakeBot();
+      if (!queued.ok)
+        return back({ error: "Garrison couldn't post the panel just now. Try again." });
+      return back({ ok: "Garrison is posting the LFG panel. It ticks off once it's in Discord." });
+    }
+    const parsed = createRaidForm.safeParse({
+      channelId,
+      title: String(form.get("title") ?? ""),
+      date: String(form.get("date") ?? ""),
+      time: String(form.get("time") ?? ""),
+      roles: String(form.get("roles") ?? "Player 5"),
+      note: "",
+      repeatWeekly: null,
+      style: "simple",
+      teamId: "",
+    });
+    if (!parsed.success)
+      return back({ error: parsed.error.issues[0]?.message ?? "Check the raid details." });
+    const queued = await queueDashboardAction(
+      db,
+      guild.id,
+      { id: session.userId, name: session.username },
+      { kind: "create_raid", payload: parsed.data },
+    );
+    wakeBot();
+    if (!queued.ok)
+      return back({ error: "Garrison couldn't schedule the raid just now. Try again." });
+    return back({ ok: "Garrison is scheduling the raid. It ticks off once the card is posted." });
   }
 
   let proposals: QmSettingProposal[];

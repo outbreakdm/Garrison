@@ -346,8 +346,8 @@ export type NoticeTone = "go" | "caution" | "alert" | "intel";
  * the tone's color bar, the first sentence in bold when more follows, and the rest
  * as normal text. Ephemeral and mention-safe, like the rest of Garrison's replies.
  */
-export function notice(text: string, tone: NoticeTone = "intel") {
-  return noticePayload(text, tone, true);
+export function notice(text: string, tone: NoticeTone = "intel", actions?: ButtonBuilder[]) {
+  return noticePayload(text, tone, true, actions);
 }
 
 /** The same slim card as `notice`, for a public reply or a deferred public edit. */
@@ -355,17 +355,25 @@ export function publicNotice(text: string, tone: NoticeTone = "intel") {
   return noticePayload(text, tone, false);
 }
 
-function noticePayload(text: string, tone: NoticeTone, ephemeral: boolean) {
+function noticePayload(
+  text: string,
+  tone: NoticeTone,
+  ephemeral: boolean,
+  actions?: ButtonBuilder[],
+) {
   const match = text.match(/^(.+?[.!?:])\s+([\s\S]+)$/);
   // Bold a lead sentence only when it's plain prose: no markup or mentions to break.
   const lead = match?.[1];
   const body = lead && !/[*`<[]/.test(lead) ? `**${lead}**\n${match?.[2] ?? ""}` : text;
+  const container = new ContainerBuilder()
+    .setAccentColor(embedColors[tone])
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(body.slice(0, TEXT_MAX)));
+  if (actions?.length)
+    container.addActionRowComponents(
+      new ActionRowBuilder<ButtonBuilder>().addComponents(actions.slice(0, 5)),
+    );
   return {
-    components: [
-      new ContainerBuilder()
-        .setAccentColor(embedColors[tone])
-        .addTextDisplayComponents(new TextDisplayBuilder().setContent(body.slice(0, TEXT_MAX))),
-    ],
+    components: [container],
     flags: ephemeral
       ? MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral
       : MessageFlags.IsComponentsV2,
