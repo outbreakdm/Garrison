@@ -12,14 +12,14 @@
     "preflight": "tsx --env-file-if-exists=../../.env src/preflight.ts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.6.0",
+    "@anthropic-ai/sdk": "^1.25.0",
     "@garrison/brand": "workspace:*",
     "@garrison/db": "workspace:*",
-    "discord.js": "^14.28.1",
+    "discord.js": "^14.29.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "tsup": "^9.0.0",
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.16"
   }
 }
